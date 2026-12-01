@@ -15,5 +15,5 @@ serde_json = "1"
 # crates.io yet, so pinned to the release tag. pulseengine.eu#228.
 rivet-yaml = { git = "https://github.com/pulseengine/rivet", tag = "v0.43.3" }
 tar = "0.4"
-toml = "0.8"
+toml = "1.2"
 ureq = "3"
