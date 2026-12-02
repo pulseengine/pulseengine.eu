@@ -121,19 +121,19 @@ hazard-analysis automation.
 
 ## The objections, and the level they come from
 
-I hear the same objections wherever I show this work, whatever the
-team's language or domain. I have stopped treating them as resistance. Each
-one is an accurate description of the level of agent use the speaker works
-at, and that level differs from mine.
+I hear much the same objections wherever I show this work, whatever the
+team's language or domain. I have stopped treating them as resistance. Most of
+them describe, accurately, the level of agent use the speaker works at, and
+that level differs from mine.
 
 Dan Shapiro's ladder of AI coding is a useful scale for this
 ([The Five Levels, January 2026](https://www.danshapiro.com/blog/2026/01/the-five-levels-from-spicy-autocomplete-to-the-software-factory/)).
-At the bottom, the person writes the code and the model suggests or takes
-small tasks such as unit tests. In the middle, the person pairs with the model
-or reviews the diffs of several agents. Near the top, the person writes
-specifications and skills, reviews plans and checks whether the tests pass;
-at the very top, nobody reads the code. By his estimate, "90% of 'AI-native'
-developers" sit at the pairing level.
+At the bottom, the person writes the code and hands the model small tasks
+such as a unit test. In the middle, the person pairs with the model like a
+colleague, or spends the day reviewing its diffs. Near the top, the person
+writes specifications and skills, reviews plans and checks whether the tests
+pass; at the very top, a black box turns specifications into software. He
+says "90% of 'AI-native' developers" sit at the pairing level.
 
 | The objection | Where it is true | What changes it |
 |---|---|---|
@@ -147,12 +147,14 @@ The surveys show the same pattern from outside. In Stack Overflow's 2025
 survey of more than 49,000 developers, 46% said they do not trust the
 accuracy of AI output, up from 31% a year earlier, while use kept rising
 ([Stack Overflow, July 2025](https://stackoverflow.co/company/press/archive/stack-overflow-2025-developer-survey/)).
-Google's DORA report for 2025 found AI in use by 90% of nearly 5,000
-technology professionals and describes AI as "a mirror and a multiplier"
-of how a team already works
+Google's DORA report for 2025, from a survey of nearly 5,000 technology
+professionals, puts AI adoption among software developers at 90% and calls AI
+"a mirror and a multiplier": it adds efficiency where a team is cohesive and
+exposes weaknesses where it is not
 ([DORA 2025](https://blog.google/technology/developers/dora-report-2025/)).
-Read together, the distrust is earned at the level where most people use the
-tools: a model's answer, read by feel, is not trustworthy. What changes it is
+My reading is that the distrust is earned at the pairing level, where
+Shapiro places most developers who use AI heavily: a model's answer, read by
+feel, is not trustworthy. What changes it is
 not a better model but a different place for the trust.
 
 By Shapiro's description I work closer to the top than to the middle: I
@@ -162,10 +164,11 @@ proofs rest on.
 
 Age may explain part of why this feels familiar. I was born in 1977, and in
 my lifetime the skill a programmer needs has moved up a layer several times:
-from machine code to C, from writing memory management to languages that
-check it, from libraries you wrote to libraries you download. Each time, some of
+from assembler to higher-level languages, from managing memory by hand to
+languages that check it (in many domains, not yet in most safety work), from
+libraries you wrote to libraries you download. Each time, some of
 those who held the old skill distrusted the new layer, and they were partly
-right until the checks caught up: compilers, type systems, test suites. I see agents as
+right until checks caught up: type systems, test suites, sanitizers. I see agents as
 the next such layer, with the same condition attached.
 
 Here are the objections, answered from my own work. The clearest case is
