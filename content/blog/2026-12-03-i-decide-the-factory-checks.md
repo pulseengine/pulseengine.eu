@@ -160,6 +160,61 @@ What does not transfer as it is:
 - **Tool qualification.** Under ISO 26262 and similar standards an agent's
   output is tool output, and the confidence in that tool has to be argued.
 
+## The objections a team will raise, and fair answers
+
+When a C and C++ team hears "agents, in Rust", the objections fall into two
+groups that are worth keeping apart: whether agent-written code can be
+trusted, and whether the organisation can take on Rust at all. Most of them
+are right, and the answers below concede what this setup does not solve.
+
+**"AI does not replace knowing the language."** Agreed. An agent can write
+ownership, lifetimes and error handling that compile; someone still has to
+judge a design, read an `unsafe` block and debug a field failure. This setup
+does not build that skill in anyone. It moves my time from typing to judging,
+and judging needs more expertise, not less. A team that adopts agents to
+avoid learning Rust gets code nobody can maintain.
+
+**"The same AI generating, reviewing and testing is not independent."** This is
+the strongest objection. A fresh agent session that reviews another session's
+work is a different context, not a different mind: it shares the model's
+blind spots. In this setup independence comes from checks that share none of
+the model's assumptions: the compiler and borrow checker, proofs in Kani and
+Verus where a repository has them, tests that must first be shown to fail,
+and a human decision on anything that changes the rules. Under ISO 26262 or
+DO-178C an agent is a tool, so its output needs the tool-confidence argument
+the standard asks of any tool; nothing here replaces the independent reviewer
+those standards require.
+
+**"Code that compiles and passes tests is not correct."** Agreed, and the
+second half is the part teams underrate: a test that passes may never have
+been able to fail. That is why a new check here counts only after it has gone
+red on planted bad input
+([Green by default](/blog/green-by-default/)).
+
+**"Nobody here knows Rust, and the learning curve competes with delivery."**
+Also right, and organisational rather than technical. The Rust Project's own
+interviews with safety-critical teams list the gaps plainly: qualification
+tooling is still maturing, practitioners lean heavily on calls into C, and
+a six-week release cadence clashes with product lifetimes of 10 to 20 years
+([Rust blog, January 2026](https://blog.rust-lang.org/2026/01/14/what-does-it-take-to-ship-rust-in-safety-critical/)).
+Training has to be planned and paid for, and two people who can review Rust
+are the minimum before anything ships.
+
+**"A new language and a new platform at once multiplies the risk."** Agreed.
+Separate them: introduce Rust on one new, bounded component behind a C
+interface, on a platform the team already knows, and grow from there.
+
+**"Where is the business case?"** The strongest evidence is for connected,
+parser-heavy code: in Android, memory-safety issues fell from 76% of
+vulnerabilities in 2019 to 24% in 2024 as new code moved to memory-safe
+languages ([Google, 2024](https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html)).
+No published data measures the same effect on heap-free code written to
+MISRA C. On certification, qualified Rust compilers exist up to ASIL D, while
+the certified part of Rust's core library reaches SIL 2 and ASIL B
+([Ferrocene](https://ferrous-systems.com/blog/ferrocene-libcore-news-release/)).
+The honest case is a defect class removed by construction in new code, not a
+shortcut through certification.
+
 Start small: one repository, one session, required checks and the evidence
 rule. Add sessions when that holds.
 
