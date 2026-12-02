@@ -133,7 +133,8 @@ such as a unit test. In the middle, the person pairs with the model like a
 colleague, or spends the day reviewing its diffs. Near the top, the person
 writes specifications and skills, reviews plans and checks whether the tests
 pass; at the very top, a black box turns specifications into software. He
-says "90% of 'AI-native' developers" sit at the pairing level.
+says, without giving a source, that "90% of 'AI-native' developers" sit at
+the pairing level.
 
 | The objection | Where it is true | What changes it |
 |---|---|---|
@@ -143,19 +144,31 @@ says "90% of 'AI-native' developers" sit at the pairing level.
 | Standards do not allow an unqualified AI tool | at every level | verifying the output, not qualifying the model |
 | Learning curve, new platform, business case | team adoption, at every level | a pilot with required checks |
 
-The surveys show the same pattern from outside. In Stack Overflow's 2025
-survey of more than 49,000 developers, 46% said they do not trust the
-accuracy of AI output, up from 31% a year earlier, while use kept rising
-([Stack Overflow, July 2025](https://stackoverflow.co/company/press/archive/stack-overflow-2025-developer-survey/)).
-Google's DORA report for 2025, from a survey of nearly 5,000 technology
-professionals, puts AI adoption among software developers at 90% and calls AI
-"a mirror and a multiplier": it adds efficiency where a team is cohesive and
-exposes weaknesses where it is not
+The surveys show the same pattern from outside, and the newest one says it
+outright. Stack Overflow's 2026 survey, published in October, asked how far
+developers trust the output of AI tools and agents. Of 14,304 who answered,
+48% trust it "when I can easily verify the output", and 6.6% trust it for
+important work decisions. Use has levelled off: 17.2% use no AI tools at all,
+and 26.2% use AI agents or automated workflows
+([Stack Overflow, October 2026](https://stackoverflow.co/company/press/archive/stack-overflow-annual-developer-survey-ai-trust-conditional/),
+[data](https://survey.stackoverflow.co/2026/ai/data/ai-trust)).
+Google's DORA report for 2025, its latest survey, from nearly 5,000
+technology professionals, puts AI adoption among software developers at 90%
+and calls AI "a mirror and a multiplier": it adds efficiency where a team is
+cohesive and exposes weaknesses where it is not
 ([DORA 2025](https://blog.google/technology/developers/dora-report-2025/)).
+
 My reading is that the distrust is earned at the pairing level, where
 Shapiro places most developers who use AI heavily: a model's answer, read by
-feel, is not trustworthy. What changes it is
-not a better model but a different place for the trust.
+feel, is not trustworthy. The largest group in the 2026 survey already holds
+the position this post argues for: trust follows verification. What changes
+the picture is not a better model but a different place for the trust.
+
+Asked the same question, my answer would be the 48% one, and I am in
+the quarter that runs agents. The difference is
+what I do with the condition: most of my work is making more of the output
+easy to verify, with proofs, required checks and traced requirements, so that
+the share of decisions I can hand over grows without asking for more trust.
 
 By Shapiro's description I work closer to the top than to the middle: I
 write specifications and skills, review plans, and let required checks
