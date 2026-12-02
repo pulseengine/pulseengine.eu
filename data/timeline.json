@@ -1687,7 +1687,13 @@
         }
       ]
     },
-    "milestones": [],
-    "trend": "The month the agents get a factory floor. Five repositories are born, and four of them exist to check the agents' own work: **plant** plants a bug to prove a CI check can fail, **sieve** runs only the CI a change needs, **jig** holds every repository to one baseline, and **zwinger** confines an agent worker to what it may touch. **w2c2**, which translates WebAssembly to portable C, is absorbed as a fork. **mcp**, **playground-eclipse-score** and **example-kvs** are retired.\n\nVolume almost triples: 3,088 commits against October's 1,135, 2,150 pull requests opened against 1,109, and 546 issues opened against 431. Releases nearly double to 152, and **warte** alone ships 62 of them as it grows from a dashboard into the agents' operations service. **varve** leads on commits at 317, **kapsel** second at 214, **pulseengine-layers** third at 187 and **ordeal** fourth at 175.\n\nOctober pinned the pipeline. November asks whether the checks in it can fail at all, and who may change them: sessions start messaging each other, and the gates themselves become the thing under test."
+    "milestones": [
+      {
+        "label": "bazel-file-ops-component is reborn as kapsel",
+        "detail": "the repository born in August 2025 as a Bazel file-operations component is renamed and rebuilt as kapsel, an agent's shell in a capsule; same repository, new direction",
+        "url": "https://github.com/pulseengine/kapsel"
+      }
+    ],
+    "trend": "The month the agents get a factory floor. Five repositories are born, and four of them exist to check the agents' own work: **plant** plants a bug to prove a CI check can fail, **sieve** runs only the CI a change needs, **jig** holds every repository to one baseline, and **zwinger** confines an agent worker to what it may touch. **w2c2**, which translates WebAssembly to portable C, is absorbed as a fork. **mcp**, **playground-eclipse-score** and **example-kvs** are retired, and one repository is reborn: **bazel-file-ops-component**, born in August 2025, becomes **kapsel**, the second-busiest repository of the month.\n\nVolume almost triples: 3,088 commits against October's 1,135, 2,150 pull requests opened against 1,109, and 546 issues opened against 431. Releases nearly double to 152, and **warte** alone ships 62 of them as it grows from a dashboard into the agents' operations service. **varve** leads on commits at 317, **kapsel** second at 214, **pulseengine-layers** third at 187 and **ordeal** fourth at 175.\n\nOctober pinned the pipeline. November asks whether the checks in it can fail at all, and who may change them: sessions start messaging each other, and the gates themselves become the thing under test."
   }
 ]
