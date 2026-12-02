@@ -85,6 +85,49 @@ filter that drops restart notices and tool results.
 | 16 Nov | 408 | 1,069 | 259 | 36 |
 | 23 Nov | 302 | 898 | 144 | 35 |
 
+## Antifragile on purpose
+
+Taleb calls a system antifragile when it gains from stressors and disorder
+instead of only surviving them
+(Nassim Nicholas Taleb, *Antifragile: Things That Gain from Disorder*, 2012).
+That is the property I am after, and the way I chase it goes further than
+using my own product. It has three levels.
+
+1. **Use my own tools.** Software calls this eating your own dogfood: the
+   team runs what it ships. Every repository here is built and checked with
+   the PulseEngine tools themselves.
+2. **Let the tools build and check themselves.** The compiler world calls a
+   compiler that compiles its own source self-hosting. Here, varve ships the
+   tool set as a signed layer that the repositories pin, sigil signs our
+   releases, rivet traces its own requirements, and the plugin's procedures
+   govern the sessions that maintain the plugin. New tools are written in
+   Rust and, where they can, run as WebAssembly components on our own chain.
+3. **Add stress on purpose.** plant plants a bug to prove a CI check can
+   fail, mutation testing does the same to tests, and a sceptical colleague is
+   welcome: that is the friction I need to drive the agents. Netflix's Chaos
+   Monkey does the same in production, terminating instances at random
+   ([Chaos Monkey](https://github.com/Netflix/chaosmonkey)) to build
+   confidence that a system withstands turbulence
+   ([Principles of Chaos Engineering](https://principlesofchaos.org/)).
+
+Self-checking has a known limit. Ken Thompson showed in 1984 that a
+self-hosting compiler can carry a flaw that appears nowhere in its source
+([Reflections on Trusting Trust](https://dl.acm.org/doi/10.1145/358198.358210)),
+and the answer is an independent second check, as in David A. Wheeler's
+[diverse double-compiling](https://dwheeler.com/trusting-trust/). Our version
+of that answer is ordeal: its solver's proofs of unsatisfiability carry a
+certificate that a separate, formally verified checker re-checks
+([timeline, July 2026](/timeline/)).
+
+The friction is also how I learn. Learning research calls conditions that
+feel harder at the time but improve long-term learning desirable difficulties
+([Bjork Learning and Forgetting Lab](https://bjorklab.psych.ucla.edu/research/)).
+Formal proof without a course is one of them.
+
+Antifragile is a goal here, not a result. It is wrong if the same kind of
+failure keeps coming back after it was fixed once, or if a stressor runs for
+months and finds nothing.
+
 ## The guide: one change, from decision to release
 
 This is the path a change takes today, with the tool at each step. All of it
