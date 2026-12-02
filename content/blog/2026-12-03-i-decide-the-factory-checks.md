@@ -1,6 +1,6 @@
 +++
-title = "I decide, the factory checks: a working day with 30 agent sessions"
-description = "Over nine weeks my work moved from pairing with one agent to deciding for about 30 long-lived agent sessions across two machines, and the objections a C and C++ team raises, answered from my own work with formal proof."
+title = "I decide, the factory checks: how I work with agents, from decision to release"
+description = "A guide to how I work with about 30 agent sessions: how it grew since March, the tools a change passes from decision to signed release, one real day, and the objections a C and C++ team raises, answered from my own work with formal proof."
 date = 2026-12-03
 draft = true
 [taxonomies]
@@ -62,12 +62,43 @@ for me into option dialogs. The factory mechanic is a session that looks after t
 machines and CI runners from a private configuration repository; it fixes
 runners, applies configuration and runs read-only checks on the hosts.
 
-## How the shape changed, measured
+## How it got here
 
-I run about 30 agent sessions across two machines. The counts below cover
-one workstation only: sessions on the second machine and remote sessions are
-not included, and "my messages" is a rough filter that drops restart notices
-and tool results.
+This did not start as a factory. It started with one agent and one tool, and
+each step below came from a problem the step before it left open. The posts
+linked here were written at the time.
+
+1. **One tool at a time (March to May).** I paired with one agent per
+   repository. The first releases were meld, which fuses WebAssembly
+   components, and rivet, which keeps requirements, tests and their links in
+   git, because agents do not remember why a line of code exists
+   ([rivet: because AI agents don't remember why](/blog/rivet-v0-1-0/)). The
+   first lesson was that an agent's "done" means nothing until a mechanical
+   check agrees
+   ([Mythos slop-hunt: oracle-gated audits in practice](/blog/mythos-slop-hunt/)).
+2. **The verification chain (June to September).** Proofs, coverage and
+   architecture models were added one tool at a time, each tried on real code:
+   a verified operating system composed onto real silicon
+   ([A verified OS, composed to 3.5 KB on real silicon](/blog/verified-os-on-silicon/)),
+   and floating-point maths proved in Rocq
+   ([One ulp of doubt](/blog/one-ulp-of-doubt/)).
+3. **Many sessions, one person (October).** Once each repository had its own
+   long-lived session, the bottleneck moved to me. Work began to flow through
+   gates instead of plans
+   ([SAFe was built for slow humans](/blog/safe-was-built-for-slow-humans/)),
+   and questions began to wait for two decision windows a day
+   ([The scarce resource is the orchestrator's attention](/blog/the-scarce-resource-is-attention/)).
+4. **Sessions talk to each other (November).** Sessions started sending each
+   other messages, and a coordinator session took over the log
+   ([How the factory talks](/blog/how-the-factory-talks/)). The checks
+   themselves came under suspicion: a required check that cannot fail is
+   worse than none
+   ([Green by default](/blog/green-by-default/)).
+
+The counts below show the last two steps. I run about 30 agent sessions
+across two machines; the counts cover one workstation only, with sessions on
+the second machine and remote sessions left out, and "my messages" is a rough
+filter that drops restart notices and tool results.
 
 | Week starting | My messages | Messages between sessions | Option dialogs | Tool calls per message of mine |
 |---|---|---|---|---|
@@ -77,21 +108,74 @@ and tool results.
 | 16 Nov | 408 | 1,069 | 259 | 36 |
 | 23 Nov | 302 | 898 | 144 | 35 |
 
-Three practices made that shift possible, each written down after an
-incident:
+## The guide: one change, from decision to release
 
-1. **Decisions come to me as option dialogs** with a recommendation, inside
-   two decision windows a day. At night the sessions keep working and their
-   questions wait
-   ([The scarce resource is the orchestrator's attention](/blog/the-scarce-resource-is-attention/)).
-2. **Every claim must carry its evidence**: the run, the file and line, or the
-   command, and the coordinator re-runs the sharpest claim in a report with a
-   tool before passing it on. A new test counts only after it has been shown
-   to fail on the bad input it guards against (by procedure, not yet enforced
-   by a check).
-3. **Rules move into machinery.** A rule starts as a note after an incident,
-   then becomes a hook or a required check and a written procedure (a skill)
-   that every session loads.
+This is the path a change takes today, with the tool at each step. All of it
+is work in progress, and each tool has its own repository and release notes.
+
+{% <mermaid> %}
+flowchart TB
+    d["1. Decide<br><i>option dialog, decision window</i>"]
+    t["2. Trace<br><i>rivet requirement, spar model</i>"]
+    w["3. Work<br><i>repo session, skills, hooks</i>"]
+    e["4. Evidence<br><i>tests, proofs, MC/DC</i>"]
+    g{"5. Gate<br><i>required checks by name,<br>merge queue, signed commits</i>"}
+    r["6. Release<br><i>signed artifacts, varve layer</i>"]
+    o["7. Operate<br><i>warte, temper, factory mechanic</i>"]
+    d --> t --> w --> e --> g
+    g -- "green" --> r --> o
+    g -- "red" --> w
+    o -- "red run, question" --> d
+{% </mermaid> %}
+
+**1. Decide.** A question reaches me as an option dialog: two to four options,
+each with its trade-off, and a recommendation. Routine questions wait for one
+of two decision windows a day; security problems and a red main branch do
+not. My answer goes back to the session that asked and into the coordinator's
+log. Agents may disagree with each other; only an answer I give first-hand,
+in a session, counts as a decision.
+
+**2. Trace.** Before code, the change gets a requirement in rivet, the
+traceability tool: a YAML artifact in git, linked to the design it refines
+and, later, to the tests and proofs that verify it. `rivet validate` fails
+when a link is missing or points at nothing. Where a change touches the
+architecture, spar, which analyses AADL architecture models, checks it
+against the model.
+
+**3. Work.** The repository's long-lived session does the work in Claude Code
+with our plugin. The plugin carries skills, written procedures for recurring
+jobs such as cutting a release or auditing a gate, each with the incident
+that produced it, and hooks that refuse the mechanical mistakes before they
+reach GitHub: an unsigned commit, a merge that bypasses branch protection, a
+private hostname in a pull request. One session owns one repository and opens
+one pull request at a time.
+
+**4. Evidence.** The session writes tests, and where the repository carries
+them, proofs: Verus and Kani for Rust, Lean and Rocq for the mathematics.
+witness measures MC/DC coverage on the compiled WebAssembly and reports the
+truth table behind the number. Every claim the session reports carries its
+evidence, a run, a file and line, or a command, and the coordinator re-runs
+the sharpest claim in a report with a tool before passing it on. A new check
+counts only after it has failed on planted bad input (a written procedure,
+not yet a check).
+
+**5. Gate.** The pull request merges only through the merge queue, and only
+when every required check passes by name; a count of green checks is not
+enough. Commits are signed. Branch rules are set across the organisation by
+temper, a GitHub App, and an advisory review gate is being added for changes
+to the files that define the checks.
+
+**6. Release.** A release is tagged only from a green main branch. sigil signs
+the artifacts and their attestations. varve ships the whole tool set as one
+signed, dated layer, so every repository pins the exact toolchain that built
+and checked it.
+
+**7. Operate.** warte is the agents' operations service: it hands each session
+a short-lived GitHub token with only the rights that session needs, carries
+the decision inbox, and is gaining a route that sends a failed scheduled run
+to the session that owns the repository. The factory mechanic keeps the
+machines and CI runners in shape. When something breaks or needs me, it goes
+back to step 1.
 
 ## 2 December: a runner fix, four decisions, one leaked permission
 
