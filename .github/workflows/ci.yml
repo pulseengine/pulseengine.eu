@@ -318,6 +318,12 @@ jobs:
       - name: Check the plugin's claims still hold
         run: python3 claude-tooling/plugins/pulseengine-claude/skills/claim-verification/claim-check.py claims.yaml
 
+      # hooks/warte-inbox.sh against a stub warte: silent without warte, URL or
+      # token, on exit 2 and on an empty inbox; items wrapped as data; one line
+      # on a refused token; exit 0 and no stderr on every path.
+      - name: Check the warte inbox hook
+        run: bash scripts/check-warte-inbox-hook.sh
+
       # The friction x model harness (docs/experiments/2026-10-friction-x-model.md):
       # the loop, the argv, hidden-file isolation, the frozen harnesses and the
       # decision rules, with a stub model. No API call, no toolchain.
