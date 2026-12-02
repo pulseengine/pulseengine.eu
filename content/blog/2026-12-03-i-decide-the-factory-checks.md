@@ -40,14 +40,21 @@ good at:
 
 {% <mermaid> %}
 flowchart LR
-  O[Owner: decides] -->|option dialog,\ntwo windows a day| C[Coordinator session]
-  C <-->|messages| R1[Repo session]
-  C <-->|messages| R2[Repo session]
-  C <-->|messages| M[Factory mechanic:\nmachines and runners]
-  R1 -->|signed PR| G{Required checks,\nmerge queue,\nbranch rules}
-  R2 -->|signed PR| G
-  G -->|green by name| Main[main]
-  G -->|red| R1
+    owner["Owner<br><i>decides</i>"]
+    coord["Coordinator session<br><i>keeps the log, asks the owner</i>"]
+    r1["Repo session"]
+    r2["Repo session"]
+    mech["Factory mechanic<br><i>machines and runners</i>"]
+    gate{"Required checks<br>merge queue<br>branch rules"}
+    main["main"]
+    owner -- "option dialog, two windows a day" --> coord
+    coord -- "messages" --> r1
+    coord -- "messages" --> r2
+    coord -- "messages" --> mech
+    r1 -- "signed PR" --> gate
+    r2 -- "signed PR" --> gate
+    gate -- "green by name" --> main
+    gate -- "red" --> r1
 {% </mermaid> %}
 
 The coordinator is one more agent session. It keeps the log and turns questions
