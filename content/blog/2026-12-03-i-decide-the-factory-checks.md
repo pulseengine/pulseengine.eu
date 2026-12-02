@@ -1,6 +1,6 @@
 +++
 title = "I decide, the factory checks: how I work with agents, from decision to release"
-description = "A guide to how I work with about 30 agent sessions: how it grew since March, the tools a change passes from decision to signed release, one real day, and the objections a C and C++ team raises, answered from my own work with formal proof."
+description = "A guide to how I work with about 30 agent sessions: one coordinator, one plumber and the rest in boxes, how it grew since March 2025, antifragile on purpose, and the tools a change passes from decision to signed release."
 date = 2026-12-03
 draft = true
 [taxonomies]
@@ -37,6 +37,30 @@ good at:
   tests and the pull request, and reports what it did with evidence.
 - **Machines check.** Required checks, signed commits, the merge queue, branch
   rules and a token broker decide whether the work may land.
+
+## One coordinator, one plumber, and everyone else in a box
+
+The sessions are not equal. Two have a role across the fleet, and the rest
+work inside boxes that get tighter over time.
+
+- **The coordinator** is one agent session that sees the whole fleet. It keeps
+  the log, relays what one session needs from another, re-runs the sharpest
+  claims, and turns questions for me into option dialogs. It changes no code
+  in other repositories.
+- **The plumber**, the factory mechanic, is one session that looks after the
+  machines and CI runners from a private configuration repository. When a
+  runner breaks, a repository session reports it and the plumber fixes it.
+- **Everyone else** is a repository session in a box: one repository, one
+  pull request at a time, a one-hour GitHub token from warte that reaches only
+  the repositories assigned to it, a sandbox around the session, and no right
+  to change the workflow files that define its own checks; I push those
+  myself. Short-lived workers are next, inside a confinement tool, zwinger,
+  that is in pilot.
+
+The boxes are what make the sessions effective. Each wall removes a decision
+the agent would otherwise have to get right: which repository to touch, which
+rights to use, whether a check may be weakened. A mistake stays inside one
+box, and the session that made it is the one that sees the red check.
 
 ## History: from one tool to a factory
 
@@ -238,101 +262,6 @@ them reported my answer to the coordinator, which had recorded the opposite.
 - **Attention.** The coordinator has received about 1,360 messages from other
   sessions since it started; I read its summaries.
 
-## The objections, answered from my own work
-
-When a C and C++ team hears "agents, in Rust", the objections come in two
-groups: whether agent-written code can be trusted, and whether a team can take
-on Rust at all. I answer them with what happened in my own work; the clearest case
-is formal proof.
-
-**"AI does not replace knowing the language."** I cannot write Lean 4 proofs.
-I was never introduced to Lean, and two years ago I would not have dared to
-try formal proof. The proofs in our repositories were written with an agent;
-I wrote none of them myself. Each counts only once a checker accepts it
-(Lean, Rocq, Verus with the Z3 solver, Kani within its bounds), and what it
-assumes is the next thing I read.
-
-I did learn, in a different order than a course would teach. I started with
-the part that carries the meaning: reading what a theorem states and asking
-whether that is what we meant. I learned to read Lean statements before I
-could write a Lean proof. The mechanics came later, one failed proof at
-a time, with the agent explaining why it failed. Some days I see a shortcut
-the agent does not. Most days it proves things I could not, and now and then
-it makes a mistake no student would make after a week of a proof course.
-That is why the checker decides.
-
-**"We can no longer do this without the models."** Most developers alive
-cannot read a punch card, and few read the assembler their compiler emits.
-Each layer moved the skill up: from holes in cards to registers, to types and
-interfaces, and now to statements, specifications and decisions. The
-difference that matters is that a C compiler is deterministic and can be
-qualified, and a model is neither. So the trust sits in what checks the
-model's output: the proof checker, the compiler, tests that must fail first,
-and a person reading the statement. The model takes the place of the
-programmer; the compiler stays. Standards ask for competent people and for
-evidence that the work was checked; the model supplies neither, so both stay
-with the people and the checks.
-
-**"The same AI generating, reviewing and testing is not independent."** For
-review, that is correct: a fresh agent session is a different context, not a
-different mind, and it shares the model's blind spots. For proofs, the
-checker is the independent part. It does not care who wrote the proof and
-shares none of the model's reasoning. What no checker can tell is whether the
-statement says what we meant, and that is where my attention goes. One case:
-an agent's proof patch passed the verifier with no errors, and a review of
-the code found that the agent had changed the functions themselves to fit a
-wrong specification. The proofs went green while the behaviour got worse.
-Since then the rule is to compare the executable code before and after a
-proof patch, not only the verifier's verdict (a written procedure, not yet a
-check). Limits stay: Kani's checks hold only within their bounds, and every
-proof rests on the axioms of its logic, on a trusted base (the checker, the
-solver, the compiler), and on the link between the proved model and the code
-that ships.
-
-**"Standards do not allow an unqualified AI tool."** My reading of ISO 26262
-and DO-178C is that an agent is a tool, and qualifying a non-deterministic
-model is out of reach. The route is to verify its output: under ISO 26262-8
-clause 11, if a high degree of confidence exists that the tool's errors are
-prevented or detected (TD1), it is classified TCL1 and needs no
-qualification; under DO-178C section 12.2 (with DO-330 for how to qualify a
-tool), a code generator whose output is verified as if written by hand needs
-none. That route holds only if the verification is done by people or by
-qualified tools, not by more agents, and the model and prompt versions still
-have to be under configuration management. None of this replaces the
-independence the standards ask for, such as the DO-178C objectives to be met
-"with independence", most of them at Levels A and B.
-
-**"Nobody here knows Rust, and the learning curve competes with delivery."**
-With proofs, the learning happened during the work. I have not tested the same pattern on a team learning
-Rust, but the mechanism is the same: the agent writes and explains when
-asked, and in safe Rust the compiler refuses what it cannot show to be
-memory-safe; `unsafe` blocks and calls into C are where review has to
-concentrate. The gaps that remain are in the ecosystem. The Rust Project's
-own interviews with safety-critical teams name them: qualification tooling is
-still maturing, interviewees rely heavily on calls between C, C++ and Rust,
-and teams pin their compiler for products that live 15 to 20 years while the
-crates they depend on keep moving to the newest one
-([Rust blog, January 2026](https://blog.rust-lang.org/2026/01/14/what-does-it-take-to-ship-rust-in-safety-critical/)).
-
-**"A new language and a new platform at once multiplies the risk."** This
-project did exactly that, as one person: a new language, a new engine and new
-tools at once. What keeps it manageable is checking every layer at its
-boundary, with required checks in each repository and written contracts at the
-seams between repositories. It is work in progress, and whether it holds
-for a product team is what a pilot has to show.
-
-**"Where is the business case?"** The best evidence is for connected,
-parser-heavy code: in Android, memory-safety issues fell from 76% of
-vulnerabilities in 2019 to 24% in 2024 as new code moved to memory-safe
-languages ([Google, 2024](https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html)).
-I know of no published data that measures the same effect on heap-free code
-written to MISRA C. On certification, qualified Rust compilers exist up to
-ASIL D, while the certified part of Rust's core library reaches IEC 61508
-SIL 2
-([Ferrocene](https://ferrous-systems.com/blog/ferrocene-libcore-news-release/)).
-The case is a defect class removed by construction in new code. It does not
-shorten certification.
-
 ## What transfers to a team, and what does not
 
 Steps 1 to 6 of the guide transfer to a team unchanged. Three things do not
@@ -343,20 +272,15 @@ transfer as they are:
 - **Identity.** Agents need their own identities, separate from any person's
   key or token, so that an audit can tell an agent's change from a human's.
 - **Tool confidence.** Under ISO 26262 an agent's output is tool output, and
-  the TCL1 argument, high detection power downstream, has to be made per
-  project. My own setup does not meet it yet: agents write many of the tests,
-  and the proof checkers I use are not qualified tools.
+  the argument for trusting it has to be made per project (see the second
+  post).
 
 To adopt this: one repository, one session, required checks and the evidence
 rule, and sessions added when that holds.
 
-## Why now: trust checkers and statements
-
-Teams are forming their habits with agents now. My view is that the ones who
-put their trust in checkers whose soundness they can justify and in people
-reading statements against recorded criteria will be able to argue their case
-to an assessor. The ones who review agent output without recorded criteria
-will have a harder time.
+The objections a C and C++ team raises, and where I think this leads for
+functional safety, are in the second post:
+[Safety assurance is becoming everyone's job](/blog/safety-assurance-becomes-everyones-job/).
 
 {% <note kind="warning"> %}
 Everything here is work in progress, measured on one person's setup since
