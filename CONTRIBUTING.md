@@ -194,6 +194,7 @@ component nobody uses, and one the guide invents fails the build.
 | `note(kind="...")` | Callout box (`info`/`tip`/`warning`/`danger`) | `{% <note kind="tip"> %}...{% </note> %}` |
 | `mermaid` | Mermaid diagram | `{% <mermaid> %}...{% </mermaid> %}` |
 | `figure(src, alt, caption)` | Raster/vector image with semantic caption | `{{< figure src="img.png", alt="...", caption="..." />}}` |
+| `poster(src, caption)` | Inlines an SVG from `static/` so it zooms on click, with a link to the file on its own | `{% <poster src="factory-poster.svg" caption="..."> %}{% </poster> %}` |
 | `tree(root, parts)` | ASCII-art directory tree | `{% <tree root="crates"> %}...{% </tree> %}` |
 | `factory_views` | The factory views panel; takes no arguments | `{{< factory_views />}}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
