@@ -279,7 +279,7 @@ transfer as they are:
 To adopt this: one repository, one session, required checks and the evidence
 rule, and sessions added when that holds.
 
-The objections a C and C++ team raises, and where I think this leads for
+The objections I hear when I show this, and where I think this leads for
 functional safety, are in the second post:
 [Safety assurance is becoming everyone's job](/blog/safety-assurance-becomes-everyones-job/).
 

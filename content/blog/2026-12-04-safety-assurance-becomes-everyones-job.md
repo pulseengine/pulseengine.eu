@@ -119,12 +119,57 @@ vendor ships a qualification kit for AI-produced proofs, and no company
 outside the safety community has launched a product for safety-case or
 hazard-analysis automation.
 
-## The objections, answered from my own work
+## The objections, and the level they come from
 
-When a C and C++ team hears "agents, in Rust", the objections come in two
-groups: whether agent-written code can be trusted, and whether a team can take
-on Rust at all. I answer them with what happened in my own work; the clearest case
-is formal proof.
+I hear the same objections wherever I show this work, whatever the
+team's language or domain. I have stopped treating them as resistance. Each
+one is an accurate description of the level of agent use the speaker works
+at, and that level differs from mine.
+
+Dan Shapiro's ladder of AI coding is a useful scale for this
+([The Five Levels, January 2026](https://www.danshapiro.com/blog/2026/01/the-five-levels-from-spicy-autocomplete-to-the-software-factory/)).
+At the bottom, the person writes the code and the model suggests or takes
+small tasks such as unit tests. In the middle, the person pairs with the model
+or reviews the diffs of several agents. Near the top, the person writes
+specifications and skills, reviews plans and checks whether the tests pass;
+at the very top, nobody reads the code. By his estimate, "90% of 'AI-native'
+developers" sit at the pairing level.
+
+| The objection | Where it is true | What changes it |
+|---|---|---|
+| AI does not replace knowing the language | the person writes the code, the model suggests | a checker decides, the person reads the statement |
+| We can no longer do this without the models | pairing, where the model holds the skill | the skill moves up a layer, as it did before |
+| The same AI generating, reviewing and testing is not independent | reviewing agents' diffs | a checker that shares nothing with the model |
+| Standards do not allow an unqualified AI tool | at every level | verifying the output, not qualifying the model |
+| Learning curve, new platform, business case | team adoption, at every level | a pilot with required checks |
+
+The surveys show the same pattern from outside. In Stack Overflow's 2025
+survey of more than 49,000 developers, 46% said they do not trust the
+accuracy of AI output, up from 31% a year earlier, while use kept rising
+([Stack Overflow, July 2025](https://stackoverflow.co/company/press/archive/stack-overflow-2025-developer-survey/)).
+Google's DORA report for 2025 found AI in use by 90% of nearly 5,000
+technology professionals and describes AI as "a mirror and a multiplier"
+of how a team already works
+([DORA 2025](https://blog.google/technology/developers/dora-report-2025/)).
+Read together, the distrust is earned at the level where most people use the
+tools: a model's answer, read by feel, is not trustworthy. What changes it is
+not a better model but a different place for the trust.
+
+By Shapiro's description I work closer to the top than to the middle: I
+write specifications and skills, review plans, and let required checks
+decide. I stay below the top on purpose, because I read the statements the
+proofs rest on.
+
+Age may explain part of why this feels familiar. I was born in 1977, and in
+my lifetime the skill a programmer needs has moved up a layer several times:
+from machine code to C, from writing memory management to languages that
+check it, from libraries you wrote to libraries you download. Each time, some of
+those who held the old skill distrusted the new layer, and they were partly
+right until the checks caught up: compilers, type systems, test suites. I see agents as
+the next such layer, with the same condition attached.
+
+Here are the objections, answered from my own work. The clearest case is
+formal proof.
 
 **"AI does not replace knowing the language."** I cannot write Lean 4 proofs.
 I was never introduced to Lean, and two years ago I would not have dared to
