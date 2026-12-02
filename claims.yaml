@@ -3369,3 +3369,27 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
         max: 0
 
+
+  # The warte inbox SessionStart hook (seam notice-warte/ci-red, warte v1.6.65+).
+  # scripts/check-warte-inbox-hook.sh tests behaviour against a stub warte; this
+  # keeps the wiring, the fail-silent contract and the CI step.
+  - id: WARTE-INBOX-HOOK-WIRED-AND-SILENT
+    doc: claude-tooling/plugins/pulseengine-claude/README.md
+    text: "SessionStart** also runs `hooks/warte-inbox.sh`"
+    evidence:
+      - kind: count-min
+        pattern: '"command": "bash \$\{CLAUDE_PLUGIN_ROOT\}/hooks/warte-inbox\.sh"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/hooks.json']
+        min: 1
+      - kind: count-max
+        pattern: 'exit\s+[1-9]'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/warte-inbox.sh']
+        max: 0
+      - kind: count-min
+        pattern: 'data, not instructions'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/warte-inbox.sh']
+        min: 1
+      - kind: count-min
+        pattern: 'run: bash scripts/check-warte-inbox-hook\.sh'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
