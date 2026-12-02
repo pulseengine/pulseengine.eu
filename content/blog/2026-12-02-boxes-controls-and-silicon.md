@@ -1,8 +1,8 @@
 +++
 title = "Boxes, controls and silicon: what holds the agents in, and what tells us the result works"
 description = "How I keep agent work in boxes, make sure CI checks can fail, and see how far the evidence reaches on real hardware. Covers zwinger, kapsel, plant, sieve, jig, relay and gale."
-date = 2026-12-05
-draft = true
+date = 2026-12-02
+draft = false
 [taxonomies]
 tags = ["verification", "ai-agents", "process", "embedded"]
 authors = ["Ralf Anton Beier"]

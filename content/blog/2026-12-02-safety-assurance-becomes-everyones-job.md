@@ -1,8 +1,8 @@
 +++
 title = "Safety assurance is becoming everyone's job, and it will not wait for us"
 description = "My controversial view on functional safety and AI agents: AI-written code makes machine-checked evidence necessary for all software, and that work will be industrialised from outside the safety community, faster than it expects. What moved in November 2026, what speaks against it, and the objections answered from my own work with formal proof."
-date = 2026-12-04
-draft = true
+date = 2026-12-02
+draft = false
 [taxonomies]
 tags = ["verification", "standards", "ai-agents", "process"]
 authors = ["Ralf Anton Beier"]

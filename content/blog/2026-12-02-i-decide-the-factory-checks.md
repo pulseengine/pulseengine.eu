@@ -1,8 +1,8 @@
 +++
 title = "I decide, the factory checks: how I work with agents, from decision to release"
 description = "A guide to how I work with about 30 agent sessions: one coordinator, one plumber and the rest in boxes, how it grew since March 2025, antifragile on purpose, and the tools a change passes from decision to signed release."
-date = 2026-12-03
-draft = true
+date = 2026-12-02
+draft = false
 [taxonomies]
 tags = ["process", "ai-agents", "orchestration"]
 authors = ["Ralf Anton Beier"]
@@ -22,6 +22,10 @@ change may merge.**
 - The method holds where a rule is enforced by a check. It leaked where a rule
   lived only in a decision or a design.
 {% </insight> %}
+
+The whole path on one page, as a poster to show and print:
+
+{% <poster src="factory-poster.svg" caption="How a change travels, from my decision to the device."> %}{% </poster> %}
 
 ## Split the work: I decide, agents do, machines check
 
