@@ -1,6 +1,6 @@
 +++
 title = "I decide, the factory checks: a working day with 30 agent sessions"
-description = "Over nine weeks my work moved from pairing with one agent to deciding for about 30 long-lived agent sessions across two machines, with fair answers to the objections a C and C++ team will raise."
+description = "Over nine weeks my work moved from pairing with one agent to deciding for about 30 long-lived agent sessions across two machines, and the objections a C and C++ team raises, answered from my own work with formal proof."
 date = 2026-12-03
 draft = true
 [taxonomies]
@@ -9,9 +9,9 @@ authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}
-**I no longer write the code or check it by hand. I decide what ships,
-machinery decides whether a change may merge, and the sharpest claims are
-re-run with a tool.**
+**I no longer write the code or review every line by hand. I read statements,
+rules and decisions, I decide what ships, and machinery decides whether a
+change may merge.**
 
 - On one workstation, my own messages to agent sessions fell from 595 in the
   week of 9 November to 302 in the week of 23 November, while messages
@@ -50,9 +50,8 @@ flowchart LR
   G -->|red| R1
 {% </mermaid> %}
 
-The coordinator is one more agent session. It keeps the log, re-runs the
-sharpest claim in a report with a tool, and turns questions for me into
-option dialogs. The factory mechanic is a session that looks after the
+The coordinator is one more agent session. It keeps the log and turns questions
+for me into option dialogs. The factory mechanic is a session that looks after the
 machines and CI runners from a private configuration repository; it fixes
 runners, applies configuration and runs read-only checks on the hosts.
 
@@ -78,7 +77,7 @@ incident:
    two decision windows a day. At night the sessions keep working and their
    questions wait
    ([The scarce resource is the orchestrator's attention](/blog/the-scarce-resource-is-attention/)).
-2. **Every claim carries its evidence**: the run, the file and line, or the
+2. **Every claim must carry its evidence**: the run, the file and line, or the
    command, and the coordinator re-runs the sharpest claim in a report with a
    tool before passing it on. A new test counts only after it has been shown
    to fail on the bad input it guards against (by procedure, not yet enforced
@@ -104,28 +103,30 @@ One of them settled a conflict: I had answered the same question one way in
 one session and the other way in another. The sessions noticed because one of
 them reported my answer to the coordinator, which had recorded the opposite.
 
-**One agent could change its own workflow files for a week.** That was the
-question I had just settled with a no: whether an agent may change the
-workflow files that define its own checks. The factory mechanic then ran a
-read-only census on the token broker and found that one agent had held that
-permission for a week and had merged 19 of its own pull requests touching
-workflows, 6 of them the release workflow, with no human review, because the
-repository required zero approvals. A fresh reviewer agent read all 964 lines
+**One agent could change its own workflow files for a week.** Of the four
+decisions, one was whether an agent may change the workflow files that define
+its own checks; I answered no. The factory mechanic then ran a read-only
+census on the token broker and found that one agent had held that permission
+for a week. In that time 19 of its own pull requests touching workflows were
+merged, 17 of them by the agent itself and 6 of the 19 touching the release
+workflow, with no human review, because the repository required zero
+approvals. A fresh reviewer agent read all 964 lines
 of those workflows and found nothing of high severity and three medium
 hardening gaps; that is an agent review, not an independent one. The
 permission was revoked, the repository now requires my approval, and a change
 to the tool that manages branch rules is under way so it cannot quietly reset
-that setting. None of the changes was malicious, and each passed its checks,
-but those changes modified the very workflows that define the checks. No
-check could have caught the leak, because the gap was a missing rule, and a
-census found it.
+that setting. The review found no sign of malicious intent, and each change passed its
+checks, but those changes modified the very workflows that define the checks.
+No existing check caught the leak: the missing rule was a required review on
+workflow files, and a census found it.
 
 ## What held and what leaked
 
 **Held:**
 
-- The checks. Every merge I checked that day passed its required checks by
-  name, with signed commits.
+- The checks, for every merge I sampled that day: required checks passed by
+  name, with signed commits. The census showed that the checks themselves
+  were editable by the agent they gate.
 - The evidence habit. The coordinator made two wrong statements on that day
   (the wrong cause for the runner, and telling me two pull requests needed my
   approval when they did not). Both were caught within minutes because the
@@ -137,66 +138,98 @@ census found it.
 
 - **Decisions without a register.** My answers live in about 30 sessions. A
   conflict surfaced only because a session happened to report it.
-- **Rules that were only designs.** The review gate for workflow changes
-  existed only on paper, as the census on 2 December showed.
+- **Rules that were only decisions.** A required review on workflow files
+  existed as a decision, not as a rule a check could enforce, as the census on
+  2 December showed.
 - **Me as the bottleneck for credentials.** Pushes, new apps, secrets and
   repository variables collect into a list of five or six items per window.
 - **Attention.** The coordinator has received about 1,360 messages from other
-  sessions since it started. Most are status updates I never need to see.
+  sessions since it started. I read the coordinator's summaries, not the stream.
 
-## The objections a team will raise, and fair answers
+## The objections, answered from my own work
 
-When a C and C++ team hears "agents, in Rust", the objections fall into two
-groups that are worth keeping apart: whether agent-written code can be
-trusted, and whether the organisation can take on Rust at all. I concede most
-of them, and the answers below say what this setup does not solve.
+When a C and C++ team hears "agents, in Rust", the objections come in two
+groups: whether agent-written code can be trusted, and whether a team can take
+on Rust at all. I don't answer them with general arguments. I answer them with
+what happened in my own work, and the clearest case is formal proof.
 
-**"AI does not replace knowing the language."** Agreed. An agent can write
-ownership, lifetimes and error handling that compile; someone still has to
-judge a design, read an `unsafe` block and debug a field failure. This setup
-does not build that skill in anyone. It moves my time from typing to judging,
-and judging needs more expertise, not less. A team that adopts agents to
-avoid learning Rust gets code nobody can maintain.
+**"AI does not replace knowing the language."** I cannot write Lean 4. Nobody
+ever taught me Lean, Rocq or Verus, and two years ago I would not have dared
+to try formal proof. Today every proof in these repositories was written with
+an agent and none by hand. Each one counts only because a checker accepted
+it: Lean's kernel, Rocq, or Verus with its SMT solver.
 
-**"The same AI generating, reviewing and testing is not independent."** This is
-the strongest objection. A fresh agent session that reviews another session's
-work is a different context, not a different mind: it shares the model's
-blind spots. In this setup some independence comes from checkers that do not
-share the model's reasoning: the compiler, and Kani and Verus proofs where a
-repository has them. They check against specs and tests that an agent may
-also have written, so a human has to review the specs, and a human decides
-on anything that changes the rules.
+I did learn, in a different order than a course would teach. I started with
+the part that carries the meaning: reading what a theorem states and asking
+whether that is what we meant. The mechanics came later, one failed proof at
+a time, with the agent explaining why it failed. Some days I see a shortcut
+the agent does not. Most days it proves things I could not, and now and then
+it makes a mistake no student would make after a week of a proof course.
+That is why the checker decides, not the agent and not me.
 
-The plausible reading of ISO 26262 or DO-178C is that an agent is a tool.
-Qualifying a non-deterministic model is not realistic. The realistic route is
-ISO 26262-8 clause 11: if downstream verification has high detection power
-(TD1), the tool gets TCL1 and needs no qualification; likewise, under DO-330 a
-code generator whose output is verified as if hand-written needs none.
-Nothing here replaces the independence those standards require, such as the
-DO-178C objectives "with independence" at Levels A and B or the confirmation
-measures of ISO 26262-2.
+**"We can no longer do this without the models."** Most developers alive
+cannot read a punch card, and few read the assembler their compiler emits.
+Each layer moved the skill up: from holes in cards to registers, to types and
+interfaces, and now to statements, specifications and decisions. The
+difference that matters is that a C compiler is deterministic and can be
+qualified, and a model is neither. So the trust does not sit in the model. It
+sits in what checks the model's output: the proof checker, the compiler,
+tests that must fail first, and a person reading the statement. The model
+takes the place of the programmer, not of the compiler. Standards do not
+qualify a programmer either; they ask for evidence about the process that
+checks the programmer's work.
 
-**"Code that compiles and passes tests is not correct."** Agreed, and the
-second half is the part teams underrate: a test that passes may never have
-been able to fail. That is why a new check here counts only after it has gone
-red on planted bad input, by procedure, not yet enforced by a check
+**"The same AI generating, reviewing and testing is not independent."** For
+review, that is correct: a fresh agent session is a different context, not a
+different mind, and it shares the model's blind spots. For proofs, the
+checker is the independent part. It does not care who wrote the proof and
+shares none of the model's reasoning. What no checker can tell is whether the
+statement says what we meant, and that is where my attention goes. One case:
+an agent's proof patch passed the verifier with no errors, and a review of
+the code found that the agent had changed the functions themselves to fit a
+wrong specification. The proofs went green while the behaviour got worse.
+Since then we compare the executable code before and after every proof
+patch, not only the verifier's verdict. Two limits stay: Kani's checks hold
+only within their bounds, and every proof rests on axioms that cannot be
+proved inside the model. A checker narrows what has to be trusted; it does
+not remove it.
+
+The plausible reading of ISO 26262 and DO-178C is that an agent is a tool,
+and qualifying a non-deterministic model is out of reach. The route is to
+verify its output: under ISO 26262-8 clause 11, if the tool's errors would be
+caught with high confidence downstream (TD1), it is classified TCL1 and needs
+no qualification; under DO-178C section 12.2 (with DO-330 for how to qualify a
+tool), a code generator whose output is verified as if written by hand needs
+none. That route holds only if the verification is done by people or by
+qualified tools, not by more agents, and the model and prompt versions still
+have to be under configuration management. None of this replaces the
+independence the standards ask for, such as the DO-178C objectives to be met
+"with independence", most of them at Levels A and B.
+
+**"Code that compiles and passes tests is not correct."** Agreed, and that is
+the reason to prove rather than only test. For the tests that remain, a new
+check counts only after it has gone red on planted bad input
 ([Green by default](/blog/green-by-default/)).
 
 **"Nobody here knows Rust, and the learning curve competes with delivery."**
-Also right, and organisational rather than technical. The Rust Project's own
-interviews with safety-critical teams list the gaps plainly: qualification
-tooling is still maturing, interviewees rely heavily on calls between C, C++
-and Rust, and teams pin their compiler for products that live 15 to 20 years
-while the crates they depend on keep moving to the newest one
+The objection assumes the learning happens before the work. With proofs it
+happened in the work, and I see no reason Rust would differ: the agent
+writes, explains when asked, and the compiler refuses what it cannot show to
+be memory-safe. The gaps that remain are in the ecosystem. The Rust Project's
+own interviews with safety-critical teams name them: qualification tooling is
+still maturing, interviewees rely heavily on calls between C, C++ and Rust,
+and teams pin their compiler for products that live 15 to 20 years while the
+crates they depend on keep moving to the newest one
 ([Rust blog, January 2026](https://blog.rust-lang.org/2026/01/14/what-does-it-take-to-ship-rust-in-safety-critical/)).
-Training has to be planned and paid for, and two people who can review Rust
-are the minimum before anything ships.
 
-**"A new language and a new platform at once multiplies the risk."** Agreed.
-Separate them: introduce Rust on one new, bounded component behind a C
-interface, on a platform the team already knows, and grow from there.
+**"A new language and a new platform at once multiplies the risk."** This
+project did exactly that, as one person: a new language, a new engine and new
+tools at once. What keeps it manageable is checking every layer at its
+boundary, with required checks in each repository and written contracts at the
+seams between repositories. It is work in progress, and whether it holds
+for a product team is what a pilot has to show.
 
-**"Where is the business case?"** The strongest evidence is for connected,
+**"Where is the business case?"** The best evidence is for connected,
 parser-heavy code: in Android, memory-safety issues fell from 76% of
 vulnerabilities in 2019 to 24% in 2024 as new code moved to memory-safe
 languages ([Google, 2024](https://security.googleblog.com/2024/09/eliminating-memory-safety-vulnerabilities-Android.html)).
@@ -205,16 +238,16 @@ written to MISRA C. On certification, qualified Rust compilers exist up to
 ASIL D, while the certified part of Rust's core library reaches IEC 61508
 SIL 2
 ([Ferrocene](https://ferrous-systems.com/blog/ferrocene-libcore-news-release/)).
-The honest case is a defect class removed by construction in new code, not a
-shortcut through certification.
+The case is a defect class removed by construction in new code. It does not
+shorten certification.
 
 ## What transfers to a team, and what does not
 
 What I would hand to a team at work unchanged:
 
 - decision windows and option dialogs with a recommendation;
-- evidence with every claim, and reviews by a fresh agent that does not know
-  the author's reasoning;
+- evidence with every claim, proofs and checks that decide instead of the
+  agent, and people who read the statements;
 - merge only when required checks pass by name; one pull request per
   repository at a time; signed commits;
 - written procedures that carry the incident behind each rule.
@@ -225,11 +258,20 @@ What does not transfer as it is:
   decisions stops being optional.
 - **Identity.** Agents need their own identities, separate from any person's
   key or token, so that an audit can tell an agent's change from a human's.
-- **Tool qualification.** Under ISO 26262 and similar standards an agent's
-  output is tool output, and the confidence in that tool has to be argued.
+- **Tool confidence.** Under ISO 26262 an agent's output is tool output, and
+  the TCL1 argument, high detection power downstream, has to be made per
+  project.
 
-Start small: one repository, one session, required checks and the evidence
-rule. Add sessions when that holds.
+To adopt this: one repository, one session, required checks and the evidence
+rule, and sessions added when that holds.
+
+## Why now
+
+Teams are forming their habits with agents now. My view is that the ones who
+put their trust in checkers and in people reading statements, rather than in
+the model, will be able to argue their case to an assessor, and the ones who
+review agent output by feel will not. That argument is worth making while the
+habits are still being formed.
 
 {% <note kind="warning"> %}
 Everything here is work in progress, measured on one person's setup over nine
