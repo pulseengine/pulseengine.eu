@@ -88,7 +88,8 @@ incident:
 
 ## 2 December: a runner fix, four decisions, one leaked permission
 
-**Overnight, a runner broke and was fixed without me.** A scheduled job that
+**Overnight, a runner broke and was diagnosed and fixed without me; I merged
+the fix.** A scheduled job that
 builds test fixtures in a VM failed with a container error. Its repository
 session traced the failure to the runner, not to its own code, and said so.
 The coordinator's first guess at the cause was wrong: it blamed a recent
@@ -107,26 +108,25 @@ them reported my answer to the coordinator, which had recorded the opposite.
 decisions, one was whether an agent may change the workflow files that define
 its own checks; I answered no. The factory mechanic then ran a read-only
 census on the token broker and found that one agent had held that permission
-for a week. In that time 19 of its own pull requests touching workflows were
-merged, 17 of them by the agent itself and 6 of the 19 touching the release
-workflow, with no human review, because the repository required zero
-approvals. A fresh reviewer agent read all 964 lines
-of those workflows and found nothing of high severity and three medium
-hardening gaps; that is an agent review, not an independent one. The
-permission was revoked, the repository now requires my approval, and a change
-to the tool that manages branch rules is under way so it cannot quietly reset
-that setting. The review found no sign of malicious intent, and each change passed its
-checks, but those changes modified the very workflows that define the checks.
-No existing check caught the leak: the missing rule was a required review on
+for a week. In that time 19 of its pull requests touching workflows were
+merged, 17 of them by the agent itself; 6 touched the release workflow. None
+had a human review, because the repository required zero approvals. A fresh
+reviewer agent read all 964 lines of those workflows and found nothing of high
+severity and three medium hardening gaps; that is an agent review, not an
+independent one, and it found no sign of malicious intent. The permission was
+revoked, the repository now requires an approving review, and a change to the
+tool that manages branch rules is under way so it cannot quietly reset that
+setting. Each change passed its checks, and those checks lived in the
+workflows the changes edited. The missing rule was a required review on
 workflow files, and a census found it.
 
 ## What held and what leaked
 
 **Held:**
 
-- The checks, for every merge I sampled that day: required checks passed by
-  name, with signed commits. The census showed that the checks themselves
-  were editable by the agent they gate.
+- Required checks and signed commits, on the merges I looked at that day:
+  every required check passed by name. What they covered had a gap, shown
+  above: an agent could edit the workflows that define them.
 - The evidence habit. The coordinator made two wrong statements on that day
   (the wrong cause for the runner, and telling me two pull requests needed my
   approval when they did not). Both were caught within minutes because the
@@ -144,7 +144,7 @@ workflow files, and a census found it.
 - **Me as the bottleneck for credentials.** Pushes, new apps, secrets and
   repository variables collect into a list of five or six items per window.
 - **Attention.** The coordinator has received about 1,360 messages from other
-  sessions since it started. I read the coordinator's summaries, not the stream.
+  sessions since it started; I read its summaries.
 
 ## The objections, answered from my own work
 
@@ -153,15 +153,17 @@ groups: whether agent-written code can be trusted, and whether a team can take
 on Rust at all. I don't answer them with general arguments. I answer them with
 what happened in my own work, and the clearest case is formal proof.
 
-**"AI does not replace knowing the language."** I cannot write Lean 4. Nobody
-ever taught me Lean, Rocq or Verus, and two years ago I would not have dared
-to try formal proof. Today every proof in these repositories was written with
-an agent and none by hand. Each one counts only because a checker accepted
-it: Lean's kernel, Rocq, or Verus with its SMT solver.
+**"AI does not replace knowing the language."** I cannot write Lean 4 proofs.
+I was never introduced to Lean, and two years ago I would not have dared to
+try formal proof. The proofs in our repositories were written with an agent;
+I wrote none of them myself. Each counts only once a checker accepts it
+(Lean, Rocq, Verus with the Z3 solver, Kani within its bounds), and what it
+assumes is the next thing I read.
 
 I did learn, in a different order than a course would teach. I started with
 the part that carries the meaning: reading what a theorem states and asking
-whether that is what we meant. The mechanics came later, one failed proof at
+whether that is what we meant. I learned to read Lean statements before I
+could write a Lean proof. The mechanics came later, one failed proof at
 a time, with the agent explaining why it failed. Some days I see a shortcut
 the agent does not. Most days it proves things I could not, and now and then
 it makes a mistake no student would make after a week of a proof course.
@@ -172,12 +174,12 @@ cannot read a punch card, and few read the assembler their compiler emits.
 Each layer moved the skill up: from holes in cards to registers, to types and
 interfaces, and now to statements, specifications and decisions. The
 difference that matters is that a C compiler is deterministic and can be
-qualified, and a model is neither. So the trust does not sit in the model. It
-sits in what checks the model's output: the proof checker, the compiler,
-tests that must fail first, and a person reading the statement. The model
-takes the place of the programmer, not of the compiler. Standards do not
-qualify a programmer either; they ask for evidence about the process that
-checks the programmer's work.
+qualified, and a model is neither. So the trust sits in what checks the
+model's output: the proof checker, the compiler, tests that must fail first,
+and a person reading the statement. The model takes the place of the
+programmer, not of the compiler. Standards ask for competent people and for
+evidence that the work was checked; the model supplies neither, so both stay
+with the people and the checks.
 
 **"The same AI generating, reviewing and testing is not independent."** For
 review, that is correct: a fresh agent session is a different context, not a
@@ -188,17 +190,19 @@ statement says what we meant, and that is where my attention goes. One case:
 an agent's proof patch passed the verifier with no errors, and a review of
 the code found that the agent had changed the functions themselves to fit a
 wrong specification. The proofs went green while the behaviour got worse.
-Since then we compare the executable code before and after every proof
-patch, not only the verifier's verdict. Two limits stay: Kani's checks hold
-only within their bounds, and every proof rests on axioms that cannot be
-proved inside the model. A checker narrows what has to be trusted; it does
-not remove it.
+Since then the rule is to compare the executable code before and after a
+proof patch, not only the verifier's verdict (a written procedure, not yet a
+check). Limits stay: Kani's checks hold only within their bounds, and every
+proof rests on the axioms of its logic, on a trusted base (the checker, the
+solver, the compiler), and on the link between the proved model and the code
+that ships.
 
-The plausible reading of ISO 26262 and DO-178C is that an agent is a tool,
-and qualifying a non-deterministic model is out of reach. The route is to
-verify its output: under ISO 26262-8 clause 11, if the tool's errors would be
-caught with high confidence downstream (TD1), it is classified TCL1 and needs
-no qualification; under DO-178C section 12.2 (with DO-330 for how to qualify a
+**"Standards do not allow an unqualified AI tool."** My reading of ISO 26262
+and DO-178C is that an agent is a tool, and qualifying a non-deterministic
+model is out of reach. The route is to verify its output: under ISO 26262-8
+clause 11, if a high degree of confidence exists that the tool's errors are
+prevented or detected (TD1), it is classified TCL1 and needs no
+qualification; under DO-178C section 12.2 (with DO-330 for how to qualify a
 tool), a code generator whose output is verified as if written by hand needs
 none. That route holds only if the verification is done by people or by
 qualified tools, not by more agents, and the model and prompt versions still
@@ -213,9 +217,11 @@ check counts only after it has gone red on planted bad input
 
 **"Nobody here knows Rust, and the learning curve competes with delivery."**
 The objection assumes the learning happens before the work. With proofs it
-happened in the work, and I see no reason Rust would differ: the agent
-writes, explains when asked, and the compiler refuses what it cannot show to
-be memory-safe. The gaps that remain are in the ecosystem. The Rust Project's
+happened in the work. I have not tested the same pattern on a team learning
+Rust, but the mechanism is the same: the agent writes and explains when
+asked, and in safe Rust the compiler refuses what it cannot show to be
+memory-safe; `unsafe` blocks and calls into C are where review has to
+concentrate. The gaps that remain are in the ecosystem. The Rust Project's
 own interviews with safety-critical teams name them: qualification tooling is
 still maturing, interviewees rely heavily on calls between C, C++ and Rust,
 and teams pin their compiler for products that live 15 to 20 years while the
@@ -260,18 +266,19 @@ What does not transfer as it is:
   key or token, so that an audit can tell an agent's change from a human's.
 - **Tool confidence.** Under ISO 26262 an agent's output is tool output, and
   the TCL1 argument, high detection power downstream, has to be made per
-  project.
+  project. My own setup does not meet it yet: agents write many of the tests,
+  and the proof checkers I use are not qualified tools.
 
 To adopt this: one repository, one session, required checks and the evidence
 rule, and sessions added when that holds.
 
-## Why now
+## Why now: trust checkers and statements, not the model
 
 Teams are forming their habits with agents now. My view is that the ones who
-put their trust in checkers and in people reading statements, rather than in
-the model, will be able to argue their case to an assessor, and the ones who
-review agent output by feel will not. That argument is worth making while the
-habits are still being formed.
+put their trust in checkers whose soundness they can justify and in people
+reading statements against recorded criteria will be able to argue their case
+to an assessor. The ones who review agent output without recorded criteria
+will have a harder time.
 
 {% <note kind="warning"> %}
 Everything here is work in progress, measured on one person's setup over nine
