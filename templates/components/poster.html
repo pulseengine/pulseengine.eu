@@ -1,0 +1,6 @@
+{% component poster(src: string, caption: string = "") %}
+<figure class="standards-map poster">
+{{ load_data(path="static/" ~ src, format="plain") | safe }}
+<figcaption>{% if caption %}{{ caption }} {% endif %}Click to enlarge, or <a href="/{{ src }}">open the poster on its own</a>.</figcaption>
+</figure>
+{% endcomponent %}
