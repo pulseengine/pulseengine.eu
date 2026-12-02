@@ -17,9 +17,9 @@ than the community expects.**
 - In November 2026 Google DeepMind reported proving security properties of the
   Signal protocol's compiled code with AI agents in four weeks, with people
   reviewing about 1% of it.
-- The safety standards and regulation move on a 2027 to 2028 timescale, and no
-  assessor yet counts an AI reviewer toward independence.
-- Every proof result moves the hard part onto reviewing specifications, which
+- The safety standards and regulation move on a 2027 to 2028 timescale, and I know of no assessor that counts an AI reviewer toward
+  independence.
+- Each of these results moves the hard part onto reviewing specifications, which
   is a core safety-engineering skill. That is the part every team will need.
 {% </insight> %}
 
@@ -30,7 +30,7 @@ safety, what speaks against me, and how I answer the objections I hear.
 
 ## What moved in November
 
-Proof is turning into a product, and the push comes from security and
+Machine-checked proof is reaching industrial scale, and the push comes from security and
 correctness work at large labs, not from the safety standards.
 
 - **Google DeepMind, 10 November:** agents proved key security properties of
@@ -41,8 +41,8 @@ correctness work at large labs, not from the safety standards.
   about 16 million lines of Lean, with the argument that AI-written software
   needs verified foundations
   ([TechCrunch](https://techcrunch.com/2026/11/05/axiom-math-wants-to-keep-ai-slop-out-of-mathematics/)).
-- **Anthropic with Theorem, 22 October:** assembly-level security properties
-  proved in Rocq for 239 entry points across 123 libraries, and the statement
+- **Anthropic with Theorem, 22 October:** a no-crash, memory-safety property proved in Rocq at machine-code level for
+  239 entry points across 123 libraries, and the statement
   that formal verification will become "an essential part of secure software
   development"
   ([Anthropic](https://www.anthropic.com/research/formal-verification)).
@@ -52,12 +52,12 @@ correctness work at large labs, not from the safety standards.
   the Lean FRO's roadmap has AI agents writing code and proofs against
   specifications written by people
   ([Lean FRO](https://lean-lang.org/fro/roadmap/y4-1)); and the UK's ARIA funds
-  projects that test AI-produced proofs for software and hardware in its
-  Safeguarded AI programme
+  projects in its Safeguarded AI programme that test whether AI can help
+  produce proofs for software and hardware
   ([ARIA](https://www.aria.org.uk/programme-safeguarded-ai)).
 - **Beyond safety, for all software:** ENISA's draft advisory on AI-assisted
-  development asks for signed provenance for AI-written code and the same
-  assurance as for code written by people
+  development asks for the same assurance for AI-written code as for code
+  written by people, and suggests signed provenance records
   ([ENISA](https://www.enisa.europa.eu/sites/default/files/2026-09/ENISA%20Technical%20Advisory-AI-assisted-software-development-draft.pdf)).
 
 None of this is functional safety yet. It proves security and correctness
@@ -66,16 +66,16 @@ assessor's confirmation are untouched.
 
 ## Where the work moves: reviewing the statement
 
-Each of these results needed a person to check that the specification says
-what was meant. Measurements show why. In one 2026 study only 57.4% of
-LLM-written Kani specifications were as strong as the reference ones
+In each of these results, people wrote or reviewed the specifications. Measurements show why. In one 2026 study only 57.4% of
+LLM-written Kani specifications were equivalent to or stronger than the
+  reference ones, across 54 functions
 ([KaPilot](https://arxiv.org/pdf/2607.21957)). A proof against a weak
 specification is green and worthless.
 
 That is my point. Reviewing whether a statement captures the hazard, the
 requirement or the property is what safety engineers have always done. AI
 makes it a daily task for every team that ships AI-written code with proofs,
-and the teams that do not have safety engineers will buy the capability from
+and I expect the teams without safety engineers to buy the capability from
 whoever sells it first.
 
 ## What speaks against me
@@ -83,16 +83,16 @@ whoever sells it first.
 The evidence for the second half of my view is thin, and I would rather say so
 than hide it.
 
-- **The institutions have not moved.** ISO 26262 and DO-178C define
-  independence in terms of people and organisations. EASA's proposed rule on
-  AI trustworthiness excludes AI verifiers of AI-generated artefacts unless a
-  person independently verifies every output
+- **The institutions have not moved.** ISO 26262 defines independence in terms of people and organisations;
+  DO-178C lets a tool stand in for a human verifier only as a qualified tool. EASA's proposed rule on AI trustworthiness leaves AI tools that verify
+  AI-generated artefacts outside its scope unless a person independently
+  verifies every output, so no route exists for them yet
   ([EASA NPA 2025-07](https://www.easa.europa.eu/sites/default/files/dfu/NPA_2025-07__B__-_Proposed_detailed_specifications_and_AMC___GM_for_AI_trustworthiness__DS.AI__0.pdf)).
 - **The standards are still in draft.** ISO 26262's third edition is at the
   draft-international-standard ballot
   ([ISO/DIS 26262-3](https://genorma.com/en/standards/iso-dis-26262-3/amp)),
-  and ISO/IEC TS 22440 on functional safety and AI went back to its working
-  group.
+  and ISO/IEC TS 22440 on functional safety and AI is still at committee draft,
+  with publication expected in 2027 at the earliest.
 - **Regulation slipped.** The EU AI Act's high-risk obligations moved to
   December 2027 and August 2028
   ([Gibson Dunn](https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/)).
@@ -112,7 +112,11 @@ I will check four things in early 2027: the result of the ISO 26262 third
 edition ballot; whether ISO/IEC TS 22440 returns with binding clauses on AI
 tools; whether any vendor ships a qualification kit for AI-produced proofs;
 and whether any assessor accepts agent-generated evidence in a certified
-safety case. If none of these moves by the end of 2027, my timeline is wrong.
+safety case. My timeline is wrong if, by the end of 2027, no assessor has publicly
+accepted agent-generated verification evidence in a certified safety case, no
+vendor ships a qualification kit for AI-produced proofs, and no company
+outside the safety community has launched a product for safety-case or
+hazard-analysis automation.
 
 ## The objections, answered from my own work
 
