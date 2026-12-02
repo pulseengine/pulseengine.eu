@@ -94,8 +94,8 @@ That is the property I am after, and the way I chase it goes further than
 using my own product. It has three levels.
 
 1. **Use my own tools.** Software calls this eating your own dogfood: the
-   team runs what it ships. Every repository here is built and checked with
-   the PulseEngine tools themselves.
+   team runs what it ships. 32 of our 33 own public repositories pin the
+   PulseEngine tool set, rivet first among them.
 2. **Let the tools build and check themselves.** The compiler world calls a
    compiler that compiles its own source self-hosting. Here, varve ships the
    tool set as a signed layer that those repositories pin, sigil signs its
