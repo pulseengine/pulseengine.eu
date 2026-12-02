@@ -38,58 +38,35 @@ good at:
 - **Machines check.** Required checks, signed commits, the merge queue, branch
   rules and a token broker decide whether the work may land.
 
-{% <mermaid> %}
-flowchart LR
-    owner["Owner<br><i>decides</i>"]
-    coord["Coordinator session<br><i>keeps the log, asks the owner</i>"]
-    r1["Repo session"]
-    r2["Repo session"]
-    mech["Factory mechanic<br><i>machines and runners</i>"]
-    gate{"Required checks<br>merge queue<br>branch rules"}
-    main["main"]
-    owner -- "option dialog, two windows a day" --> coord
-    coord -- "messages" --> r1
-    coord -- "messages" --> r2
-    coord -- "messages" --> mech
-    r1 -- "signed PR" --> gate
-    r2 -- "signed PR" --> gate
-    gate -- "green by name" --> main
-    gate -- "red" --> r1
-{% </mermaid> %}
+## History: from one tool to a factory
 
-The coordinator is one more agent session. It keeps the log and turns questions
-for me into option dialogs. The factory mechanic is a session that looks after the
-machines and CI runners from a private configuration repository; it fixes
-runners, applies configuration and runs read-only checks on the hosts.
+PulseEngine started with kiln's first commit in March 2025; the
+[timeline](/timeline/) shows every month since. The way I work changed in four
+steps, each from a problem the step before left open. The posts linked here
+were written at the time.
 
-## How it got here
-
-This did not start as a factory. It started with one agent and one tool, and
-each step below came from a problem the step before it left open. The posts
-linked here were written at the time.
-
-1. **One tool at a time (March to May).** I paired with one agent per
-   repository. The first releases were meld, which fuses WebAssembly
-   components, and rivet, which keeps requirements, tests and their links in
+1. **One tool at a time (until spring 2026).** I paired with one agent per
+   repository. The first posts here, in March 2026, introduced meld, which
+   fuses WebAssembly components, and rivet, which keeps requirements, tests and their links in
    git, because agents do not remember why a line of code exists
    ([rivet: because AI agents don't remember why](/blog/rivet-v0-1-0/)). The
    first lesson was that an agent's "done" means nothing until a mechanical
    check agrees
    ([Mythos slop-hunt: oracle-gated audits in practice](/blog/mythos-slop-hunt/)).
-2. **The verification chain (June to September).** Proofs, coverage and
-   architecture models were added one tool at a time, each tried on real code:
+2. **The verification chain (April to July).** Proofs, coverage and
+   architecture models were added and tried on real code:
    a verified operating system composed onto real silicon
    ([A verified OS, composed to 3.5 KB on real silicon](/blog/verified-os-on-silicon/)),
    and floating-point maths proved in Rocq
    ([One ulp of doubt](/blog/one-ulp-of-doubt/)).
-3. **Many sessions, one person (October).** Once each repository had its own
+3. **Many sessions, one person (October to early November).** Once each repository had its own
    long-lived session, the bottleneck moved to me. Work began to flow through
    gates instead of plans
    ([SAFe was built for slow humans](/blog/safe-was-built-for-slow-humans/)),
-   and questions began to wait for two decision windows a day
+   and questions began to batch into decision windows
    ([The scarce resource is the orchestrator's attention](/blog/the-scarce-resource-is-attention/)).
 4. **Sessions talk to each other (November).** Sessions started sending each
-   other messages, and a coordinator session took over the log
+   other messages, and one session began coordinating them
    ([How the factory talks](/blog/how-the-factory-talks/)). The checks
    themselves came under suspicion: a required check that cannot fail is
    worse than none
@@ -130,9 +107,10 @@ flowchart TB
 
 **1. Decide.** A question reaches me as an option dialog: two to four options,
 each with its trade-off, and a recommendation. Routine questions wait for one
-of two decision windows a day; security problems and a red main branch do
-not. My answer goes back to the session that asked and into the coordinator's
-log. Agents may disagree with each other; only an answer I give first-hand,
+of two decision windows a day; security problems and a red main branch skip
+the windows. The coordinator, another agent session, keeps the log and turns
+questions for me into these dialogs; my answer goes back to the session that
+asked. Agents may disagree with each other; only an answer I give first-hand,
 in a session, counts as a decision.
 
 **2. Trace.** Before code, the change gets a requirement in rivet, the
@@ -145,34 +123,33 @@ against the model.
 **3. Work.** The repository's long-lived session does the work in Claude Code
 with our plugin. The plugin carries skills, written procedures for recurring
 jobs such as cutting a release or auditing a gate, each with the incident
-that produced it, and hooks that refuse the mechanical mistakes before they
-reach GitHub: an unsigned commit, a merge that bypasses branch protection, a
-private hostname in a pull request. One session owns one repository and opens
-one pull request at a time.
+that produced it, and hooks that stop unsigned commits and merges around the gate, and ask
+before a private hostname reaches a pull request. One session owns one
+repository and, by procedure, opens one pull request at a time.
 
 **4. Evidence.** The session writes tests, and where the repository carries
 them, proofs: Verus and Kani for Rust, Lean and Rocq for the mathematics.
 witness measures MC/DC coverage on the compiled WebAssembly and reports the
-truth table behind the number. Every claim the session reports carries its
-evidence, a run, a file and line, or a command, and the coordinator re-runs
+truth table behind the number. By procedure, every claim the session reports carries
+its evidence, a run, a file and line, or a command, and the coordinator re-runs
 the sharpest claim in a report with a tool before passing it on. A new check
 counts only after it has failed on planted bad input (a written procedure,
 not yet a check).
 
 **5. Gate.** The pull request merges only through the merge queue, and only
-when every required check passes by name; a count of green checks is not
-enough. Commits are signed. Branch rules are set across the organisation by
-temper, a GitHub App, and an advisory review gate is being added for changes
-to the files that define the checks.
+when every required check passes by name, whatever the count of green
+checks. Commits are signed. Branch rules are set across the organisation by
+temper, a GitHub App. An advisory review gate for changes to the files that
+define the checks runs in one repository so far.
 
-**6. Release.** A release is tagged only from a green main branch. sigil signs
-the artifacts and their attestations. varve ships the whole tool set as one
-signed, dated layer, so every repository pins the exact toolchain that built
-and checked it.
+**6. Release.** Our hook stops an agent that tags or publishes anything but a
+green main tip, and asks me first. sigil signs the artifacts and their
+attestations. varve ships the tool set as one signed, dated layer, and a
+repository that pins it names the exact toolchain that built and checked it.
 
 **7. Operate.** warte is the agents' operations service: it hands each session
-a short-lived GitHub token with only the rights that session needs, carries
-the decision inbox, and is gaining a route that sends a failed scheduled run
+a one-hour GitHub token limited to the repositories assigned to it, carries
+the decision inbox, and is building a route that sends a failed scheduled run
 to the session that owns the repository. The factory mechanic keeps the
 machines and CI runners in shape. When something breaks or needs me, it goes
 back to step 1.
@@ -207,11 +184,9 @@ severity and three medium hardening gaps; that is an agent review, not an
 independent one, and it found no sign of malicious intent. The permission was
 revoked, the repository now requires an approving review, and a change to the
 tool that manages branch rules is under way so it cannot quietly reset that
-setting. Each change passed its checks, and those checks lived in the
-workflows the changes edited. The missing rule was a required review on
-workflow files, and a census found it.
+setting.
 
-## What held and what leaked
+## 2 December: what held, what leaked
 
 **Held:**
 
@@ -241,8 +216,8 @@ workflow files, and a census found it.
 
 When a C and C++ team hears "agents, in Rust", the objections come in two
 groups: whether agent-written code can be trusted, and whether a team can take
-on Rust at all. I don't answer them with general arguments. I answer them with
-what happened in my own work, and the clearest case is formal proof.
+on Rust at all. I answer them with what happened in my own work; the clearest case
+is formal proof.
 
 **"AI does not replace knowing the language."** I cannot write Lean 4 proofs.
 I was never introduced to Lean, and two years ago I would not have dared to
@@ -258,7 +233,7 @@ could write a Lean proof. The mechanics came later, one failed proof at
 a time, with the agent explaining why it failed. Some days I see a shortcut
 the agent does not. Most days it proves things I could not, and now and then
 it makes a mistake no student would make after a week of a proof course.
-That is why the checker decides, not the agent and not me.
+That is why the checker decides.
 
 **"We can no longer do this without the models."** Most developers alive
 cannot read a punch card, and few read the assembler their compiler emits.
@@ -268,7 +243,7 @@ difference that matters is that a C compiler is deterministic and can be
 qualified, and a model is neither. So the trust sits in what checks the
 model's output: the proof checker, the compiler, tests that must fail first,
 and a person reading the statement. The model takes the place of the
-programmer, not of the compiler. Standards ask for competent people and for
+programmer; the compiler stays. Standards ask for competent people and for
 evidence that the work was checked; the model supplies neither, so both stay
 with the people and the checks.
 
@@ -301,14 +276,8 @@ have to be under configuration management. None of this replaces the
 independence the standards ask for, such as the DO-178C objectives to be met
 "with independence", most of them at Levels A and B.
 
-**"Code that compiles and passes tests is not correct."** Agreed, and that is
-the reason to prove rather than only test. For the tests that remain, a new
-check counts only after it has gone red on planted bad input
-([Green by default](/blog/green-by-default/)).
-
 **"Nobody here knows Rust, and the learning curve competes with delivery."**
-The objection assumes the learning happens before the work. With proofs it
-happened in the work. I have not tested the same pattern on a team learning
+With proofs, the learning happened during the work. I have not tested the same pattern on a team learning
 Rust, but the mechanism is the same: the agent writes and explains when
 asked, and in safe Rust the compiler refuses what it cannot show to be
 memory-safe; `unsafe` blocks and calls into C are where review has to
@@ -340,16 +309,8 @@ shorten certification.
 
 ## What transfers to a team, and what does not
 
-What I would hand to a team at work unchanged:
-
-- decision windows and option dialogs with a recommendation;
-- evidence with every claim, proofs and checks that decide instead of the
-  agent, and people who read the statements;
-- merge only when required checks pass by name; one pull request per
-  repository at a time; signed commits;
-- written procedures that carry the incident behind each rule.
-
-What does not transfer as it is:
+Steps 1 to 6 of the guide transfer to a team unchanged. Three things do not
+transfer as they are:
 
 - **One owner.** At work, changes need a second person. A shared register of
   decisions stops being optional.
@@ -363,7 +324,7 @@ What does not transfer as it is:
 To adopt this: one repository, one session, required checks and the evidence
 rule, and sessions added when that holds.
 
-## Why now: trust checkers and statements, not the model
+## Why now: trust checkers and statements
 
 Teams are forming their habits with agents now. My view is that the ones who
 put their trust in checkers whose soundness they can justify and in people
@@ -372,7 +333,7 @@ to an assessor. The ones who review agent output without recorded criteria
 will have a harder time.
 
 {% <note kind="warning"> %}
-Everything here is work in progress, measured on one person's setup over nine
-weeks. The counts are from one workstation and a rough filter; they show a
-direction, not a rate you should expect.
+Everything here is work in progress, measured on one person's setup since
+March 2025. The counts cover the weeks from 5 October on one workstation,
+with a rough filter; they show a direction and are no basis for a rate.
 {% </note> %}

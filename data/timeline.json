@@ -1520,5 +1520,174 @@
     },
     "milestones": [],
     "trend": "**warte** is born — the control tower, a CI dashboard with an ask feature — and the month the org stops merging blind. 81 releases land (pulseengine.eu 16, warte 14, synth 12, ordeal 11, meld 8, spar 6), and the toolchain hygiene work lands with them: actions pinned to commit SHAs instead of tags, dependabot grouped so one release is one PR, and cargo-deny standardized across the Rust repos with an agreed license allowlist. **template-mcp-server** is retired.\n\nVolume holds at October's level: 1,135 commits, 1,109 PRs opened, 431 issues opened. **pulseengine.eu** leads on commits at 174, **synth** second at 110, **relay** third at 87, **pulseengine-layers** fourth at 78. The varve line keeps signing: 4 releases, and the 2026.10 layer line advanced to its anti-rollback mark with the pin discipline enforced in CI.\n\nThe direction from August and September completes: solvers checkable, tools identifiable, and now the pipeline itself pinned — every action a SHA, every dependency a reviewed PR, every license an agreed entry."
+  },
+  {
+    "month": "2026-11",
+    "born": [
+      {
+        "name": "plant",
+        "fork": false,
+        "archived": false,
+        "lang": "Rust",
+        "desc": "Plant a bug. Watch your CI catch it."
+      },
+      {
+        "name": "sieve",
+        "fork": false,
+        "archived": false,
+        "lang": "Rust",
+        "desc": "Lets only the needed CI through"
+      },
+      {
+        "name": "jig",
+        "fork": false,
+        "archived": false,
+        "lang": "Rust",
+        "desc": "One baseline to hold every repo"
+      },
+      {
+        "name": "zwinger",
+        "fork": false,
+        "archived": false,
+        "lang": "Rust",
+        "desc": "A kennel for AI agents. Doors stay shut."
+      },
+      {
+        "name": "w2c2",
+        "fork": true,
+        "archived": false,
+        "lang": "WebAssembly",
+        "desc": "Translates WebAssembly modules to portable C"
+      }
+    ],
+    "released": {
+      "count": 152,
+      "repos": [
+        {
+          "repo": "warte",
+          "n": 62
+        },
+        {
+          "repo": "sieve",
+          "n": 11
+        },
+        {
+          "repo": "jig",
+          "n": 10
+        },
+        {
+          "repo": "meld",
+          "n": 7
+        },
+        {
+          "repo": "ordeal",
+          "n": 6
+        },
+        {
+          "repo": "plant",
+          "n": 6
+        },
+        {
+          "repo": "kiln",
+          "n": 5
+        },
+        {
+          "repo": "loom",
+          "n": 5
+        },
+        {
+          "repo": "varve",
+          "n": 5
+        },
+        {
+          "repo": "synth",
+          "n": 4
+        },
+        {
+          "repo": "temper",
+          "n": 4
+        },
+        {
+          "repo": "pulseengine.eu",
+          "n": 4
+        },
+        {
+          "repo": "zwinger",
+          "n": 4
+        },
+        {
+          "repo": "sigil",
+          "n": 3
+        },
+        {
+          "repo": "rivet",
+          "n": 3
+        },
+        {
+          "repo": "spar",
+          "n": 3
+        },
+        {
+          "repo": "relay",
+          "n": 3
+        },
+        {
+          "repo": "kapsel",
+          "n": 2
+        },
+        {
+          "repo": "witness",
+          "n": 2
+        },
+        {
+          "repo": "wohl",
+          "n": 1
+        },
+        {
+          "repo": "scry",
+          "n": 1
+        },
+        {
+          "repo": "w2c2",
+          "n": 1
+        }
+      ]
+    },
+    "retired": [
+      {
+        "name": "mcp"
+      },
+      {
+        "name": "playground-eclipse-score"
+      },
+      {
+        "name": "example-kvs"
+      }
+    ],
+    "activity": {
+      "commits": 3088,
+      "prs_opened": 2150,
+      "issues_opened": 546,
+      "busiest": [
+        {
+          "repo": "varve",
+          "commits": 317
+        },
+        {
+          "repo": "kapsel",
+          "commits": 214
+        },
+        {
+          "repo": "pulseengine-layers",
+          "commits": 187
+        },
+        {
+          "repo": "ordeal",
+          "commits": 175
+        }
+      ]
+    },
+    "milestones": [],
+    "trend": "The month the agents get a factory floor. Five repositories are born, and four of them exist to check the agents' own work: **plant** plants a bug to prove a CI check can fail, **sieve** runs only the CI a change needs, **jig** holds every repository to one baseline, and **zwinger** confines an agent worker to what it may touch. **w2c2**, which translates WebAssembly to portable C, is absorbed as a fork. **mcp**, **playground-eclipse-score** and **example-kvs** are retired.\n\nVolume almost triples: 3,088 commits against October's 1,135, 2,150 pull requests opened against 1,109, and 546 issues opened against 431. Releases nearly double to 152, and **warte** alone ships 62 of them as it grows from a dashboard into the agents' operations service. **varve** leads on commits at 317, **kapsel** second at 214, **pulseengine-layers** third at 187 and **ordeal** fourth at 175.\n\nOctober pinned the pipeline. November asks whether the checks in it can fail at all, and who may change them: sessions start messaging each other, and the gates themselves become the thing under test."
   }
 ]
