@@ -98,11 +98,12 @@ using my own product. It has three levels.
    the PulseEngine tools themselves.
 2. **Let the tools build and check themselves.** The compiler world calls a
    compiler that compiles its own source self-hosting. Here, varve ships the
-   tool set as a signed layer that the repositories pin, sigil signs our
-   releases, rivet traces its own requirements, and the plugin's procedures
-   govern the sessions that maintain the plugin. New tools are written in
-   Rust and, where they can, run as WebAssembly components on our own chain.
-3. **Add stress on purpose.** plant plants a bug to prove a CI check can
+   tool set as a signed layer that those repositories pin, sigil signs its
+   own release components (the other repositories still sign with cosign), rivet traces its own requirements, and the plugin's procedures
+   govern the sessions that maintain the plugin. The rule for new tools
+   is Rust, running as WebAssembly components on our own chain wherever they
+   can.
+3. **Add stress on purpose.** plant (work in progress) plants a bug to prove a CI check can
    fail, mutation testing does the same to tests, and a sceptical colleague is
    welcome: that is the friction I need to drive the agents. Netflix's Chaos
    Monkey does the same in production, terminating instances at random
@@ -120,11 +121,11 @@ certificate that a separate, formally verified checker re-checks
 ([timeline, July 2026](/timeline/)).
 
 The friction is also how I learn. Learning research calls conditions that
-feel harder at the time but improve long-term learning desirable difficulties
+slow performance during practice but improve long-term learning desirable difficulties
 ([Bjork Learning and Forgetting Lab](https://bjorklab.psych.ucla.edu/research/)).
 Formal proof without a course is one of them.
 
-Antifragile is a goal here, not a result. It is wrong if the same kind of
+Antifragile is a goal here; I have not shown it yet. It is wrong if the same kind of
 failure keeps coming back after it was fixed once, or if a stressor runs for
 months and finds nothing.
 
