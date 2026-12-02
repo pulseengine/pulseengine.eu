@@ -128,7 +128,7 @@ not a CI runner. Two repositories show how far the evidence reaches today.
 **relay** is the application layer: a stream-based component framework for
 safety-critical real-time systems, fused by meld (which fuses components),
 transcoded for the microcontroller by synth, and meant to run on gale. Its
-development is requirement-first: 245 software requirements and 287
+development is requirement-first: hundreds of software requirements and
 verification artifacts in rivet (requirements and traceability in git), and a
 gate that runs the commands of every verification artifact and fails on any
 failure. Verus, Kani, Rocq and Lean (the last two are proof assistants) cover
@@ -183,7 +183,7 @@ over sampled inputs (differential testing), with no equivalence proof.
 
 ## Not built yet
 
-zwinger on macOS and the Raspberry Pi; kapsel's first release and the handover
+zwinger beyond the macOS prototype and on the Raspberry Pi; kapsel's first release and the handover
 to zwinger; jig moving from shadow mode to required; Renode for relay in CI;
 real boards in CI for gale.
 
