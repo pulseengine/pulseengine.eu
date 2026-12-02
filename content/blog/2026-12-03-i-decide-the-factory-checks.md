@@ -54,13 +54,14 @@ work inside boxes that get tighter over time.
   pull request at a time, a one-hour GitHub token from warte that reaches only
   the repositories assigned to it, a sandbox around the session, and no right
   to change the workflow files that define its own checks; I push those
-  myself. Short-lived workers are next, inside a confinement tool, zwinger,
-  that is in pilot.
+  myself. Short-lived workers are planned, inside zwinger, a confinement
+  tool whose Linux backend works and whose macOS backend is a prototype.
 
-The boxes are what make the sessions effective. Each wall removes a decision
+Each wall makes the session more effective by removing a decision
 the agent would otherwise have to get right: which repository to touch, which
-rights to use, whether a check may be weakened. A mistake stays inside one
-box, and the session that made it is the one that sees the red check.
+rights to use, whether a check may be weakened. A mistake is limited to the
+repositories assigned to that session, and the session that made it sees the
+red check.
 
 ## History: from one tool to a factory
 
@@ -176,7 +177,7 @@ flowchart TB
 **1. Decide.** A question reaches me as an option dialog: two to four options,
 each with its trade-off, and a recommendation. Routine questions wait for one
 of two decision windows a day; security problems and a red main branch skip
-the windows. The coordinator, another agent session, keeps the log and turns
+the windows. The coordinator keeps the log and turns
 questions for me into these dialogs; my answer goes back to the session that
 asked. Agents may disagree with each other; only an answer I give first-hand,
 in a session, counts as a decision.
