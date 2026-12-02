@@ -66,9 +66,10 @@ assessor's confirmation are untouched.
 
 ## Where the work moves: reviewing the statement
 
-In each of these results, people wrote or reviewed the specifications. Measurements show why. In one 2026 study only 57.4% of
-LLM-written Kani specifications were equivalent to or stronger than the
-  reference ones, across 54 functions
+In each of these results, people wrote or reviewed the
+specifications. Measurements show why that review matters: in one 2026 study
+only 57.4% of LLM-written Kani specifications were equivalent to or stronger
+than the reference ones, across 54 functions
 ([KaPilot](https://arxiv.org/pdf/2607.21957)). A proof against a weak
 specification is green and worthless.
 
