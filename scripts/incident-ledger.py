@@ -720,7 +720,7 @@ def ensure_clone(cache: pathlib.Path, name: str, branch: str) -> pathlib.Path:
 
 def merge_guards(gh: GitHub) -> dict:
     q = "/search/issues?q=" + urllib.request.quote(
-        f'org:{ORG} in:title "merge-guard: unchecked change on main"') + "&per_page=100"
+        f'org:{ORG} is:issue in:title "merge-guard: unchecked change on main"') + "&per_page=100"
     out = collections.defaultdict(list)
     for it in gh.rest(q).get("items", []):
         m = GUARD.search(it["title"])
