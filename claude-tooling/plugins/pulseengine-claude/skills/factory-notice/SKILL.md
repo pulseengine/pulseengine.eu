@@ -107,6 +107,16 @@ do not take the fork.** Write it so the owner can answer without opening the
 session: what the question is, what each option does, what it costs, which one
 you recommend and why, what waits on it, and whether it can be undone.
 
+**Argue against your own recommendation.** `recommended_why` also states the
+strongest case against the recommended option and what would prove the
+recommendation wrong. The same holds for an option dialogue asked in a live
+session: the recommended option's description carries an "Against:" and a
+"Wrong if:". An AI-written list with a "Recommended" label invites agreement
+without reading; the counter-case gives the owner an argument to weigh. The
+owner picked the recommended option in 8 of 10 dialogues in one session on
+2026-12-03, which is what prompted the rule. Write the counter-case you would
+give if you had to argue for the other option; a straw man defeats it.
+
 ```json
 {
   "kind": "needs-decision",
@@ -120,7 +130,7 @@ you recommend and why, what waits on it, and whether it can be undone.
      "pros": ["#12 stays out"], "cons": ["one cherry-pick"]}
   ],
   "recommended": "rc",
-  "recommended_why": "#12 has no review and the release does not need it",
+  "recommended_why": "#12 has no review and the release does not need it. Against: the cherry-pick can miss a later fix that depends on #12. Wrong if: #12 is reviewed before the tag.",
   "reversible": false,
   "blocks": "the 0.44.0 tag and its crates.io publish",
   "links": ["<pr-url>"]
