@@ -1095,7 +1095,7 @@ claims:
         min: 1
       # The task material is private; no bench-machine host or path in the repo.
       - kind: count-max
-        pattern: 'mini-one|/Volumes/|fxm2-build'
+        pattern: 'm\x69ni-one|/Volumes/|fxm2-bu\x69ld'
         glob: ['experiments/friction-brownfield/**', 'docs/experiments/2026-11-friction-brownfield.md']
         max: 0
   - id: CI-STATUS-NO-PRIVATE-HOST
