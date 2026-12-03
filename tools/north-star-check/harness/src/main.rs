@@ -220,7 +220,7 @@ fn planted(base: &Table, meas: &Files) -> Vec<Case> {
 fn dt(date: Option<(u16, u8, u8)>, time: Option<(u8, u8, u8, u32)>, offset: Option<Offset>) -> Value {
     Value::Datetime(Datetime {
         date: date.map(|(year, month, day)| Date { year, month, day }),
-        time: time.map(|(hour, minute, second, nanosecond)| Time { hour, minute, second, nanosecond }),
+        time: time.map(|(hour, minute, second, nanosecond)| Time { hour, minute, second: Some(second), nanosecond: Some(nanosecond) }),
         offset,
     })
 }

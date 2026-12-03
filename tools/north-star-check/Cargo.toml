@@ -13,7 +13,7 @@ description = "scripts/check-north-star.py as a WASI Preview 2 command component
 # TOML 1.1 and would accept files the Python check rejects.
 # preserve_order keeps tables in document order, as Python dicts do; rule 6
 # reports the first offending string, so order is part of the output.
-toml = { version = "0.8", default-features = false, features = ["parse", "preserve_order"] }
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "preserve_order"] }
 # Python's \b and str.isprintable() are defined by general category.
 unicode-general-category = "1"
 
