@@ -3417,3 +3417,22 @@ claims:
         pattern: 'report\s+the same fields to the coordinator'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
         min: 1
+
+  # Option dialogues argue against their own recommendation (owner 2026-12-03,
+  # after the "AI;DR" newsletter: 8 of 10 dialogues answered with the label).
+  - id: DIALOGUE-STATES-COUNTER-CASE
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "**Argue against your own recommendation.**"
+    evidence:
+      - kind: count-min
+        pattern: 'strongest case against the recommended option'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '"recommended_why": "[^"]*Against: [^"]*Wrong if: '
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'strongest case against your recommendation'
+        glob: ['claude-tooling/plugins/pulseengine-claude/core/pulseengine-core.md']
+        min: 1
