@@ -1,0 +1,26 @@
+[package]
+name = "incident-ledger"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "scripts/incident-ledger.py in Rust, offline half: same CLI, output and exit codes for check-ledger, trend and --self-test"
+license = "Apache-2.0"
+
+# Standalone: not part of any parent workspace.
+[workspace]
+
+[dependencies]
+# The ledger is YAML, read with rivet's own parser at the rev seam-check pins
+# (fleet rule: one YAML parser). No other YAML crate.
+rivet-yaml = { git = "https://github.com/pulseengine/rivet", rev = "5072986f55c3457b27c7f8a4afd79a952fb0ab58" }
+# Python's \w, \d and \b are defined by general category; the commit-message
+# patterns (PR refs, Co-Authored-By trailers, conventional types) use them.
+unicode-general-category = "1"
+# No HTTP crate: the network half (port 2) shells out to curl, as the fleet's
+# other tools do.
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
