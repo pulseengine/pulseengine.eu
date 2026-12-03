@@ -12,4 +12,4 @@ description = "Runs the North Star check's cases through every implementation; a
 [dependencies]
 # Same parser and spec (TOML 1.0) as the component; preserve_order so the
 # written case files keep the document order the check's output depends on.
-toml = { version = "0.8", default-features = false, features = ["parse", "display", "preserve_order"] }
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse", "display", "preserve_order"] }

@@ -391,7 +391,7 @@ pub fn from_toml(v: &toml::Value) -> Py {
         toml::Value::Table(t) => Py::Dict(t.iter().map(|(k, v)| (k.clone(), from_toml(v))).collect()),
         toml::Value::Datetime(dt) => {
             let date = dt.date.map(|d| Date { y: d.year, m: d.month, d: d.day });
-            let time = dt.time.map(|t| Time { h: t.hour, mi: t.minute, s: t.second, us: t.nanosecond / 1000 });
+            let time = dt.time.map(|t| Time { h: t.hour, mi: t.minute, s: t.second.unwrap_or(0), us: t.nanosecond.unwrap_or(0) / 1000 });
             let off = dt.offset.map(|o| match o {
                 toml::value::Offset::Z => 0,
                 toml::value::Offset::Custom { minutes } => minutes as i32,
