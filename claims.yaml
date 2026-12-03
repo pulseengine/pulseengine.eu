@@ -3393,3 +3393,27 @@ claims:
         pattern: 'run: bash scripts/check-warte-inbox-hook\.sh'
         glob: ['.github/workflows/ci.yml']
         min: 1
+
+  # Owner actions go to warte's queue (seam notice-warte/owner-actions, warte
+  # v1.6.69+). Keeps the section, the machine/command/url fields, the checkable
+  # done-when, and the coordinator fallback when posting is not possible.
+  - id: FACTORY-NOTICE-OWNER-ACTIONS-QUEUED-IN-WARTE
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "## Owner actions: queue them in warte"
+    evidence:
+      - kind: count-min
+        pattern: 'warte agent action post --action'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '--machine any --command'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: "--done-when 'run-success:"
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'report\s+the same fields to the coordinator'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
