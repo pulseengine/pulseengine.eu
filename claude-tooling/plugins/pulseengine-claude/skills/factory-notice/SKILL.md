@@ -165,6 +165,41 @@ python3 $N answer <notice-id> rc --note "fine, but keep #12's branch"
 If he answers in the chat instead, record it the same way with `--via chat`, so
 the answer is consumed once like any other.
 
+## Owner actions: queue them in warte
+
+A decision asks the owner to choose. An **owner action** asks him to do
+something only he can: push a branch the session's token may not, merge,
+rerun a run, review, change a setting, or confirm. Since warte v1.6.69 these
+go into warte's owner-action queue, which he reads in the signed-in **My
+actions** view, grouped by machine. `warte docs owner-actions` is the contract.
+
+```sh
+warte agent action post --action rerun --repo pulseengine/<repo> \
+  --machine any --command 'gh run rerun <run-id> --failed -R pulseengine/<repo>' \
+  --url "<the run's github.com link>" \
+  --why 'one runner lost; the rest passed' \
+  --done-when 'run-success:pulseengine/<repo>:<run-id>'
+```
+
+- **Every item names the machine, one command and the link.** The machine is a
+  role label (`macbook`, `mini`, `any`, `<agent>-host`), never a hostname or
+  an address. The command is one line the owner can paste on that machine:
+  `gh ...` where it runs from anywhere, `git -C <path> push origin <branch>`
+  for a push. No pipes into a shell, no `eval`.
+- **Prefer a `--done-when` warte can check** (`pr-merged`, `run-success`,
+  `branch-at`) over `manual`, so the item closes itself.
+- **Check the action is still needed before posting**: the pull request is
+  still open, the run still failed. An owner action is not a way to get a
+  refused push done by someone else's credentials; it asks the owner to act
+  himself, on the machine named.
+- **Read the outcome** with `warte agent action list`; a resolved item has an
+  `owner-action-done.v1` row.
+
+Posting needs a warte client of 1.6.69 or later, a hub on 1.6.69, and a token
+with `agents:data`. Without them (`warte` missing, exit 2, or a 401), report
+the same fields to the coordinator session (action, repo, machine, command,
+url, why, done when) and it keeps the owner's list.
+
 ## Attention budget
 
 The owner's attention is the bottleneck, not the agents' throughput. With twenty
