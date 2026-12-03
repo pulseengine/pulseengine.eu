@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "objective": "O2",
-  "measured_at": "2026-11-17T19:27Z",
-  "verifier": "sigil wsc v0.12.1",
+  "measured_at": "2026-12-03T08:05Z",
+  "verifier": "sigil wsc v0.13.0",
   "value": 1,
   "of": 2,
   "repos": [
     {
       "repo": "relay",
-      "release": "falcon-v1.142.0",
+      "release": "falcon-v1.143.0",
       "bundle": null,
       "verify": "absent",
       "controls": null,
