@@ -38,6 +38,7 @@ updates:
   - package-ecosystem: cargo
     directories:
       - /tools/fetch-reports
+      - /tools/incident-ledger
       - /tools/north-star-check
       - /tools/north-star-check/harness
       - /tools/north-star-measure

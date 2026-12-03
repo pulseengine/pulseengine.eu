@@ -701,6 +701,53 @@ jobs:
       - name: Equivalence with seam-check.py, negative controls included
         run: cargo test --locked --no-fail-fast --manifest-path tools/seam-check/Cargo.toml -- --show-output
 
+  # incident-ledger in Rust, port 1 of N (owner decision 2026-12-03): the
+  # offline half of scripts/incident-ledger.py (rate math, commit
+  # classification, git log parsing, merge units, revert / hotfix-ref /
+  # merge-guard signals, the ledger and its closure rule, summarise, render_md,
+  # month_window and the trend file). The equivalence harness runs the script
+  # (the oracle, while it exists) and the crate on the same inputs and requires
+  # identical output: check-ledger on the committed ledger and planted variants,
+  # trend on the recorded docs/incidents/run.json into fresh, existing and
+  # malformed trend files, the git fixture repository, seeded random commit
+  # messages and merge histories, and render_md of the recorded run. Three
+  # planted mutants of the script and a perturbed input must each break it
+  # (negative controls); the documented YAML 1.1/1.2 and big-int differences
+  # must still differ. It fails, never skips, without PyYAML. The network half
+  # (run, publish) is port 2; incident-ledger.yml is untouched.
+  # rivet: verifies REQ-INCIDENT-LEDGER
+  incident-ledger-rust:
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache incident-ledger build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/incident-ledger/target
+          key: incident-ledger-${{ runner.os }}-${{ hashFiles('tools/incident-ledger/Cargo.lock') }}
+
+      - name: The reference interpreter has PyYAML
+        run: python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
+
+      - name: Build incident-ledger
+        run: cargo build --locked --release --manifest-path tools/incident-ledger/Cargo.toml
+
+      - name: incident-ledger self-test
+        run: tools/incident-ledger/target/release/incident-ledger --self-test
+
+      - name: incident-ledger check-ledger on the committed ledger
+        run: tools/incident-ledger/target/release/incident-ledger check-ledger --ledger docs/incidents/ledger.yaml
+
+      - name: Equivalence with incident-ledger.py, negative controls included
+        run: cargo test --locked --no-fail-fast --manifest-path tools/incident-ledger/Cargo.toml -- --show-output
+
   # The North Star consumer for O1, O3 and O5 (seam pulseengine.eu#393), run
   # monthly by north-star.yml. Offline here: one fixture per counting rule
   # (unsigned, wrong signer, tampered or unlisted input, missing asset, name
