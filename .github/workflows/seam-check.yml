@@ -2,8 +2,8 @@ name: Seam check
 
 # The live seam-contract check (REQ-SEAM-CONTRACT-CHECK): every open issue in
 # the pulseengine org labelled `seam` must carry a ```seam block that passes
-# seam-check.py, resolved against the provider's and consumers' default
-# branches. The offline self-test and the pilot fixtures run in ci.yml on every
+# seam-check (the Rust binary, tools/seam-check, built here: no PyYAML needed),
+# resolved against the provider's and consumers' default branches. The offline self-test and the pilot fixtures run in ci.yml on every
 # PR; this job reads live data, so it is weekly and on demand, and is NOT a
 # required PR check: a provider moving its interface turns this red for a
 # reason no PR here can fix.
@@ -36,15 +36,23 @@ concurrency:
 
 jobs:
   live:
-    # The light pool, as ci.yml's build: its python3 has PyYAML, which the
-    # checker needs (it exits 2 without it, never a silent pass).
+    # The light pool, as ci.yml's seam-check-rust. The Rust binary covers every
+    # run mode of seam-check.py, so no PyYAML; the summary step uses stdlib python3 only.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Build seam-check
+        run: cargo build --locked --release --manifest-path tools/seam-check/Cargo.toml
+
       - name: Check the checker can still fail
-        run: python3 claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py --self-test
+        run: tools/seam-check/target/release/seam-check --self-test
 
       - name: Check every seam contract in the org
         env:
@@ -52,7 +60,7 @@ jobs:
           PARTY: ${{ inputs.party }}
         run: |
           set -euo pipefail
-          S=claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py
+          S=tools/seam-check/target/release/seam-check
           args=()
           if [ -n "${PARTY:-}" ]; then
             case "$PARTY" in
@@ -61,9 +69,10 @@ jobs:
             esac
           fi
           rc=0
-          python3 "$S" "${args[@]}" --format json > "$RUNNER_TEMP/seams.json" || rc=$?
+          "$S" "${args[@]}" --format json > "$RUNNER_TEMP/seams.json" || rc=$?
           # The text form for the job summary, rendered from the same JSON
           # (one live run, so the summary and the artifact cannot disagree).
+          # Stdlib python3 only (json), no PyYAML.
           python3 - "$RUNNER_TEMP/seams.json" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, sys
           r = json.load(open(sys.argv[1]))

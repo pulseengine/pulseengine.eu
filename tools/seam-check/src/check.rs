@@ -442,8 +442,15 @@ pub fn check_block(d: &V, now: Date, stale_days: i128) -> Result<(Vec<Finding>, 
 }
 
 /// `resolve`: interface and guard resolution against the repos.
-pub fn resolve(d: &V, src: &mut dyn Source) -> Result<(Vec<Finding>, Vec<V>), Fail> {
+///
+/// At status `proposed`, `options` or `decided` the interface file may not exist
+/// yet (it lands with the implementation), so a missing interface file is a
+/// warning. It stays a violation for `implemented` and `broken`.
+/// Returns (violations, resolved, warnings).
+pub fn resolve(d: &V, src: &mut dyn Source) -> Result<(Vec<Finding>, Vec<V>, Vec<Finding>), Fail> {
     let mut v: Vec<Finding> = vec![];
+    let mut w: Vec<Finding> = vec![];
+    let not_yet = d.get("status").is_some_and(|s| str_in(s, &["proposed", "options", "decided"]));
     let mut resolved: Vec<V> = vec![];
     let prov = match d.get("provider") {
         Some(p @ V::Dict(_)) => p.get("repo").cloned().unwrap_or(V::None),
@@ -473,7 +480,12 @@ pub fn resolve(d: &V, src: &mut dyn Source) -> Result<(Vec<Finding>, Vec<V>), Fa
         ]);
         let Some(text) = text else {
             resolved.push(rec);
-            v.push(f("interface-missing", format!("{} does not exist", at)));
+            let miss = f("interface-missing", format!("{} does not exist", at));
+            if not_yet {
+                w.push(miss);
+            } else {
+                v.push(miss);
+            }
             continue;
         };
         let kind = it.get("kind").and_then(|k| k.as_str()).unwrap_or("");
@@ -549,7 +561,7 @@ pub fn resolve(d: &V, src: &mut dyn Source) -> Result<(Vec<Finding>, Vec<V>), Fa
             }
         }
     }
-    Ok((v, resolved))
+    Ok((v, resolved, w))
 }
 
 // ── driver ──────────────────────────────────────────────────────────────────
@@ -738,12 +750,12 @@ pub fn check(a: &Args, now: Date, report: &mut V, make_src: &mut dyn FnMut() -> 
                     continue;
                 }
                 let (vio, warn) = check_block(data, now, a.stale_days)?;
-                let (rv, resolved) = resolve(data, &mut *src)?;
+                let (rv, resolved, rw) = resolve(data, &mut *src)?;
                 entry.set("resolved", V::List(resolved));
                 for (r, m) in vio.iter().chain(rv.iter()) {
                     push(entry.get_mut("violations").unwrap_or(&mut V::None), finding(r, m));
                 }
-                for (r, m) in &warn {
+                for (r, m) in warn.iter().chain(rw.iter()) {
                     push(entry.get_mut("warnings").unwrap_or(&mut V::None), finding(r, m));
                 }
                 if let Some(V::Str(s)) = entry.get("id") {

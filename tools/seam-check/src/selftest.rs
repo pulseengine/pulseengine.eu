@@ -165,7 +165,11 @@ pub fn cases() -> Vec<(String, World, Vec<String>, i32)> {
         ("options: recommendation not an option", options.replace("recommendation: step", "recommendation: batch")),
         ("implemented: no implemented_by", g("status: decided", "status: implemented")),
         ("broken", g("status: decided", "status: broken")),
-        ("interface-missing", g("path: wit/api.wit", "path: wit/gone.wit")),
+        (
+            "interface-missing",
+            g("path: wit/api.wit", "path: wit/gone.wit").replace("status: decided", "status: implemented")
+                + "implemented_by: \"acme/provider#9\"\n",
+        ),
         ("interface-version: version drift", g("version: \"0.2.0\"", "version: \"0.1.0\"")),
         ("interface-version: package drift", g("package: \"acme:api\"", "package: \"acme:other\"")),
         ("interface-symbol: WIT interface gone", g("interfaces: [controller]", "interfaces: [pilot]")),
@@ -189,6 +193,15 @@ pub fn cases() -> Vec<(String, World, Vec<String>, i32)> {
         v
     };
     out.push(("positive: good block".into(), w(block(GOOD)), now.clone(), 0));
+    // A seam still at options/proposed/decided names an interface that does not exist yet.
+    for st in ["options", "decided", "proposed"] {
+        out.push((
+            format!("warns: {} with a missing interface is a warning only", st),
+            w(block(&g("path: wit/api.wit", "path: wit/gone.wit").replace("status: decided", &format!("status: {}", st)))),
+            now.clone(),
+            0,
+        ));
+    }
     out.push((
         "positive: a guard list".into(),
         w(block(&g("guard: tools/check-pin.sh", "guard: [tools/check-pin.sh]"))),
@@ -489,6 +502,9 @@ pub fn self_test(stdout: &mut String) -> i32 {
         let rule = name.split(':').next().unwrap_or("");
         if want == 1 && !name.starts_with("no-seams") {
             ok = ok && rules.iter().any(|x| x == rule);
+        }
+        if want == 0 && name.starts_with("warns") {
+            ok = ok && rules.iter().any(|x| x == "interface-missing");
         }
         if name.starts_with("no-seams") {
             ok = ok && buf.contains("no seam blocks found");

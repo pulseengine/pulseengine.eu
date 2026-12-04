@@ -3493,3 +3493,23 @@ claims:
         pattern: 'strongest case against your recommendation'
         glob: ['claude-tooling/plugins/pulseengine-claude/core/pulseengine-core.md']
         min: 1
+
+  # A seam at proposed/options names an interface that is built only once the
+  # seam is implemented (rivet#1395): a missing file at proposed, options or
+  # decided is a warning, not a finding; implemented and broken still fail. Both implementations keep the rule and a self-test case for it.
+  - id: SEAM-CONTRACT-NOT-YET-MISSING-INTERFACE-IS-WARNING
+    doc: claude-tooling/plugins/pulseengine-claude/skills/seam-contract/SKILL.md
+    text: "at proposed, options or decided\nit is only a warning"
+    evidence:
+      - kind: count-min
+        pattern: 'not_yet = d\.get\("status"\) in \("proposed", "options", "decided"\)'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py']
+        min: 1
+      - kind: count-min
+        pattern: 'str_in\(s, &\["proposed", "options", "decided"\]\)'
+        glob: ['tools/seam-check/src/check.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'warns: .* with a missing interface'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
+        min: 2

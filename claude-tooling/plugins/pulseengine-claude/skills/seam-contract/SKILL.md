@@ -132,8 +132,9 @@ The rules are: the block parses; required fields are present; `kind` and
 `status` are valid; both sides name an owner repo; every open question has an
 owner who is a side of the seam; a decided status has a dated decision; an
 options status has two or more options and a recommendation; an implemented
-status names what landed it; the interface file exists at the provider's
-default branch; a WIT `package` line matches the block's package and version;
+status names what landed it; for implemented and broken the interface
+file exists at the provider's default branch (at proposed, options or decided
+it is only a warning, the file lands with the implementation); a WIT `package` line matches the block's package and version;
 every named interface or symbol is present; every named guard file exists. A
 `broken` status, a duplicate seam id and a labelled issue without a block are
 also violations. A decided seam whose latest decision is older than

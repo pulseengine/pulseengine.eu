@@ -475,9 +475,16 @@ def check_block(d: dict, now: datetime.date, stale_days: int) -> tuple[list, lis
     return v, w
 
 
-def resolve(d: dict, src) -> tuple[list, list]:
-    """Interface and guard resolution against the repos. Returns (violations, resolved)."""
+def resolve(d: dict, src) -> tuple[list, list, list]:
+    """Interface and guard resolution against the repos. Returns (violations, resolved, warnings).
+
+    At status proposed, options or decided the interface file may not exist yet
+    (it lands with the implementation), so a missing interface file is a warning.
+    It stays a violation for implemented and broken.
+    """
     v: list = []
+    w: list = []
+    not_yet = d.get("status") in ("proposed", "options", "decided")
     resolved: list = []
     prov = (d.get("provider") or {}).get("repo") if isinstance(d.get("provider"), dict) else None
     ifaces = d.get("interface")
@@ -493,7 +500,7 @@ def resolve(d: dict, src) -> tuple[list, list]:
         rec = {"repo": repo, "path": it["path"], "ref": ref, "found": text is not None}
         resolved.append(rec)
         if text is None:
-            v.append(("interface-missing", "%s does not exist" % where))
+            (w if not_yet else v).append(("interface-missing", "%s does not exist" % where))
             continue
         if it["kind"] == "wit" and it.get("package") and it.get("version"):
             m = WIT_PACKAGE.search(text)
@@ -526,7 +533,7 @@ def resolve(d: dict, src) -> tuple[list, list]:
             ref = src.default_branch(side["repo"])
             if src.read_file(side["repo"], g, ref) is None:
                 v.append(("guard-missing", "%s.guard %s:%s@%s does not exist" % (where, side["repo"], g, ref)))
-    return v, resolved
+    return v, resolved, w
 
 
 # ── driver ──────────────────────────────────────────────────────────────────
@@ -621,10 +628,10 @@ def run(argv: list[str], out=None) -> int:
                 if a.party and not (parties & set(a.party)):
                     continue
                 vio, warn = check_block(data, now, a.stale_days)
-                rv, resolved = resolve(data, src)
+                rv, resolved, rw = resolve(data, src)
                 entry["resolved"] = resolved
                 entry["violations"] += [{"rule": r, "message": m} for r, m in vio + rv]
-                entry["warnings"] += [{"rule": r, "message": m} for r, m in warn]
+                entry["warnings"] += [{"rule": r, "message": m} for r, m in warn + rw]
                 if entry["id"]:
                     seen.setdefault(entry["id"], []).append(entry)
             if a.party and data is None and b["source"]["repo"] not in a.party:
@@ -821,7 +828,8 @@ def self_test() -> int:
             "recommendation: step", "recommendation: batch")),
         ("implemented: no implemented_by", _sub("status: decided", "status: implemented")),
         ("broken", _sub("status: decided", "status: broken")),
-        ("interface-missing", _sub("path: wit/api.wit", "path: wit/gone.wit")),
+        ("interface-missing", _sub("path: wit/api.wit", "path: wit/gone.wit").replace(
+            "status: decided", "status: implemented") + 'implemented_by: "acme/provider#9"\n'),
         ("interface-version: version drift", _sub('version: "0.2.0"', 'version: "0.1.0"')),
         ("interface-version: package drift", _sub('package: "acme:api"', 'package: "acme:other"')),
         ("interface-symbol: WIT interface gone", _sub("interfaces: [controller]", "interfaces: [pilot]")),
@@ -840,6 +848,15 @@ def self_test() -> int:
     # cannot pass for the wrong reason, e.g. by finding no seam at all.
     cases += [
         ("positive: good block", {"body": _block(GOOD)}, now, 0),
+        # A seam still at options/proposed/decided names an interface that does not exist yet.
+        ("warns: options with a missing interface is a warning only",
+         {"body": _block(_sub("path: wit/api.wit", "path: wit/gone.wit").replace("status: decided", "status: options"))},
+         now, 0),
+        ("warns: decided with a missing interface is a warning only",
+         {"body": _block(_sub("path: wit/api.wit", "path: wit/gone.wit"))}, now, 0),
+        ("warns: proposed with a missing interface is a warning only",
+         {"body": _block(_sub("path: wit/api.wit", "path: wit/gone.wit").replace("status: decided", "status: proposed"))},
+         now, 0),
         ("positive: a guard list", {"body": _block(_sub("guard: tools/check-pin.sh", "guard: [tools/check-pin.sh]"))},
          now, 0),
         ("positive: --party keeps it", {"body": _block(GOOD)}, now + ["--party", "acme/provider"], 0),
@@ -882,6 +899,8 @@ def self_test() -> int:
             rule = name.split(":")[0]
             if want == 1 and not name.startswith("no-seams"):
                 ok = ok and rule in fired  # the named rule fired, not some other one
+            if want == 0 and name.startswith("warns"):
+                ok = ok and "interface-missing" in fired
             if name.startswith("no-seams"):
                 ok = ok and "no seam blocks found" in buf.getvalue()
             failures += not ok
