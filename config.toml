@@ -31,11 +31,8 @@ theme = "material-theme-ocean"
 
 [extra]
 author = "PulseEngine"
+byline = "Ralf Anton Beier"
 
 [[taxonomies]]
 name = "tags"
-feed = true
-
-[[taxonomies]]
-name = "authors"
 feed = true

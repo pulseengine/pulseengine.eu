@@ -4,7 +4,6 @@ description = "AI agents can complete person-years of software work if test suit
 date = 2026-04-07
 [taxonomies]
 tags = ["verification", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

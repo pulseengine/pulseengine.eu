@@ -6,7 +6,6 @@ draft = false
 ready = true
 [taxonomies]
 tags = ["verification", "europe", "standards", "ai-agents", "process", "deutsch"]
-authors = ["Ralf Anton Beier"]
 [extra]
 bilingual = true
 title_de = "Code schreibt sich fast von selbst. Vertrauen nicht."

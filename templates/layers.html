@@ -7,8 +7,9 @@
 {#
   The layer evidence view. Everything on this page is read from
   static/layers.json, which scripts/fetch-layers.py writes during the deploy by
-  pulling each layer's DSSE-signed metadata from ghcr.io. No figure here is
-  typed by hand, and the page states how old its data is.
+  pulling each layer's DSSE-wrapped metadata from ghcr.io. Manifest digests are
+  checked at ingest; DSSE signature verification is not yet done there. No figure
+  here is typed by hand, and the page states how old its data is.
 
   A committed snapshot of layers.json keeps `zola build` working locally and in
   CI, where there is no network. The freshness strip reports its age, so a stale
@@ -92,7 +93,9 @@
       an attestation covers the bytes, and the row says what it asserts.
       <code>unverified</code> means nothing vouched for them: the payload was ingested
       on an explicit operator decision, and the reason is signed into the layer
-      alongside it. Showing that number is the point. A view that could only report
+      alongside it. Ingest checks each manifest's digest; it does not yet verify the
+      DSSE signatures, so this describes what the layers carry, not what this page
+      has verified. Showing that number is the point. A view that could only report
       green would not be evidence.
     </p>
 

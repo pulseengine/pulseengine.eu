@@ -15,10 +15,8 @@
   {% if page.date %}
   <meta property="article:published_time" content="{{ page.date | date(format='%Y-%m-%dT%H:%M:%S+00:00') }}">
   {% endif %}
-  {% if page.taxonomies.authors %}
-  {% for author in page.taxonomies.authors %}
-  <meta property="article:author" content="{{ author }}">
-  {% endfor %}
+  {% if page.path is starting_with(pat="/blog/") or page.path is starting_with(pat="/publications/") %}
+  <meta property="article:author" content="{{ config.extra.byline }}">
   {% endif %}
   {% if page.taxonomies.tags %}
   {% for tag in page.taxonomies.tags %}
@@ -90,6 +88,10 @@
 <body>
   <a href="#main-content" class="skip-link">Skip to content</a>
   <canvas id="fractal-bg" aria-hidden="true"></canvas>
+  <button type="button" class="bg-toggle" id="bg-toggle" aria-pressed="false" aria-label="Pause background animation" title="Pause background animation">
+    <svg class="bg-toggle__pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>
+    <svg class="bg-toggle__play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 2.5v11l9-5.5z"/></svg>
+  </button>
   <header class="site-header">
     <div class="container">
       <a href="{{ config.base_url }}" class="site-logo">PulseEngine</a>
@@ -142,9 +144,7 @@
       <span class="build-ref"><!-- BUILD_INFO --></span>
     </div>
   </footer>
-  <script src="{{ get_url(path='background.js', cachebust=true) }}"></script>
-  <script src="{{ get_url(path='journey.js', cachebust=true) }}"></script>
-  <script src="{{ get_url(path='flip.js', cachebust=true) }}"></script>
+  <script src="{{ get_url(path='mandelbrot.js', cachebust=true) }}"></script>
   <script src="{{ get_url(path='theme-toggle.js', cachebust=true) }}"></script>
   <script src="{{ get_url(path='nav.js', cachebust=true) }}"></script>
   {# Page-specific scripts. Loaded after the shared ones so a page can rely on

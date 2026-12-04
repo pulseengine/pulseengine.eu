@@ -2,7 +2,7 @@
 
 ## What this is
 
-Static site for the PulseEngine org — landing page + blog at `pulseengine.eu`. Built with Zola (Rust SSG), glassmorphism dark theme, Mandelbrot fractal background.
+Static site for the PulseEngine org — landing page + blog at `pulseengine.eu`. Built with Zola (Rust SSG), glassmorphism dark theme, one Mandelbrot fractal background with a pause/play control (honours `prefers-reduced-motion`).
 
 ## Key commands
 
@@ -47,7 +47,7 @@ Colors are aligned with the thrum unified dashboard (`thrum/crates/thrum-api/ass
 - Background: `#0f1117`
 - Surface: `#1a1d27`
 - Accent: `#6c8cff`
-- Text: `#e1e4ed` / `#8b90a0` (dim) / `#5c6070` (faint)
+- Text: `#e1e4ed` / `#8b90a0` (dim) / `#808698` (faint)
 - Semantic: green `#4ade80`, red `#f87171`, amber `#fbbf24`, cyan `#22d3ee`, purple `#c084fc`
 
 Fonts: Atkinson Hyperlegible Next (sans) + Mono, self-hosted from `static/fonts` via `sass/_fonts.scss`. No CDN: every script, stylesheet and font is served from `static/`, and CI's "No third-party loads" step fails the build otherwise.

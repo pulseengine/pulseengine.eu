@@ -5,7 +5,6 @@ date = 2026-04-29
 draft = false
 [taxonomies]
 tags = ["verification", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

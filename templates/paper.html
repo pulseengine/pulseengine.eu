@@ -61,9 +61,7 @@
 <article class="paper">
   <header class="paper__head">
     <h1 class="paper__title">{{ page.title }}</h1>
-    {% if page.taxonomies.authors %}
-    <div class="paper__authors">{{ page.taxonomies.authors | join(sep=", ") }}</div>
-    {% endif %}
+    <div class="paper__authors">{{ config.extra.byline }}</div>
     <div class="paper__affil">PulseEngine — pulseengine.eu</div>
     <div class="paper__meta">Preprint · open for review · {{ page.date | date(format="%B %Y") }}</div>
   </header>

@@ -40,7 +40,7 @@ function figures() {
     { k: 'payloads signed', v: signed + '/' + tools.length, u: 'cosign-sums, this realm',
       tone: signed === tools.length ? 'g' : 'a',
       cmd: 'jq -r \'.manifests[].annotations["eu.pulseengine.source.proof"]\' envelope.json \\\n  | sort | uniq -c',
-      note: 'Read from the layer’s own signed envelope, so the figure is attested by the same signature that attests the bytes.' },
+      note: 'Read from the layer’s own envelope, which carries a signature. Ingest checks digests only and does not yet verify that signature.' },
     { k: 'unverified upstream', v: String(unver), u: 'of ' + wTools.length + ' in pulseengine-wasm',
       tone: unver ? 'a' : 'g',
       cmd: 'jq -r \'.manifests[].annotations\n  | select(.["eu.pulseengine.source.proof"]=="unverified")\n  | .["eu.pulseengine.tool"]\' wasm-envelope.json | sort -u',
