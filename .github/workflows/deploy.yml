@@ -112,8 +112,17 @@ jobs:
       - name: Drop report versions whose entry file is missing
         run: python3 scripts/prune-report-versions.py
 
+      - name: Cache fetch-layers build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/fetch-layers/target
+          key: fetch-layers-${{ hashFiles('tools/fetch-layers/Cargo.lock') }}
+
+      # tools/fetch-layers, the Rust port of scripts/fetch-layers.py (which stays
+      # as its equivalence oracle in CI). It follows the tag list's pagination:
+      # reading one page had stopped every realm at its 100th tag.
       - name: Fetch varve layer metadata
-        run: python3 scripts/fetch-layers.py
+        run: cargo run --locked --release --manifest-path tools/fetch-layers/Cargo.toml
 
       # The hero evidence panel (pulseengine.eu#201). Runs after
       # fetch-layers so it reads the layer index this deploy fetched. Same pinned

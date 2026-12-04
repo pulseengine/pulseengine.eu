@@ -21,7 +21,11 @@ next page with a `Link: <...>; rel="next"` header. Reading one page silently
 stopped the realm at its 100th tag (2026.11.39 of pulseengine, while
 2026.11.40 onwards existed), so every page is followed.
 
-Environment, for the equivalence tests of a Rust port:
+deploy.yml runs the Rust port, tools/fetch-layers. This script stays as its
+equivalence oracle (tools/fetch-layers/tests/equivalence.rs); it is removed in
+a separate change after a month of green equivalence runs on main.
+
+Environment, for the equivalence tests of the Rust port:
 PULSEENGINE_LAYERS_REGISTRY (default https://ghcr.io), PULSEENGINE_LAYERS_ROOT
 (default the repository root; the output is <root>/static/layers.json) and
 PULSEENGINE_LAYERS_NOW (default the current UTC time, as generated_utc).

@@ -1,0 +1,24 @@
+[package]
+name = "fetch-layers"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "fetch-layers.py in Rust: every varve layer's signed metadata from ghcr.io into static/layers.json"
+license = "Apache-2.0"
+
+# Standalone: not part of any parent workspace.
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+# preserve_order: layers.json keeps the key order the Python script writes
+# (dict insertion order), so the two outputs can be compared byte for byte.
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+ureq = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

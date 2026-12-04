@@ -1629,3 +1629,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-DOCS-CONTRIBUTION-SPLIT
+
+  - id: REQ-LAYERS-FETCH-PAGINATED
+    type: requirement
+    title: The layer fetch reads every tag page and is the Rust port of fetch-layers.py
+    description: >-
+      static/layers.json lists every published varve layer. ghcr answers the tag list 100 tags per page with a Link rel="next" header; scripts/fetch-layers.py read one page, so from 2026-11-22 the live page showed pulseengine 2026.11.39 as the newest layer while 2026.11.40 to 2026.12.1 existed. The fetch follows every page (at most 100), and deploy.yml runs it as tools/fetch-layers, a Rust port with the same output bytes, stdout and exit codes (0 written or committed file kept after a registry hiccup, 1 an empty realm, 2 unreachable with no committed file). The Python script stays as the port's equivalence oracle.
+    verification-criteria: >-
+      Fails if a registry served in several tag pages yields a different layers.json than the same registry served in one page, or if the Rust tool and the script differ in stdout, exit code or file bytes on any fixture.
+    status: verified
+    release: "0.72.0"
+    category: functional
+    priority: must
+
+  - id: VER-LAYERS-FETCH-PAGINATED
+    type: verification
+    title: fetch-layers equivalence with fetch-layers.py, one page and paged, negative-controlled
+    description: >-
+      CI job fetch-layers-rust runs tools/fetch-layers/tests/equivalence.rs offline against a fixture registry: 12 recorded real layers (ghcr.io, 2026-12-04) and 60 seeded random registries, each served as one page and as pages of 3 or 4, plus seven failure paths; 129 of 129 cases identical on 2026-12-04, and a live run against ghcr.io gave byte-identical files (1,308,957 bytes, 108 pulseengine layers, newest 2026.12.1). Negative controls on every run: a script mutant that reads only the first tag page agrees on one-page registries and differs on all 11 paged ones; a mutant with `order` oldest-first differs; a perturbed generated_utc differs.
+    status: verified
+    release: "0.72.0"
+    method: automated-test
+    test-location: tools/fetch-layers/tests/equivalence.rs
+    links:
+      - type: verifies
+        target: REQ-LAYERS-FETCH-PAGINATED
