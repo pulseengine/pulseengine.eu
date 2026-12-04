@@ -1,0 +1,21 @@
+# Strings that must never appear in the agent-readable files (twins,
+# llms.txt, llms-full.txt, api/*.json). One regular expression per line
+# (Rust regex syntax); blank lines and lines starting with # are ignored.
+#
+# This committed list is generic on purpose. CI adds a second, private list
+# from a repository secret when one is set; `validate` reports hits by file,
+# line and pattern number only, so neither list's entries reach a public log.
+
+# Private IPv4 ranges (RFC 1918) and link-local addresses.
+\b10\.\d{1,3}\.\d{1,3}\.\d{1,3}\b
+\b172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}\b
+\b192\.168\.\d{1,3}\.\d{1,3}\b
+\b169\.254\.\d{1,3}\.\d{1,3}\b
+
+# mDNS host names (something.local).
+\b[A-Za-z0-9][A-Za-z0-9-]*\.local\b
+
+# Home and volume paths from a developer machine.
+/Users/[A-Za-z0-9._-]+
+/Volumes/[A-Za-z0-9._-]+
+/home/[a-z_][a-z0-9_-]*/

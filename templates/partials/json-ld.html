@@ -1,0 +1,26 @@
+{# Structured data (schema.org JSON-LD), included from base.html.
+   Home: WebSite + Organization. Blog posts: BlogPosting. Every page and
+   section below home: a BreadcrumbList built from its ancestor sections.
+   Strings go through json_encode so a quote in a title cannot break the
+   JSON; `site-agent validate` parses every block in the built site. #}
+{% if current_path == "/" %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"Organization","@id":"{{ config.base_url }}/#organization","name":{{ config.title | json_encode | safe }},"url":"{{ config.base_url }}/","logo":"{{ config.base_url }}/favicon.svg","sameAs":["https://github.com/pulseengine","https://www.youtube.com/@pulseengine-eu"]},
+{"@type":"WebSite","@id":"{{ config.base_url }}/#website","name":{{ config.title | json_encode | safe }},"url":"{{ config.base_url }}/","description":{{ config.description | json_encode | safe }},"inLanguage":"en","publisher":{"@id":"{{ config.base_url }}/#organization"}}
+]}
+</script>
+{% elif page %}
+{% if page.path is starting_with(pat="/blog/") %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","headline":{{ page.title | json_encode | safe }},"description":{{ page.description | default(value=config.description) | json_encode | safe }},"url":"{{ page.permalink }}","mainEntityOfPage":"{{ page.permalink }}",{% if page.date %}"datePublished":"{{ page.date | date(format='%Y-%m-%d') }}",{% endif %}{% if page.updated %}"dateModified":"{{ page.updated | date(format='%Y-%m-%d') }}",{% endif %}"inLanguage":"en","author":{"@type":"Person","name":{{ config.extra.byline | json_encode | safe }}},"publisher":{"@type":"Organization","@id":"{{ config.base_url }}/#organization","name":{{ config.title | json_encode | safe }},"url":"{{ config.base_url }}/"},"image":"{{ config.base_url }}/og-image.png"{% if page.taxonomies.tags %},"keywords":{{ page.taxonomies.tags | json_encode | safe }}{% endif %}}
+</script>
+{% endif %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{% for a in page.ancestors %}{% set s = get_section(path=a, metadata_only=true) %}{"@type":"ListItem","position":{{ loop.index }},"name":{{ s.title | default(value=config.title) | json_encode | safe }},"item":"{{ s.permalink }}"},{% endfor %}{"@type":"ListItem","position":{{ page.ancestors | length + 1 }},"name":{{ page.title | json_encode | safe }},"item":"{{ page.permalink }}"}]}
+</script>
+{% elif section %}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{% for a in section.ancestors %}{% set s = get_section(path=a, metadata_only=true) %}{"@type":"ListItem","position":{{ loop.index }},"name":{{ s.title | default(value=config.title) | json_encode | safe }},"item":"{{ s.permalink }}"},{% endfor %}{"@type":"ListItem","position":{{ section.ancestors | length + 1 }},"name":{{ section.title | json_encode | safe }},"item":"{{ section.permalink }}"}]}
+</script>
+{% endif %}

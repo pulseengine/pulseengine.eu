@@ -1654,3 +1654,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-LAYERS-FETCH-PAGINATED
+
+  - id: REQ-AGENT-SURFACE
+    type: requirement
+    title: Every page has a markdown twin, and llms.txt and the api/ indexes cover the site
+    description: >-
+      An agent or a script can read the whole site without rendering HTML or running JavaScript. After `zola build`, tools/site-agent writes a markdown twin at <page path>index.md for every published page and section (shortcodes converted to plain markdown, mermaid kept as a fenced block, front matter reduced to title, description, date and canonical URL; pages drawn from data get the rendered text of the page), /llms.txt in the llmstxt.org format, /llms-full.txt with every twin, and api/pages.json, api/posts.json and api/index.json. Every page advertises its twin with <link rel=alternate type=text/markdown>. The build fails if any of it is missing, broken, still holds shortcode syntax, or matches a deny-list pattern.
+    verification-criteria: >-
+      Fails if a published page has no twin, a page advertises a twin that does not exist, a site page advertises none, a twin contains `{%` or an unresolved `@/` link, a same-site link in llms.txt or a twin does not resolve, a JSON file or JSON-LD block does not parse, or a twin, llms file or api file matches a deny-list pattern.
+    status: verified
+    release: "0.72.0"
+    category: functional
+    priority: must
+
+  - id: VER-AGENT-SURFACE
+    type: verification
+    title: site-agent validate over the built site, negative-controlled
+    description: >-
+      The CI build job runs `site-agent all` over the built site with the committed example deny list (and a private one when the repository secret is set). On 2026-12-04 it wrote 67 twins and passed with 331 same-site links and 103 JSON-LD blocks checked. Negative controls on every run, in `--self-test` and tools/site-agent/tests/negative_control.rs: a fixture site passes, then a planted leftover shortcode, a deny-list hit in a twin and in llms.txt, a broken JSON-LD block, an llms.txt link to a missing file, a missing twin and a site page without a twin link each make validate exit 1 with the expected message, and removing each makes it pass again. A deny-list hit is reported by file, line and pattern number only.
+    status: verified
+    release: "0.72.0"
+    method: automated-test
+    test-location: tools/site-agent/tests/negative_control.rs
+    links:
+      - type: verifies
+        target: REQ-AGENT-SURFACE

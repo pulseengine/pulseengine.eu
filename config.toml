@@ -25,6 +25,9 @@ skip_prefixes = [
 [markdown]
 smart_punctuation = true
 bottom_footnotes = true
+# A "#" link after every rendered markdown heading, so a section can be linked
+# to directly (templates/anchor-link.html, sass/_anchors.scss).
+insert_anchor_links = "right"
 
 [markdown.highlighting]
 theme = "material-theme-ocean"

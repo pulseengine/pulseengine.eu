@@ -68,6 +68,18 @@
   <link rel="alternate" type="application/atom+xml" title="{{ config.title }} Feed" href="{{ get_url(path='atom.xml') }}">
   {% endif %}
 
+  {# Agent-readable surface. Every page and section rendered from content/
+     has a markdown twin at <its path>index.md, written after `zola build` by
+     tools/site-agent (which also writes /llms.txt and /api/). `site-agent
+     validate` fails the build if a page carrying this link has no twin, so
+     the link never points at nothing. #}
+  {% if page %}
+  <link rel="alternate" type="text/markdown" title="{{ page.title }} (markdown)" href="{{ page.path }}index.md">
+  {% elif section %}
+  <link rel="alternate" type="text/markdown" title="{{ section.title }} (markdown)" href="{{ section.path }}index.md">
+  {% endif %}
+  {% include "partials/json-ld.html" %}
+
   {% block head_extra %}{% endblock %}
 
   {# Inline theme bootstrapper — runs before <body> renders so we set
