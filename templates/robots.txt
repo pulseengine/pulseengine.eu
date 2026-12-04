@@ -1,0 +1,9 @@
+User-agent: *
+Disallow:
+Allow: /
+
+# Agents: {{ get_url(path="llms.txt") }} is a guide to this site in markdown
+# (llmstxt.org format), {{ get_url(path="llms-full.txt") }} is every page in
+# one file, and every page has a markdown twin at <its URL>index.md.
+# Machine-readable indexes: {{ get_url(path="api/index.json") }}
+Sitemap: {{ get_url(path="sitemap.xml") }}

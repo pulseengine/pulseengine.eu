@@ -202,6 +202,31 @@ component nobody uses, and one the guide invents fails the build.
 There is no `pipeline` component. The pipeline SVG lives in the page templates
 (`about.html`, `projects.html`, `how-it-works.html`) and is not callable from Markdown.
 
+A new component also needs a markdown form in `tools/site-agent/src/convert.rs`
+(see "Agent-readable surface" below): until it has one, the post's twin keeps the
+raw `{%` and CI fails.
+
+### Agent-readable surface
+
+After `zola build`, `tools/site-agent` writes what an agent or script reads instead
+of the HTML: a markdown twin of every page at `<page URL>index.md`, `/llms.txt`
+([llmstxt.org](https://llmstxt.org/) format), `/llms-full.txt` (every twin in one
+file), and `/api/pages.json`, `/api/posts.json` and `/api/index.json`. Then
+`validate` fails the build if a page lacks its twin, a twin still holds shortcode
+syntax, a link or JSON file is broken, or a deny-list pattern matches.
+
+```sh
+zola build
+cargo run --release --manifest-path tools/site-agent/Cargo.toml -- all \
+  --deny-list tools/site-agent/deny-list.example.txt
+```
+
+A twin is the markdown source with components converted to plain markdown. A
+page whose template draws on data (home, about, layers, reports, timeline, North
+Star) gets the rendered text of the page instead. A new template must be added to
+`body_from()` in `tools/site-agent/src/model.rs`, or `site-agent twin` stops with
+a message naming it.
+
 ### Citations in a heavily-sourced post
 
 Use CommonMark footnotes, not a hand-numbered list: `[^key]` at the point of the claim
@@ -340,8 +365,8 @@ Common prefixes: `feat`, `fix`, `docs`, `style`, `refactor`, `chore`
 
 | Trigger | Workflow | What it does |
 |---|---|---|
-| PR to `main` | **CI** (`.github/workflows/ci.yml`) | `zola build` — validates the site compiles |
-| Push to `main` | **Deploy** (`.github/workflows/deploy.yml`) | `zola build` → tar + scp to Netcup |
+| PR to `main` | **CI** (`.github/workflows/ci.yml`) | `zola build` — validates the site compiles; `site-agent all` writes and validates the agent-readable surface |
+| Push to `main` | **Deploy** (`.github/workflows/deploy.yml`) | `zola build` → `site-agent all` → tar + scp to Netcup |
 
 After merging a PR, the deploy runs automatically (~20s). Check status:
 

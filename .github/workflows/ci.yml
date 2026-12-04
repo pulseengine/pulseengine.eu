@@ -134,6 +134,52 @@ jobs:
           fi
           "$ZOLA" build
 
+      # The agent-readable surface: a markdown twin of every page, /llms.txt,
+      # /llms-full.txt and the api/ JSON indexes, written by tools/site-agent
+      # over the built site, then validated. Validate fails if a page lacks
+      # its twin, a twin still holds shortcode syntax, a link or JSON file is
+      # broken, or a deny-list pattern matches. The self-test and the tests
+      # plant a leftover shortcode and a deny-list hit and must see it fail.
+      # The private list comes from a repository secret when one is set;
+      # hits are reported by file, line and pattern number only.
+      # rivet: verifies REQ-AGENT-SURFACE
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache site-agent build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/site-agent/target
+          key: site-agent-${{ runner.os }}-${{ hashFiles('tools/site-agent/Cargo.lock') }}
+
+      - name: Build site-agent
+        run: cargo build --locked --release --manifest-path tools/site-agent/Cargo.toml
+
+      - name: site-agent self-test (planted shortcode and deny-list hit must fail)
+        run: tools/site-agent/target/release/site-agent --self-test
+
+      - name: site-agent tests, negative controls included
+        run: cargo test --locked --no-fail-fast --manifest-path tools/site-agent/Cargo.toml -- --show-output
+
+      - name: Write and validate the agent-readable surface
+        env:
+          SITE_DENY_LIST: ${{ secrets.SITE_DENY_LIST }}
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/site-deny-list.txt"
+          if [ -n "${SITE_DENY_LIST:-}" ]; then
+            printf '%s\n' "$SITE_DENY_LIST" > "$private"
+          else
+            echo "::notice::SITE_DENY_LIST is not set here; only the committed example deny list is checked"
+            printf '# no private list in this run\n' > "$private"
+          fi
+          tools/site-agent/target/release/site-agent all \
+            --deny-list tools/site-agent/deny-list.example.txt \
+            --deny-list "$private"
+          rm -f "$private"
+
       # The site self-hosts every script, stylesheet and font (no CDN). The
       # Playwright watchdog in tests/playwright is not run by any job, and
       # Google Fonts plus a floating mermaid@11 from jsdelivr were live until
@@ -931,3 +977,12 @@ jobs:
 
       - name: fetch-layers builds on the deploy pool
         run: cargo build --locked --release --manifest-path tools/fetch-layers/Cargo.toml
+
+      - name: Cache site-agent build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/site-agent/target
+          key: site-agent-${{ hashFiles('tools/site-agent/Cargo.lock') }}
+
+      - name: site-agent builds on the deploy pool
+        run: cargo build --locked --release --manifest-path tools/site-agent/Cargo.toml

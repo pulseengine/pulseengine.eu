@@ -182,6 +182,33 @@ jobs:
           fi
           "$ZOLA" build
 
+      - name: Cache site-agent build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/site-agent/target
+          key: site-agent-${{ hashFiles('tools/site-agent/Cargo.lock') }}
+
+      # The agent-readable surface (markdown twins, /llms.txt, /llms-full.txt,
+      # api/ JSON), written over the built site and validated before upload,
+      # exactly as ci.yml's build job does. Blocking on purpose: a page
+      # without its twin, or a deny-list hit, must not go live.
+      - name: Write and validate the agent-readable surface
+        env:
+          SITE_DENY_LIST: ${{ secrets.SITE_DENY_LIST }}
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/site-deny-list.txt"
+          if [ -n "${SITE_DENY_LIST:-}" ]; then
+            printf '%s\n' "$SITE_DENY_LIST" > "$private"
+          else
+            echo "::notice::SITE_DENY_LIST is not set here; only the committed example deny list is checked"
+            printf '# no private list in this run\n' > "$private"
+          fi
+          cargo run --locked --release --manifest-path tools/site-agent/Cargo.toml -- all \
+            --deny-list tools/site-agent/deny-list.example.txt \
+            --deny-list "$private"
+          rm -f "$private"
+
       - name: Deploy via SSH
         env:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

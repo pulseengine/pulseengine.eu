@@ -1,0 +1,25 @@
+[package]
+name = "site-agent"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The agent-readable surface of pulseengine.eu: markdown twins, llms.txt, JSON indexes, and the check that they are complete"
+license = "Apache-2.0"
+
+# Standalone: not part of any parent workspace.
+[workspace]
+
+[dependencies]
+# Front matter and config.toml are TOML.
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
+# Writes the /api/ indexes and parses every JSON file and JSON-LD block back.
+serde_json = { version = "1", features = ["preserve_order"] }
+# Deny-list entries are regular expressions.
+regex = "1"
+# No HTTP crate: everything this tool reads is on disk after `zola build`.
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
