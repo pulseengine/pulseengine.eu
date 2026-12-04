@@ -6,7 +6,6 @@ draft = false
 ready = true
 [taxonomies]
 tags = ["wasm", "embedded", "verification", "how-it-works"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Render static/og-image-generator.html to static/og-image.png (1200x630 social card).
+# Render tools/og/og-image-generator.html to static/og-image.png (1200x630 social card).
 #
 # Usage: scripts/render-og-image.sh
 #   CHROME=/path/to/chrome  override the browser binary
 #
-# Needs network access: the generator loads Atkinson Hyperlegible Next from
-# Google Fonts. --virtual-time-budget keeps the page alive until the font
-# request settles, so the capture is not taken with the fallback font.
+# No network needed: the generator loads Atkinson Hyperlegible Next from
+# static/fonts. --virtual-time-budget keeps the page alive until the font
+# file has loaded, so the capture is not taken with the fallback font.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-src="$root/static/og-image-generator.html"
+src="$root/tools/og/og-image-generator.html"
 out="$root/static/og-image.png"
 
 chrome="${CHROME:-}"

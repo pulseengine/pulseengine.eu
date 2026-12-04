@@ -6,7 +6,6 @@ draft = false
 ready = true
 [taxonomies]
 tags = ["aspice", "verification", "traceability", "process", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

@@ -27,6 +27,7 @@ body {
 
 @mixin light-background {
   #fractal-bg { display: none; }
+  .bg-toggle { display: none; }
 
   // Hide the blue-tinted blueprint grid overlay too (defined in _background.scss);
   // its blue lines were tuned for dark and read poorly on cream.

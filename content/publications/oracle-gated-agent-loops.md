@@ -7,7 +7,6 @@ template = "paper.html"
 aliases = ["/preprints/oracle-gated-agent-loops/"]
 [taxonomies]
 tags = ["verification", "ai-agents", "how-it-works"]
-authors = ["Ralf Anton Beier"]
 +++
 
 *Preprint · open for review — a working draft published to invite review and correction,

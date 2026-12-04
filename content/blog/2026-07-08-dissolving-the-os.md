@@ -5,7 +5,6 @@ date = 2026-07-08
 draft = false
 [taxonomies]
 tags = ["wasm", "component-model", "verification", "process", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

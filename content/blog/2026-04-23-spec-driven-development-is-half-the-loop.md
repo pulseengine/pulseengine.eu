@@ -4,7 +4,6 @@ description = "Spec-driven development compresses the software lifecycle to spec
 date = 2026-04-23
 [taxonomies]
 tags = ["verification", "process", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

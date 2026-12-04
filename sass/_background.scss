@@ -25,3 +25,40 @@ body::after {
   mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 20%, rgba(0,0,0,0.4) 80%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 20%, rgba(0,0,0,0.4) 80%, transparent 100%);
 }
+
+// Pause/play control for the animation. Fixed bottom-left, 32px target.
+.bg-toggle {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 6px;
+  color: $text-dim;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+
+  &[hidden] { display: none; }
+
+  svg { fill: currentColor; }
+
+  &:hover,
+  &:focus-visible {
+    color: $text;
+    border-color: $accent;
+  }
+
+  // Pause icon while playing; play icon once paused.
+  .bg-toggle__play { display: none; }
+  &[aria-pressed="true"] {
+    .bg-toggle__pause { display: none; }
+    .bg-toggle__play { display: inline; }
+  }
+}

@@ -287,7 +287,7 @@ Access caveats first, then `[^key]: ...` definitions with a tier on each.
 | `$border` | `#2e3345` | Borders |
 | `$text` | `#e1e4ed` | Primary text |
 | `$text-dim` | `#8b90a0` | Body text |
-| `$text-faint` | `#5c6070` | Meta text, captions |
+| `$text-faint` | `#808698` | Meta text, captions |
 | `$accent` | `#6c8cff` | Links, highlights |
 | `$green` | `#4ade80` | Success/verified |
 | `$red` | `#f87171` | Error/danger |
@@ -314,9 +314,9 @@ Access caveats first, then `[^key]: ...` definitions with a tier on each.
 ### Social card
 
 `static/og-image.png` (1200×630, used for `og:image` / `twitter:image`) is rendered
-from `static/og-image-generator.html`. After editing the generator, regenerate it with
-`scripts/render-og-image.sh` (needs Google Chrome or Chromium, and network access for
-the web font), then commit both files.
+from `tools/og/og-image-generator.html` (kept outside `static/`, so it is not deployed). After
+editing the generator, regenerate it with `scripts/render-og-image.sh` (needs Google Chrome or
+Chromium; the font is read from `static/fonts`), then commit both files.
 
 ## Git workflow
 

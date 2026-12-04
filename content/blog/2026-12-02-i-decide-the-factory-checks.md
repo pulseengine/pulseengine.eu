@@ -5,7 +5,6 @@ date = 2026-12-02
 draft = false
 [taxonomies]
 tags = ["process", "ai-agents", "orchestration"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

@@ -5,7 +5,6 @@ date = 2026-03-15T20:00:00+00:00
 
 [taxonomies]
 tags = ["verification", "deep-dive"]
-authors = ["Ralf Anton Beier"]
 +++
 
 {% <insight> %}

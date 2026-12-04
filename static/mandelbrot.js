@@ -1,5 +1,7 @@
 // Mandelbrot fractal background — slow infinite zoom
-// Renders at reduced resolution, stretched to fill viewport
+// Renders at reduced resolution, stretched to fill viewport.
+// Animation stops under prefers-reduced-motion (at load and on change) and
+// via the pause/play button; the button choice is kept in localStorage.
 (function () {
   'use strict';
 
@@ -71,16 +73,18 @@
   const imgData = ctx.createImageData(W, H);
   const buf = imgData.data;
 
-  let animId;
+  let animId = 0;
   let lastFrame = 0;
   const frameInterval = 50; // ~20fps to keep it chill
 
-  function render(timestamp) {
-    animId = requestAnimationFrame(render);
-
+  function loop(timestamp) {
+    animId = requestAnimationFrame(loop);
     if (timestamp - lastFrame < frameInterval) return;
     lastFrame = timestamp;
+    draw();
+  }
 
+  function draw() {
     const aspect = W / H;
     const halfW = zoom * 0.5;
     const halfH = halfW / aspect;
@@ -140,23 +144,46 @@
     }
   }
 
-  // Only run when tab is visible
-  function onVisibility() {
-    if (document.hidden) {
-      cancelAnimationFrame(animId);
-    } else {
-      animId = requestAnimationFrame(render);
+  const STORE_KEY = 'pulseengine-bg';
+  const btn = document.getElementById('bg-toggle');
+  const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let userPaused = false;
+  try { userPaused = localStorage.getItem(STORE_KEY) === 'paused'; } catch (e) { /* storage unavailable */ }
+
+  function stop() {
+    if (animId) { cancelAnimationFrame(animId); animId = 0; }
+  }
+
+  function shouldRun() {
+    return !mql.matches && !userPaused && !document.hidden;
+  }
+
+  function sync() {
+    stop();
+    if (shouldRun()) animId = requestAnimationFrame(loop);
+    if (btn) {
+      btn.hidden = mql.matches; // nothing to toggle under reduced motion
+      btn.setAttribute('aria-pressed', userPaused ? 'true' : 'false');
+      btn.setAttribute('aria-label', userPaused ? 'Play background animation' : 'Pause background animation');
+      btn.title = btn.getAttribute('aria-label');
     }
   }
 
-  // Respect prefers-reduced-motion
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    // Render a single frame and stop
-    zoom = 2.5;
-    render(0);
-    cancelAnimationFrame(animId);
-  } else {
-    document.addEventListener('visibilitychange', onVisibility);
-    animId = requestAnimationFrame(render);
+  // Draw one frame up front so the canvas is never blank; under reduced
+  // motion a mid-zoom view reads better than the full set.
+  if (mql.matches) zoom = 2.5;
+  draw();
+
+  if (btn) {
+    btn.addEventListener('click', function () {
+      userPaused = !userPaused;
+      try { localStorage.setItem(STORE_KEY, userPaused ? 'paused' : 'playing'); } catch (e) { /* ignore */ }
+      sync();
+    });
   }
+  document.addEventListener('visibilitychange', sync);
+  if (mql.addEventListener) mql.addEventListener('change', sync);
+  else if (mql.addListener) mql.addListener(sync);
+  sync();
 })();
