@@ -12,8 +12,10 @@ license = "Apache-2.0"
 [dependencies]
 # preserve_order: the output keeps the key order of O2.json and O4.json.
 serde_json = { version = "1", features = ["preserve_order"] }
-# 0.8 parses TOML 1.0, the spec scripts/check-north-star.py (tomllib) reads.
-toml = { version = "0.8", default-features = false, features = ["parse"] }
+# toml 1 keeps Table and Value behind `std` + `serde` (as in north-star-check, #433).
+# It parses TOML 1.1, a superset of the 1.0 that scripts/check-north-star.py
+# (tomllib) reads; the committed data stays within 1.0.
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
 # The SHA256SUMS line for the input is checked here; the signature over
 # SHA256SUMS is cosign's job.
 sha2 = "0.10"
