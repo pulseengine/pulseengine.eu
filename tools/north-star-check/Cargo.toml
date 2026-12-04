@@ -22,7 +22,7 @@ unicode-general-category = "1"
 # unstable `exit-with-code` carries the number; hosts must enable it
 # (wasmtime: -S cli-exit-with-code=y).
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
-wasip2 = "1.0.4"
+wasip2 = "2.0.1"
 
 [profile.release]
 opt-level = "s"
