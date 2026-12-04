@@ -6,10 +6,12 @@
 # without inventing process. Nine requirements that genuinely reach `verified`
 # are worth more here than sixty sitting at `implemented`.
 #
-# NO `externals:` on purpose. Cross-repo externals are why sigil's release has
-# been dead since 2026-09-08 (pulseengine/sigil#284): the sibling checkouts do
-# not resolve in CI, every link into them reports zero targets, and the release
-# job fails on its own compliance step. Not importing that here.
+# NO `externals:` on purpose. Cross-repo externals kept sigil's release red from
+# 2026-09-08 to 2026-10-29 (pulseengine/sigil#284): the sibling checkouts did
+# not resolve in CI, every link into them reported zero targets, and the release
+# job failed on its own compliance step. sigil fixed it by replacing the external
+# with a content-hash-pinned `external-anchor`; anything cross-repo here does
+# the same (see the docs-contribution skill's extref rule).
 #
 # The version tracks the plugin, which is the artifact this repo publishes.
 
