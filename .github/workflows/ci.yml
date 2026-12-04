@@ -748,6 +748,40 @@ jobs:
       - name: Equivalence with incident-ledger.py, negative controls included
         run: cargo test --locked --no-fail-fast --manifest-path tools/incident-ledger/Cargo.toml -- --show-output
 
+  # The varve layer fetch (static/layers.json) in Rust, against
+  # scripts/fetch-layers.py as the oracle: a fixture registry in the test
+  # serves 12 recorded real layers and 60 seeded random registries, each as one
+  # tag page and as several (ghcr's Link rel="next"), plus the failure paths
+  # (unreachable with and without a committed file, a realm answering 500, a
+  # wrong digest header, no envelope, an empty realm). stdout, exit code and
+  # the file's bytes must be identical. Negative controls on every run: a
+  # mutant script that reads only the first tag page must differ on every
+  # paged registry, a reversed `order` must differ, and so must a perturbed
+  # generated_utc. Fails, never skips, without python3. No network.
+  # rivet: verifies REQ-LAYERS-FETCH-PAGINATED
+  fetch-layers-rust:
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache fetch-layers build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/fetch-layers/target
+          key: fetch-layers-${{ runner.os }}-${{ hashFiles('tools/fetch-layers/Cargo.lock') }}
+
+      - name: Build fetch-layers
+        run: cargo build --locked --release --manifest-path tools/fetch-layers/Cargo.toml
+
+      - name: Equivalence with fetch-layers.py, negative controls included
+        run: cargo test --locked --release --no-fail-fast --manifest-path tools/fetch-layers/Cargo.toml -- --show-output
+
   # The North Star consumer for O1, O3 and O5 (seam pulseengine.eu#393), run
   # monthly by north-star.yml. Offline here: one fixture per counting rule
   # (unsigned, wrong signer, tampered or unlisted input, missing asset, name
@@ -888,3 +922,12 @@ jobs:
 
       - name: fetch-reports builds on the deploy pool
         run: cargo build --locked --release --manifest-path tools/fetch-reports/Cargo.toml
+
+      - name: Cache fetch-layers build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/fetch-layers/target
+          key: fetch-layers-${{ hashFiles('tools/fetch-layers/Cargo.lock') }}
+
+      - name: fetch-layers builds on the deploy pool
+        run: cargo build --locked --release --manifest-path tools/fetch-layers/Cargo.toml
