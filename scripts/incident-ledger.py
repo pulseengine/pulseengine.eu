@@ -689,7 +689,9 @@ def fetch_prs(gh: GitHub, repo: str, prs_dates: list, batch=15) -> dict:
 
 def suites_of(node) -> list:
     out = []
-    for s in ((node or {}).get("checkSuites") or {}).get("nodes", []):
+    for s in ((node or {}).get("checkSuites") or {}).get("nodes") or []:
+        if not s:  # GraphQL returns null for a suite the token cannot see
+            continue
         wr = s.get("workflowRun") or {}
         out.append({"event": wr.get("event"), "workflow": (wr.get("workflow") or {}).get("name"),
                     "conclusion": s.get("conclusion"), "url": wr.get("url")})
