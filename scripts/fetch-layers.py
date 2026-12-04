@@ -15,6 +15,16 @@ against the other realms here, so the page can show an EFFECTIVE support horizon
 See varve#226.
 
 Exit: 0 wrote the file · 1 a realm answered but held no usable layer · 2 cannot reach ghcr.
+
+The tag list is paginated: ghcr answers 100 tags per page and points at the
+next page with a `Link: <...>; rel="next"` header. Reading one page silently
+stopped the realm at its 100th tag (2026.11.39 of pulseengine, while
+2026.11.40 onwards existed), so every page is followed.
+
+Environment, for the equivalence tests of a Rust port:
+PULSEENGINE_LAYERS_REGISTRY (default https://ghcr.io), PULSEENGINE_LAYERS_ROOT
+(default the repository root; the output is <root>/static/layers.json) and
+PULSEENGINE_LAYERS_NOW (default the current UTC time, as generated_utc).
 """
 
 from __future__ import annotations
@@ -23,13 +33,17 @@ import base64
 import datetime
 import hashlib
 import json
+import os
 import pathlib
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(os.environ.get("PULSEENGINE_LAYERS_ROOT")
+                    or pathlib.Path(__file__).resolve().parent.parent)
+REGISTRY = os.environ.get("PULSEENGINE_LAYERS_REGISTRY", "https://ghcr.io").rstrip("/")
 OUT = ROOT / "static" / "layers.json"
 
 REALMS = {
@@ -40,10 +54,12 @@ REALMS = {
 MANIFEST_ACCEPT = "application/vnd.oci.image.manifest.v1+json"
 LAYER_TAG = re.compile(r"^\d{4}\.\d{2}\.\d+$")   # YYYY.MM.P — skips realm-bootstrap
 TIMEOUT = 20
+MAX_PAGES = 100   # 10,000 tags; past that the registry is answering in a loop
+NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
 
 
 def _token(repo: str) -> str:
-    url = (f"https://ghcr.io/token?scope=repository:pulseengine/{repo}:pull"
+    url = (f"{REGISTRY}/token?scope=repository:pulseengine/{repo}:pull"
            f"&service=ghcr.io")
     with urllib.request.urlopen(url, timeout=TIMEOUT) as r:
         return json.load(r)["token"]
@@ -51,11 +67,27 @@ def _token(repo: str) -> str:
 
 def _get(repo: str, path: str, accept: str | None = None):
     req = urllib.request.Request(
-        f"https://ghcr.io/v2/pulseengine/{repo}/{path}",
+        f"{REGISTRY}/v2/pulseengine/{repo}/{path}",
         headers={"Authorization": f"Bearer {_token(repo)}",
                  **({"Accept": accept} if accept else {})})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return json.load(r)
+
+
+def _tags(repo: str) -> list:
+    """Every tag of the repository, following the registry's pagination."""
+    url = f"{REGISTRY}/v2/pulseengine/{repo}/tags/list"
+    tags: list = []
+    for _ in range(MAX_PAGES):
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {_token(repo)}"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            tags.extend(json.load(r)["tags"])
+            link = r.headers.get("Link")
+        m = NEXT_LINK.search(link or "")
+        if not m:
+            return tags
+        url = urllib.parse.urljoin(url, m.group(1))
+    raise KeyError(f"{repo}: tag list still paginating after {MAX_PAGES} pages")
 
 
 def _manifest(repo: str, tag: str) -> tuple[dict, str]:
@@ -66,7 +98,7 @@ def _manifest(repo: str, tag: str) -> tuple[dict, str]:
     sends Docker-Content-Digest the two must agree, or the fetch stops.
     """
     req = urllib.request.Request(
-        f"https://ghcr.io/v2/pulseengine/{repo}/manifests/{tag}",
+        f"{REGISTRY}/v2/pulseengine/{repo}/manifests/{tag}",
         headers={"Authorization": f"Bearer {_token(repo)}", "Accept": MANIFEST_ACCEPT})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         raw = r.read()
@@ -87,7 +119,7 @@ def _sort_key(tag: str) -> tuple[int, ...]:
 
 
 def fetch_realm(realm: str, repo: str) -> dict:
-    tags = [t for t in _get(repo, "tags/list")["tags"] if LAYER_TAG.match(t)]
+    tags = [t for t in _tags(repo) if LAYER_TAG.match(t)]
     tags.sort(key=_sort_key)
     layers = {}
     for tag in tags:
@@ -302,8 +334,9 @@ def main() -> int:
         return 1
 
     resolve_compositions(realms)
-    out = {"generated_utc": datetime.datetime.now(datetime.timezone.utc)
-           .strftime("%Y-%m-%dT%H:%M:%SZ"), "realms": realms}
+    out = {"generated_utc": os.environ.get("PULSEENGINE_LAYERS_NOW")
+           or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "realms": realms}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, separators=(",", ":")))
     total = sum(len(v["order"]) for v in realms.values())
