@@ -1654,6 +1654,14 @@ claims:
     evidence:
       - kind: verbatim
         text: "`grep -aq exit-with-code tool.wasm` before asserting the codes"
+  - id: SKILL-DOCS-CONTRIBUTION
+    doc: claude-tooling/plugins/pulseengine-claude/skills/docs-contribution/SKILL.md
+    text: "**Unknown target fails the build.**"
+    evidence:
+      - kind: verbatim
+        text: "never against a sibling checkout"
+      - kind: verbatim
+        text: "The site renders it visibly differently"
   - id: SKILL-README-FRONT-PAGE
     doc: claude-tooling/plugins/pulseengine-claude/skills/readme-front-page/SKILL.md
     text: "**The rule that separates them: the README says what and why at the level where"

@@ -1604,3 +1604,28 @@ artifacts:
       - type: verifies
         target: REQ-NOTICE-GATHER-SAYS-REFUSED
 
+
+  - id: REQ-DOCS-CONTRIBUTION-SPLIT
+    type: requirement
+    title: The docs-contribution skill splits repo-owned truth from docs-owner stories and pins cross-repo links to releases
+    description: >-
+      Owner decision 2026-12-04. The plugin ships a docs-contribution skill: repo sessions own generated reference, snippets with an evidence status (tested, or bench-recorded with date and tool versions and never shown as tested) and a signed docs-inventory.json release asset; the coordinator and jess write tutorials and explanation around those snippets; a shared page belongs to the repo whose binary it exercises; cross-repo links use extref:// and resolve only against hash-pinned release inventories, never sibling checkouts, with an unknown target failing the build.
+    verification-criteria: >-
+      Fails if the skill no longer states that an unknown extref target fails the build, that links never resolve against a sibling checkout, or that bench-recorded snippets render visibly differently from tested ones.
+    status: verified
+    release: "0.72.0"
+    category: functional
+    priority: must
+
+  - id: VER-DOCS-CONTRIBUTION-SPLIT
+    type: verification
+    title: claims.yaml claim SKILL-DOCS-CONTRIBUTION holds
+    description: >-
+      claim-check.py (CI's claim-check step) checks SKILL-DOCS-CONTRIBUTION: three verbatim sentences in docs-contribution/SKILL.md. Negative control: deleting "visibly differently" from the skill turned the claim red (105/106) on 2026-12-04; restoring it returned 106/106.
+    status: verified
+    release: "0.72.0"
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-DOCS-CONTRIBUTION-SPLIT
