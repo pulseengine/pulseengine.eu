@@ -30,16 +30,21 @@ of them.
 
 <!-- product:figure:1 -->
 
-The whole stack is modelled in [spar](https://github.com/pulseengine/spar),
-which reads AADL and SysML v2. The AADL models live next to the code they
-describe: gale's [targets](https://github.com/pulseengine/gale/tree/main/targets)
-and [safety models](https://github.com/pulseengine/gale/tree/main/safety/aadl),
+**Modelled in [spar](https://github.com/pulseengine/spar).** gale, relay
+(including falcon), wohl, warte and jess carry AADL architecture models:
+gale's [`targets/`](https://github.com/pulseengine/gale/tree/main/targets),
 relay's [`spar/`](https://github.com/pulseengine/relay/tree/main/spar),
 wohl's [`spar/`](https://github.com/pulseengine/wohl/tree/main/spar),
-rivet's [`arch/`](https://github.com/pulseengine/rivet/tree/main/arch),
 warte's [`architecture/`](https://github.com/pulseengine/warte/tree/main/architecture)
 and jess's [`hardware/`](https://github.com/pulseengine/jess/tree/main/hardware).
-How the models drive the build: coming.
+
+**What the models drive today.** gale and jess generate code from their AADL
+models, and a required check fails on any drift. relay runs spar analysis and
+interface generation in CI. warte's architecture and fleet views read spar's
+model export.
+
+**Next.** Every product repository generates its interfaces from its model
+and gates on drift, starting with relay, wohl and jess.
 
 That last layer is deliberate. Part of the factory runs on what it builds:
 warte frames its telemetry with relay's CCSDS codec, so a weakness there shows
