@@ -46,8 +46,8 @@ pub enum BodyFrom {
 pub fn body_from(template: &str) -> Option<BodyFrom> {
     match template {
         "blog-page.html" | "page.html" | "docs.html" | "docs-section.html" | "section.html"
-        | "paper.html" | "talk.html" | "tools.html" => Some(BodyFrom::Source),
-        "blog.html" | "publications.html" => Some(BodyFrom::Listing),
+        | "paper.html" | "talk.html" | "tools.html" | "product.html" => Some(BodyFrom::Source),
+        "blog.html" | "publications.html" | "products.html" => Some(BodyFrom::Listing),
         "index.html" | "how-it-works.html" | "evidence.html" | "writing.html" | "layers.html"
         | "reports.html" | "timeline.html" => Some(BodyFrom::Rendered),
         _ => None,

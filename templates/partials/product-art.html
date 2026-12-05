@@ -1,0 +1,7 @@
+{#- Picks a product illustration by the variable `art` (Tera includes take a
+    literal path, so the choice is a chain). An unknown name renders nothing. -#}
+{%- if art == "relay" -%}{% include "partials/product-art-relay.html" %}
+{%- elif art == "gale" -%}{% include "partials/product-art-gale.html" %}
+{%- elif art == "wohl" -%}{% include "partials/product-art-wohl.html" %}
+{%- elif art == "gale-containment" -%}{% include "partials/product-art-gale-containment.html" %}
+{%- endif -%}
