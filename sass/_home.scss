@@ -1,0 +1,639 @@
+// ─── Home page: the isometric world and the districts ─────────────────
+//
+// Markup: templates/index.html. Behaviour: static/home.js (area theming, the
+// lazy world) and static/home-world.js (the three.js scene). The template may
+// not carry a digit (claims.yaml), so every size and position is here.
+//
+// Three area colours, one per district, as live tokens so the light theme
+// follows. --area is the accent of whatever is being read: each section sets
+// it for itself in CSS (so it works without JavaScript), and home.js sets it
+// on <html> as a district scrolls into view, which recolours the hero.
+
+:root {
+  --fac:  #7c8cff;
+  --prod: #2dd4bf;
+  --qual: #4ade80;
+  --area: var(--fac);
+  --hexmask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 L55 17 L55 49 L28 65 L1 49 L1 17 Z M28 65 L28 97 M1 17 L1 0 M55 17 L55 0' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+@mixin home-light-tokens {
+  --fac:  #3b4fd8;
+  --prod: #0f766e;
+  --qual: #15803d;
+}
+:root[data-theme="light"] { @include home-light-tokens; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { @include home-light-tokens; }
+}
+
+:root[data-area="fac"]  { --area: var(--fac); }
+:root[data-area="prod"] { --area: var(--prod); }
+:root[data-area="qual"] { --area: var(--qual); }
+
+.home {
+  overflow-x: clip;
+}
+
+// ─── Hero ─────────────────────────────────────────────────────────────
+.home-hero__text {
+  max-width: $max-width;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.home-hero__title {
+  margin: 0;
+  font-size: clamp(2rem, 5.2vw, 3.75rem);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  max-width: 14em;
+  text-wrap: balance;
+
+  span {
+    background: linear-gradient(90deg, var(--fac), var(--prod) 50%, var(--qual));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.home-hero__lede {
+  margin: 0;
+  max-width: 38em;
+  color: $text-dim;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.home-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid $border-subtle;
+  background: $surface-glass;
+  color: $text;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover { border-color: var(--area); color: $text; }
+
+  &--primary {
+    background: var(--area);
+    border-color: var(--area);
+    color: $bg;
+    &:hover { color: $bg; filter: brightness(1.08); }
+  }
+}
+
+// ─── The world ────────────────────────────────────────────────────────
+// A fixed aspect ratio, so the poster, the live canvas and the label
+// positions below all describe the same box: 16:9 wide, 3:4 narrow. The
+// breakpoint matches `narrow` in data/home.toml, which picks the poster.
+.world {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1280px;
+}
+
+.world__box {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--area) 16%, transparent), transparent);
+  transition: background 0.8s;
+}
+
+@media (max-width: 700px) {
+  .world__box { aspect-ratio: 3 / 4; }
+}
+
+.world__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.world__poster img,
+.world__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.world__poster img {
+  object-fit: contain;
+  transition: opacity 0.6s;
+}
+
+.world__canvas {
+  cursor: grab;
+  touch-action: pan-y;          // vertical page scroll stays native on touch
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.world.is-live {
+  .world__canvas { opacity: 1; }
+  .world__poster img { opacity: 0; }
+}
+
+// Labels: real links, positioned over the poster by percentage (from
+// scripts/render-home-poster.sh, which prints them), then moved by the live
+// world in pixels.
+.world__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lbl {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  white-space: nowrap;
+  font: 600 0.75rem $font-mono;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  border: 1px solid $border-subtle;
+  color: $text;
+  text-decoration: none;
+  transition: opacity 0.3s, border-color 0.2s;
+
+  &:hover, &:focus-visible { color: $text; border-color: var(--area); z-index: 3; }
+  &:focus-visible { outline: 2px solid var(--area); outline-offset: 3px; }
+  &.is-dim { opacity: 0.35; }
+
+  small {
+    display: block;
+    font: 400 0.68rem $font-sans;
+    color: $text-dim;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+.lbl--district {
+  font: 700 0.8rem $font-sans;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.4rem 0.75rem;
+  text-align: center;
+}
+.lbl--fac  { color: var(--fac);  border-color: color-mix(in srgb, var(--fac) 55%, var(--border-subtle)); }
+.lbl--prod { color: var(--prod); border-color: color-mix(in srgb, var(--prod) 55%, var(--border-subtle)); }
+.lbl--qual { color: var(--qual); border-color: color-mix(in srgb, var(--qual) 55%, var(--border-subtle)); }
+
+// Poster positions, wide (16:9) and narrow (3:4). Copied from the output of
+// scripts/render-home-poster.sh; re-render and re-copy them together.
+@mixin at($x, $y) { left: $x; top: $y; }
+.lbl--fac   { @include at(24.9%, 15.3%); }
+.lbl--prod  { @include at(72.2%, 71.1%); }
+.lbl--qual  { @include at(63.1%, 20.8%); }
+.lbl--relay { @include at(59.7%, 61.2%); }
+.lbl--gale  { @include at(66.7%, 50.5%); }
+.lbl--wohl  { @include at(52.3%, 58.4%); }
+.lbl--trace { @include at(32.0%, 22.1%); }
+.lbl--test  { @include at(35.7%, 26.6%); }
+.lbl--proof { @include at(39.5%, 30.8%); }
+.lbl--sign  { @include at(43.6%, 35.0%); }
+
+@media (max-width: 700px) {
+  .lbl--fac   { @include at(16%, 27.1%); }     // printed 10.6%, kept inside the box
+  .lbl--prod  { @include at(81%, 64.0%); }     // printed 84.9%, kept inside the box
+  .lbl--qual  { @include at(70.6%, 30.6%); }
+}
+
+// The gate and product labels need room; the narrow world shows the three
+// districts only.
+.lbl--minor { display: none; }
+@media (min-width: 900px) {
+  .lbl--minor { display: block; }
+}
+
+// A gate's explanation on hover and focus. The text is the label's data-tip,
+// so it stays out of the page text and the markdown twin; screen readers get
+// the same text from the gate list in the Factory section (aria-describedby).
+.lbl--gate::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: 16rem;
+  white-space: normal;
+  font: 400 0.8rem/1.45 $font-sans;
+  letter-spacing: 0;
+  text-align: left;
+  color: $text;
+  background: $bg;
+  border: 1px solid var(--fac);
+  border-radius: 10px;
+  padding: 0.6rem 0.7rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s;
+  z-index: 2;
+  pointer-events: none;
+}
+.lbl--gate:hover::after,
+.lbl--gate:focus-visible::after { opacity: 1; visibility: visible; }
+
+// Counters and controls, under the picture, shown only once the world runs.
+.world__dock {
+  padding: 0.5rem 1.5rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+
+  &[hidden] { display: none; }
+}
+
+.world__hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  > span {
+    font: 600 0.72rem $font-mono;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    border: 1px solid $border-subtle;
+    border-radius: 999px;
+    padding: 0.25rem 0.65rem;
+    color: $text-dim;
+  }
+  b { color: $text; font-variant-numeric: tabular-nums; }
+  .is-ok b { color: var(--qual); }
+  .is-no b { color: $red; }
+}
+
+.world__hud-note {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  color: $text-faint;
+  a { color: $text-dim; }
+}
+
+.world__ctrls {
+  display: flex;
+  gap: 0.4rem;
+
+  button {
+    font: 600 0.75rem $font-mono;
+    min-height: 32px;
+    color: $text;
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    border: 1px solid $border-subtle;
+    border-radius: 999px;
+    padding: 0.3rem 0.75rem;
+    cursor: pointer;
+
+    &[aria-pressed="true"] { border-color: var(--area); }
+    &:focus-visible { outline: 2px solid var(--area); outline-offset: 2px; }
+  }
+}
+
+.world__caption {
+  padding: 0.5rem 1.5rem 0;
+  font-size: 0.85rem;
+  color: $text-dim;
+
+  summary {
+    cursor: pointer;
+    color: $text-faint;
+    width: max-content;
+    max-width: 100%;
+  }
+  p { margin: 0.5rem 0 0; max-width: 46em; line-height: 1.55; }
+}
+
+// ─── District sections ────────────────────────────────────────────────
+// Each section is a band in its district's terrain, with hex seams in its
+// colour, like the plateau it stands for.
+.home-area {
+  position: relative;
+  isolation: isolate;
+  padding: 4rem 0 1.5rem;
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  &::before { background: var(--band); }
+  &::after {
+    background: var(--area);
+    opacity: var(--seam-op);
+    -webkit-mask: var(--hexmask) 0 0 / 56px 97px;
+    mask: var(--hexmask) 0 0 / 56px 97px;
+  }
+
+  &[data-area="fac"] {
+    --area: var(--fac);
+    --band: linear-gradient(180deg, color-mix(in srgb, #23283a 70%, var(--bg)), color-mix(in srgb, var(--bg) 70%, transparent));
+    --seam-op: 0.22;
+  }
+  &[data-area="prod"] {
+    --area: var(--prod);
+    --band: radial-gradient(90% 70% at 30% 0%, color-mix(in srgb, #1f6b5e 38%, var(--bg)), color-mix(in srgb, var(--bg) 70%, transparent) 75%);
+    --seam-op: 0.1;
+  }
+  &[data-area="qual"] {
+    --area: var(--qual);
+    --band: linear-gradient(180deg, color-mix(in srgb, #e9ece6 14%, var(--bg)), color-mix(in srgb, var(--bg) 70%, transparent));
+    --seam-op: 0.28;
+  }
+  &--plain {
+    --area: var(--accent);
+    --band: transparent;
+    --seam-op: 0;
+  }
+}
+
+.home-hero + .home-area { margin-top: 2rem; }
+
+.home-area__inner {
+  max-width: $max-width;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.home-eyebrow {
+  margin: 0;
+  font: 600 0.75rem $font-mono;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--area);
+}
+
+.home-h {
+  margin: 0.5rem 0 0.6rem;
+  font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  max-width: 20em;
+}
+
+.home-subh {
+  margin: 2.25rem 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.home-sub {
+  margin: 0 0 1.6rem;
+  max-width: 42em;
+  color: $text-dim;
+  font-size: 1.02rem;
+}
+
+.home-more {
+  margin: 1.4rem 0 0;
+  font-size: 0.92rem;
+  a { color: var(--area); font-weight: 600; }
+}
+
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.home-card {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.1rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 16px;
+  color: $text;
+  text-decoration: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--area);
+  }
+
+  p { margin: 0; color: $text-dim; font-size: 0.93rem; line-height: 1.6; }
+}
+
+a.home-card:hover,
+a.home-card:focus-visible { border-color: var(--area); color: $text; }
+
+.home-card__vis {
+  width: 100%;
+  aspect-ratio: 320 / 150;
+  border-radius: 10px;
+  background: $surface-raised;
+}
+
+.home-card__kind {
+  font: 600 0.75rem $font-mono;
+  color: var(--area);
+}
+
+.home-card__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  a { color: inherit; text-decoration: none; }
+  a:hover { color: var(--area); }
+}
+
+.home-card__desc { color: $text-dim; font-size: 0.9rem; line-height: 1.55; }
+
+.home-card__links {
+  margin-top: auto !important;
+  font-size: 0.88rem;
+  a { color: var(--area); font-weight: 600; }
+}
+
+.home-badges, .home-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.home-badge {
+  font: 0.72rem $font-mono;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--area) 45%, var(--border-subtle));
+  color: $text-dim;
+
+  &--wip {
+    color: $amber;
+    border-color: color-mix(in srgb, var(--amber) 45%, var(--border-subtle));
+  }
+}
+
+.home-chips a {
+  display: inline-block;
+  font: 0.8rem $font-mono;
+  color: $text;
+  text-decoration: none;
+  background: $surface-raised;
+  border: 1px solid $border-subtle;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+
+  &:hover, &:focus-visible { border-color: var(--area); color: var(--area); }
+}
+
+.home-gates {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.home-gate {
+  padding: 0.8rem 0.9rem;
+  border-left: 3px solid var(--gate);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  border-radius: 0 10px 10px 0;
+
+  dt { font: 700 0.75rem $font-mono; letter-spacing: 0.06em; color: var(--gate); }
+  dd { margin: 0.3rem 0 0; font-size: 0.86rem; color: $text-dim; line-height: 1.5; }
+
+  &--trace { --gate: var(--fac); }
+  &--test  { --gate: var(--prod); }
+  &--proof { --gate: var(--amber); }
+  &--sign  { --gate: var(--qual); }
+}
+
+// The evidence panel partial, widened to the section.
+.home-area .hev {
+  max-width: none;
+  margin: 0;
+}
+
+.home-tiles {
+  margin-top: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem;
+}
+
+.home-tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 10px;
+  color: $text;
+  text-decoration: none;
+
+  &:hover, &:focus-visible { border-color: var(--area); color: $text; }
+}
+
+.home-tile__n {
+  font: 600 1.5rem $font-mono;
+  font-variant-numeric: tabular-nums;
+  color: var(--qual);
+  span { font-size: 0.85rem; color: $text-dim; }
+}
+.home-tile--warn .home-tile__n { color: $amber; }
+.home-tile.is-unavailable .home-tile__n { color: $text-faint; }
+.home-tile__l { font-size: 0.85rem; color: $text-dim; }
+.home-tile__m {
+  font-size: 0.78rem;
+  color: $text-faint;
+  border-top: 1px dashed $border-subtle;
+  padding-top: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+// Terminals stay dark in both themes: they are terminals.
+.home-goals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.home-goal {
+  min-width: 0;
+  padding: 1rem;
+  background: #07090e;
+  color: #d7dcea;
+  border: 1px solid $border-subtle;
+  border-radius: 14px;
+}
+
+.home-goal__title {
+  margin: 0;
+  font-size: 1.02rem;
+  color: #e8ebf4;
+}
+
+.home-goal__tools {
+  margin: 0.15rem 0 0.7rem;
+  font: 0.78rem $font-mono;
+  a { color: #9aa6ff; }
+}
+
+.home-goal__term {
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: 0.78rem/1.6 $font-mono;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  code { background: none; padding: 0; font: inherit; color: inherit; }
+  .t-prompt { color: #7c8cff; }
+  .t-out  { color: #4ade80; }
+  .t-bad  { color: #fbbf24; }
+  .t-note { color: #8b90a0; }
+}
+
+// ─── Narrow screens ───────────────────────────────────────────────────
+@media (max-width: 900px) {
+  .home-cards, .home-goals { grid-template-columns: minmax(0, 1fr); }
+  .home-gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .home-hero__text { padding: 1.75rem 1rem 1rem; }
+  .home-area__inner { padding: 0 1rem; }
+  .world__caption, .world__dock { padding-left: 1rem; padding-right: 1rem; }
+  .home-gates { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world__box, .world__poster img, .world__canvas, .lbl, .lbl--gate::after { transition: none; }
+}

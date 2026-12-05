@@ -1,279 +1,222 @@
 {% extends "base.html" %}
+{#
+  The home page: the hero text, the isometric world, then one section per
+  district (Products, Factory, Qualification), Start and Writing.
+
+  No digit in this file. claims.yaml carries SITE-HERO-PANEL-NO-TYPED-FIGURES,
+  which fails the build on the first one here or in content/_index.md (heading
+  tag names excepted). Copy that needs a digit lives in data/home.toml; every
+  measured number is read from a generated data file. Styles live in
+  sass/_home.scss for the same reason.
+
+  The world is progressive. The first view is the poster image with the
+  district links over it; static/home.js loads three.js and
+  static/home-world.js after first paint, and only when the hero is on screen
+  and the reader has not asked for reduced motion. Without JavaScript, WebGL
+  or motion, the poster and the text are the page.
+#}
 
 {% block content %}
-<div class="landing">
-  <!-- The statement -->
-  <section class="landing__hero">
-    <h1 class="landing__title">PulseEngine</h1>
-    <p class="landing__question">AI writes the code. Who proves it&rsquo;s safe?</p>
-    <p class="landing__answer">
-      Verification, traceability, and attestation for safety-critical software.
-      Open source. Built in Rust.
-    </p>
-    {# The answer to the question above, as evidence rather than a sentence:
-       three figures measured at deploy, each dated and linked to its source.
-       pulseengine.eu#201 option C. #}
-    {% include "partials/evidence-panel.html" %}
+{% set home = load_data(path="data/home.toml") %}
+{% set ledger = load_data(path="docs/incidents/run.json", required=false) %}
+{% set ns = load_data(path="data/north-star.toml") %}
+<div class="home">
+
+  <section class="home-hero" aria-labelledby="home-title">
+    <div class="home-hero__text">
+      <h1 class="home-hero__title" id="home-title">AI writes the code. <span>Who proves it&rsquo;s safe?</span></h1>
+      <p class="home-hero__lede">PulseEngine is a WebAssembly Component Model engine for safety-critical systems. Open tools build it and the products that run on it, and they keep the evidence for review as they work. The gates decide in the repositories that set required checks. Everything here is work in progress.</p>
+      <div class="home-hero__ctas">
+        <a class="home-btn home-btn--primary" href="#start">Start by goal</a>
+        <a class="home-btn" href="#factory">Tour the factory</a>
+      </div>
+    </div>
+
+    <figure class="world" id="world"
+            data-three="{{ get_url(path=home.three, cachebust=true) }}"
+            data-world="{{ get_url(path='home-world.js', cachebust=true) }}"
+            data-canvas-label="{{ home.world_label }}">
+      <div class="world__box">
+      <div class="world__stage">
+        <picture class="world__poster">
+          <source media="{{ home.narrow }}" srcset="{{ get_url(path='img/home/world-poster-narrow.webp', cachebust=true) }}" type="image/webp">
+          <img src="{{ get_url(path='img/home/world-poster.webp', cachebust=true) }}" alt="{{ home.world_label }}" decoding="async" fetchpriority="high">
+        </picture>
+      </div>
+
+      {# The labels are real links, so the districts work without JavaScript:
+         each goes to its section, each gate to the method, each product to
+         its entry. Over the poster they sit where the poster puts them
+         (sass/_home.scss); once the world runs, it moves them every frame. #}
+      <nav class="world__labels" aria-label="Districts of the world">
+        <a class="lbl lbl--district lbl--fac" data-label="fac" data-k="fac" href="#factory">Factory<small>agents · gates · tools</small></a>
+        <a class="lbl lbl--district lbl--prod" data-label="prod" data-k="prod" href="#products">Products<small>relay · gale · wohl</small></a>
+        <a class="lbl lbl--district lbl--qual" data-label="qual" data-k="qual" href="#qualification">Qualification<small>evidence ledger</small></a>
+        {% for p in home.products %}
+        <a class="lbl lbl--minor lbl--{{ p.name }}" data-label="{{ p.name }}" data-k="prod" href="{{ get_url(path='@/products.md') }}#{{ p.name }}">{{ p.name }}</a>
+        {% endfor %}
+        {% for g in home.gates %}
+        <a class="lbl lbl--minor lbl--gate lbl--{{ g.key }}" data-label="{{ g.key }}" data-k="fac" href="{{ get_url(path='@/how-it-works.md') }}#loop" aria-describedby="gate-{{ g.key }}" data-tip="{{ g.title }}: {{ g.text }}">{{ g.name }}</a>
+        {% endfor %}
+      </nav>
+      </div>
+
+      <div class="world__dock" hidden>
+        <div class="world__hud" role="group" aria-label="Illustrative counters for the animation">
+          <span>in flight <b id="hud-fly">–</b></span>
+          <span class="is-ok">passed <b id="hud-ok">–</b></span>
+          <span class="is-no">sent back <b id="hud-no">–</b></span>
+          <span>ledger <b id="hud-ev">–</b></span>
+          <small class="world__hud-note">illustrative animation, not live data · <a href="#qualification">measured figures below</a></small>
+        </div>
+        <div class="world__ctrls">
+          <button type="button" id="world-orbit" aria-pressed="true">Orbit</button>
+          <button type="button" id="world-pause" aria-pressed="false">Pause</button>
+        </div>
+      </div>
+
+      <figcaption class="world__caption">
+        <details>
+          <summary>What the picture shows</summary>
+          {% for line in home.world_description %}<p>{{ line }}</p>{% endfor %}
+        </details>
+      </figcaption>
+    </figure>
   </section>
 
-  <!-- The person -->
-  <section class="landing__who">
-    <p>
-      Built by <a href="https://www.linkedin.com/in/ralfantonbeier" rel="noopener">Ralf Anton Beier</a> —
-      22 years automotive software architecture.
-      <a href="https://worldwide.espacenet.com/patent/search?q=in%3D%22BEIER%20RALF%20ANTON%22" rel="noopener">8 patents</a>.
-      Distinguished engineer.
-    </p>
+  <section class="home-area" id="products" data-area="prod" aria-labelledby="products-h">
+    <div class="home-area__inner">
+      <p class="home-eyebrow">Products · what is built on it</p>
+      <h2 class="home-h" id="products-h">Systems built by the same factory.</h2>
+      <p class="home-sub">Each product is built the same way as the tools, with the checks its repository requires, and each one says what its proofs cover and what they do not.</p>
+      <div class="home-cards home-cards--products">
+        {% for p in home.products %}
+        <article class="home-card home-card--product" id="product-{{ p.name }}">
+          <img class="home-card__vis" src="{{ get_url(path='img/home/' ~ p.name ~ '.svg', cachebust=true) }}" alt="" loading="lazy" decoding="async">
+          <span class="home-card__kind">{{ p.kind }}</span>
+          <h3 class="home-card__title">{{ p.name }}</h3>
+          <p>{{ p.text }}</p>
+          <ul class="home-badges" aria-label="Status">
+            {% for b in p.badges %}<li class="home-badge{% if loop.first %} home-badge--wip{% endif %}">{{ b }}</li>{% endfor %}
+          </ul>
+          <p class="home-card__links">
+            <a href="{{ p.proof }}" rel="noopener">{{ p.proof_label }}</a>
+            · <a href="{{ p.repo }}" rel="noopener">Repository</a>
+          </p>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="home-more"><a href="{{ get_url(path='@/products.md') }}">All products, with what each one checks</a></p>
+    </div>
   </section>
 
-  <!-- The evidence -->
+  <section class="home-area" id="factory" data-area="fac" aria-labelledby="factory-h">
+    <div class="home-area__inner">
+      <p class="home-eyebrow">Factory · how it is built</p>
+      <h2 class="home-h" id="factory-h">One factory builds the tools and the products.</h2>
+      <p class="home-sub">The maintainer decides what should exist; agent sessions write the code, the tests and the pull requests. The tools are the factory, and each tool also runs on its own.</p>
+      <div class="home-cards">
+        {% for f in home.factory %}
+        <article class="home-card">
+          <span class="home-card__kind">{{ f.kind }}</span>
+          <h3 class="home-card__title"><a href="{{ get_url(path='@/tools.md') }}#{{ f.stage }}">{{ f.title }}</a></h3>
+          <p>{{ f.text }}</p>
+          <ul class="home-chips" aria-label="Tools">
+            {% for t in f.tools %}<li><a href="https://github.com/pulseengine/{{ t }}#readme" rel="noopener">{{ t }}</a></li>{% endfor %}
+          </ul>
+        </article>
+        {% endfor %}
+      </div>
+      <h3 class="home-subh">The gates on the conveyor</h3>
+      <dl class="home-gates">
+        {% for g in home.gates %}
+        <div class="home-gate home-gate--{{ g.key }}"><dt>{{ g.name }} · {{ g.title }}</dt><dd id="gate-{{ g.key }}">{{ g.text }}</dd></div>
+        {% endfor %}
+      </dl>
+      <p class="home-more"><a href="{{ get_url(path='@/how-it-works.md') }}">How it works, with the live numbers</a> · <a href="{{ get_url(path='@/tools.md') }}">Every tool</a></p>
+    </div>
+  </section>
+
+  <section class="home-area" id="qualification" data-area="qual" aria-labelledby="qualification-h">
+    <div class="home-area__inner">
+      <p class="home-eyebrow">Qualification · why you can check it</p>
+      <h2 class="home-h" id="qualification-h">Evidence is kept as the work happens.</h2>
+      <p class="home-sub">rivet keeps the trace from requirement to test, with schemas for {{ home.standards }} and others. This is evidence for review, not a certificate, and the weak numbers are shown next to the strong ones.</p>
+
+      {% include "partials/evidence-panel.html" %}
+
+      <div class="home-tiles" aria-label="More measured figures">
+        {% if ledger and ledger.headline %}
+        {% set h = ledger.headline %}
+        <a class="home-tile home-tile--warn" href="{{ get_url(path='@/how-it-works.md') }}#live">
+          <span class="home-tile__n">{{ h.escape.k }} <span>of {{ h.escape.n }}</span></span>
+          <span class="home-tile__l">merges with a defect signal after merge</span>
+          <span class="home-tile__m">Heuristic signals, not confirmed defects · {{ ledger.window.since }} to {{ ledger.window.until }}</span>
+        </a>
+        {% else %}
+        <span class="home-tile is-unavailable"><span class="home-tile__n">unavailable</span><span class="home-tile__l">escapes after merge: the incident ledger was not readable at this build</span></span>
+        {% endif %}
+        {% for o in ns.objectives %}
+        {% if o.state == "measured" %}
+        {% set m = load_data(path="data/north-star/" ~ o.id ~ ".json", required=false) %}
+        <a class="home-tile{% if m and m.value < m.of %} home-tile--warn{% endif %}" href="{{ get_url(path='@/evidence.md') }}#{{ o.id | lower }}">
+          {% if m %}
+          <span class="home-tile__n">{{ m.value }} <span>of {{ m.of }}</span></span>
+          {% else %}
+          <span class="home-tile__n">unavailable</span>
+          {% endif %}
+          <span class="home-tile__l">North Star {{ o.id }}: {{ o.title }}</span>
+          <span class="home-tile__m">{{ o.indicator }}{% if m %} · measured {{ m.measured_at | split(pat="T") | first }}{% if m.period %} · period {{ m.period }}{% endif %}{% endif %}</span>
+          {% if m and m.blind_spot %}<span class="home-tile__m">Not covered: {{ m.blind_spot }}</span>{% endif %}
+        </a>
+        {% endif %}
+        {% endfor %}
+      </div>
+      <p class="home-more"><a href="{{ get_url(path='@/evidence.md') }}">All the evidence, with sources and dates</a></p>
+    </div>
+  </section>
+
+  <section class="home-area" id="start" data-area="fac" aria-labelledby="start-h">
+    <div class="home-area__inner">
+      <p class="home-eyebrow">Start · by goal</p>
+      <h2 class="home-h" id="start-h">Pick what you want done.</h2>
+      <p class="home-sub">Each tool runs on its own. The commands are taken from each README, with file names adapted so they chain; the README has the install step and the full quick start. Most tools have no stable release yet, so pin exact versions.</p>
+      <div class="home-goals">
+        {% for g in home.goals %}
+        <article class="home-goal">
+          <h3 class="home-goal__title">{{ g.title }}</h3>
+          <p class="home-goal__tools"><a href="{{ g.href }}" rel="noopener">{{ g.tools }}</a></p>
+          <pre class="home-goal__term"><code>{% for l in g.lines %}<span class="t-{{ l.kind }}">{% if l.kind == "cmd" %}<span class="t-prompt" aria-hidden="true">$ </span>{% endif %}{{ l.text }}</span>
+{% endfor %}</code></pre>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="home-more"><a href="{{ get_url(path='@/adopt.md') }}">Run it yourself: every tool, the toolchain layer and the method</a></p>
+    </div>
+  </section>
+
   {% set blog = get_section(path="blog/_index.md") %}
-  {% if blog.pages | length > 0 %}
-  <section class="landing__blog">
-    <div class="grid">
-      {% for page in blog.pages[:2] %}
-      <a href="{{ page.permalink }}" class="glass-card glass-card--link">
-        <div class="blog-card__date">{{ page.date | date(format="%B %d, %Y") }}</div>
-        <div class="glass-card__title">{{ page.title }}</div>
-        <div class="glass-card__desc">{{ page.description }}</div>
-      </a>
-      {% endfor %}
+  {% if blog.pages %}
+  <section class="home-area home-area--plain" id="writing" aria-labelledby="writing-h">
+    <div class="home-area__inner">
+      <p class="home-eyebrow">Writing · the latest</p>
+      <h2 class="home-h" id="writing-h">What was measured, and when.</h2>
+      <div class="home-cards">
+        {% for page in blog.pages[:home.latest_posts] %}
+        <a href="{{ page.permalink }}" class="home-card home-card--post">
+          <span class="home-card__kind">{{ page.date | date(format="%B %d, %Y") }}</span>
+          <span class="home-card__title">{{ page.title }}</span>
+          <span class="home-card__desc">{{ page.description }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      <p class="home-more"><a href="{{ get_url(path='@/writing.md') }}">Everything written down</a></p>
     </div>
   </section>
   {% endif %}
-
-  <!-- The adoption path. The page above says what was built and shows the
-       evidence; this says the same thing can be run by someone else. Two
-       artifacts of different kinds, deliberately not flattened into one: varve
-       delivers the binaries, the plugin delivers the method. -->
-  <section class="landing__adopt">
-    <h2 class="adopt__heading">Run the same factory</h2>
-    <p class="adopt__lead">
-      The tools are open, and so is the way they are driven.
-    </p>
-
-    <div class="adopt__grid">
-      <a class="adopt" href="https://github.com/pulseengine/varve" rel="noopener">
-        <div class="adopt__label" style="color: var(--cyan)">the toolchain</div>
-        <div class="adopt__name">varve</div>
-        <p class="adopt__desc">
-          The nine tools as one signed, dated, digest-pinned layer. A committed pin
-          decides which binaries a project runs; outside one the shims
-          <em>refuse</em> rather than quietly fall back to PATH.
-        </p>
-        <span class="adopt__go">Pin a project &rarr;</span>
-      </a>
-
-      <a class="adopt" href="https://github.com/pulseengine/pulseengine.eu/tree/main/claude-tooling" rel="noopener">
-        <div class="adopt__label" style="color: var(--purple)">the method</div>
-        <div class="adopt__name">pulseengine-claude</div>
-        <p class="adopt__desc">
-          The procedural skills, the methodology memory and the session hooks.
-          The loop that produced everything on this site, as an installable
-          Claude Code plugin.
-        </p>
-        <span class="adopt__go">Install the plugin &rarr;</span>
-      </a>
-    </div>
-
-    <p class="adopt__note">
-      The rolling channel is provisional and makes no qualification promise
-      &mdash; its trust root rotates at a v1.0 ceremony that has not happened,
-      and there is no key rotation or revocation yet.
-      <a href="{{ get_url(path='@/adopt.md') }}">Run it yourself &rarr;</a>
-    </p>
-  </section>
-
-  <!-- The links -->
-  <nav class="landing__nav" aria-label="Explore PulseEngine">
-    <a href="{{ get_url(path='@/how-it-works.md') }}">How it works</a>
-    <a href="{{ get_url(path='@/evidence.md') }}">Evidence</a>
-    <a href="{{ get_url(path='@/tools.md') }}">Tools</a>
-    <a href="{{ get_url(path='@/writing.md') }}">Writing</a>
-    <a href="https://github.com/pulseengine" rel="noopener">GitHub</a>
-    <a href="https://wasm.directory/pulseengine" rel="noopener">Wasm Directory</a>
-  </nav>
 </div>
 {% endblock %}
 
-{% block head_extra %}
-<style>
-  .landing {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 0 1.5rem;
-    min-height: calc(100vh - 56px);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4rem;
-    padding-top: 4rem;
-    padding-bottom: 6rem;
-  }
-
-  .landing__hero {
-    text-align: center;
-  }
-
-  .landing__title {
-    font-size: 3rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    margin-bottom: 2rem;
-  }
-
-  .landing__question {
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--text);
-    margin-bottom: 1.5rem;
-    line-height: 1.3;
-  }
-
-  .landing__answer {
-    font-size: 1rem;
-    color: var(--text-faint);
-    line-height: 1.7;
-    max-width: 480px;
-    margin: 0 auto;
-  }
-
-  .landing__who {
-    text-align: center;
-  }
-
-  .landing__who p {
-    font-size: 0.9rem;
-    color: var(--text-faint);
-    line-height: 1.7;
-  }
-
-  .landing__who a {
-    font-weight: 500;
-  }
-
-  .landing__blog {
-    /* uses existing .grid and .glass-card styles */
-  }
-
-  /* Adoption. Two cards, muted like the rest of the page — this is a
-     pointer, not a tutorial. Install blocks rot faster than anything else on
-     a site, so the commands here are the two that do not change per release. */
-  .landing__adopt {
-    text-align: center;
-  }
-
-  .adopt__heading {
-    font-size: 1.15rem;
-    font-weight: 600;
-    color: var(--text);
-    margin-bottom: 0.5rem;
-  }
-
-  .adopt__lead {
-    font-size: 0.9rem;
-    color: var(--text-faint);
-    margin-bottom: 2rem;
-  }
-
-  .adopt__grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    text-align: left;
-  }
-
-  .adopt {
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 12px;
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    text-decoration: none;
-    transition: border-color 0.2s, transform 0.2s;
-  }
-
-  .adopt:hover {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-
-  .adopt__label {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-  }
-
-  .adopt__name {
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .adopt__desc {
-    font-size: 0.85rem;
-    color: var(--text-faint);
-    line-height: 1.6;
-    margin: 0;
-    flex: 1;
-  }
-
-  /* Was a <code> block holding a copyable command. Removed: `varve install`
-     alone errors without a committed pin, and the plugin's marketplace line
-     wrapped mid-token into four unreadable fragments. A landing page is the
-     wrong surface for a quickstart that goes stale; it points at one. */
-  .adopt__go {
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    color: var(--accent);
-    margin-top: 0.25rem;
-  }
-
-  .adopt__note {
-    font-size: 0.78rem;
-    color: var(--text-faint);
-    line-height: 1.7;
-    margin-top: 1.25rem;
-  }
-
-  .landing__nav {
-    display: flex;
-    justify-content: center;
-    gap: 2rem;
-    flex-wrap: wrap;
-  }
-
-  .landing__nav a {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--text-faint);
-    transition: color 0.2s;
-  }
-
-  .landing__nav a:hover {
-    color: var(--text);
-  }
-
-  @media (max-width: 768px) {
-    .landing__title {
-      font-size: 2.25rem;
-    }
-
-    .landing__question {
-      font-size: 1.25rem;
-    }
-
-    .landing {
-      gap: 3rem;
-      padding-top: 3rem;
-    }
-
-    .adopt__grid {
-      grid-template-columns: 1fr;
-    }
-  }
-</style>
+{% block scripts %}
+<script src="{{ get_url(path='home.js', cachebust=true) }}"></script>
 {% endblock %}

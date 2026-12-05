@@ -1,0 +1,23 @@
+three.js r185 (npm three@0.185.0), vendored for the home page world.
+
+Upstream:  https://github.com/mrdoob/three.js
+Release:   tag r185, commit cb3b077ee63818a8cc1ab273f08704d89b8ac492
+Licence:   MIT, see LICENSE in this directory (copied unchanged from the tag)
+
+Files, copied byte for byte from the tag's build/ directory:
+  https://raw.githubusercontent.com/mrdoob/three.js/r185/build/three.module.min.js
+  https://raw.githubusercontent.com/mrdoob/three.js/r185/build/three.core.min.js
+  https://raw.githubusercontent.com/mrdoob/three.js/r185/LICENSE
+
+Why r185: it is the newest release whose tag carries the minified builds;
+r186 and r187 ship only the unminified files, about twice the transfer size.
+three.module.min.js imports ./three.core.min.js, so both live in this
+versioned directory and a version bump changes every URL.
+
+Integrity: SHA256SUMS in this directory. scripts/check-no-third-party.sh
+checks every vendor directory that carries one, in CI over the built site.
+
+To bump: download the three files from the new tag, rename this directory,
+rewrite SHA256SUMS (shasum -a 256 LICENSE *.js > SHA256SUMS), update this
+file and the `three` path in data/home.toml, then re-render the poster with
+scripts/render-home-poster.sh and look at it.

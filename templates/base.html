@@ -122,16 +122,18 @@
           <span class="nav-toggle__text">Menu</span>
         </button>
         <div class="site-nav__links" id="site-nav-links">
-        {# Six entries, one per question a reader brings (site rework, PR 3).
-           Pages that kept their own URL light up the entry they belong to:
-           reports, layers and the timeline under Evidence, the docs under
-           Tools, the blog, tags and publications under Writing. #}
-        <a href="{{ get_url(path='@/_index.md') }}"{% if current_path == "/" %} class="active" aria-current="page"{% endif %}>Home</a>
-        <a href="{{ get_url(path='@/how-it-works.md') }}"{% if current_path is starting_with(pat="/how-it-works") %} class="active" aria-current="page"{% endif %}>How it works</a>
-        <a href="{{ get_url(path='@/evidence.md') }}"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Evidence</a>
-        <a href="{{ get_url(path='@/tools.md') }}"{% if current_path is starting_with(pat="/tools") or current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Tools</a>
+        {# Five entries named after the home page's districts (site rework,
+           track A); the logo is the way home. Every page kept its URL and
+           lights up the entry it belongs to: How it works, the tools and the
+           docs under Factory; evidence, reports, layers and the timeline
+           under Qualification; the blog, tags and publications under
+           Writing; Run it yourself under Start. data-area lets the home page
+           mark the district being read. #}
+        <a href="{{ get_url(path='@/products.md') }}" data-area="prod"{% if current_path is starting_with(pat="/products") %} class="active" aria-current="page"{% endif %}>Products</a>
+        <a href="{{ get_url(path='@/how-it-works.md') }}" data-area="fac"{% if current_path is starting_with(pat="/how-it-works") or current_path is starting_with(pat="/tools") or current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Factory</a>
+        <a href="{{ get_url(path='@/evidence.md') }}" data-area="qual"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Qualification</a>
         <a href="{{ get_url(path='@/writing.md') }}"{% if current_path is starting_with(pat="/writing") or current_path is starting_with(pat="/blog") or current_path is starting_with(pat="/publications") or current_path is starting_with(pat="/tags") %} class="active"{% endif %}>Writing</a>
-        <a href="{{ get_url(path='@/adopt.md') }}"{% if current_path is starting_with(pat="/adopt") %} class="active" aria-current="page"{% endif %}>Run it yourself</a>
+        <a href="{{ get_url(path='@/adopt.md') }}" class="nav-start{% if current_path is starting_with(pat="/adopt") %} active{% endif %}"{% if current_path is starting_with(pat="/adopt") %} aria-current="page"{% endif %}>Start</a>
         </div>
         <button type="button" class="theme-toggle" aria-label="Toggle light / dark theme" title="Toggle theme">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

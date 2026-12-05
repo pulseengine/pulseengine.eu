@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- gale: a kernel base with separate task blocks inside a wall -->
+  <rect x="70" y="18" width="180" height="114" rx="6" stroke="#8b93a8" stroke-width="3"/>
+  <g stroke="#d97706" stroke-width="2.5" stroke-dasharray="5 5" fill="#d97706" fill-opacity=".14">
+    <rect x="86" y="32" width="42" height="52" rx="4"/>
+    <rect x="139" y="32" width="42" height="52" rx="4"/>
+    <rect x="192" y="32" width="42" height="52" rx="4"/>
+  </g>
+  <rect x="86" y="98" width="148" height="22" rx="4" stroke="#8b5cf6" stroke-width="2.5" fill="#8b5cf6" fill-opacity=".22"/>
+</svg>

@@ -1,0 +1,150 @@
+# Copy for the home page (templates/index.html).
+#
+# This file holds words, commands and links, never a measured figure. The home
+# template may not contain a digit (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES),
+# so anything that needs one in its text lives here or in a generated data file.
+# Measured numbers come only from generated files: data/evidence.json,
+# docs/incidents/run.json and data/north-star/. claims.yaml also fails the build
+# on a fraction or a percentage typed in this file.
+#
+# Product text is taken from each repository's README. "Verified" is scoped
+# to what the proofs cover; gale's limits follow its claims ledger,
+# docs/safety/verification-honesty.md in pulseengine/gale.
+
+standards = "ISO 26262, DO-178C, ASPICE"
+
+# How many recent posts the Writing section lists.
+latest_posts = 3
+
+# The pinned three.js build the world loads (static/vendor/three/r185/, see its
+# SOURCE.txt and SHA256SUMS), and the media query that picks the narrow poster.
+three = "vendor/three/r185/three.module.min.js"
+narrow = "(max-width: 700px)"
+
+# The canvas's aria-label, and the longer description under the picture. The
+# description is also what the home page's markdown twin says about the world.
+world_label = "An isometric island with three districts: the factory, the products and the qualification terrace. Changes ride a conveyor through four gates; failed ones go back, accepted ones reach a product and then the evidence ledger. The animation is illustrative."
+world_description = [
+  "The picture is an island of hexagonal tiles in three districts divided by water, seen from above at an angle.",
+  "The factory, on the left, is indigo steel with chimneys, sparks over a welding point and towers for the tools. Small agents walk between huts. A conveyor carries changes through four gate arches, TRACE, TEST, PROOF and SIGN. A change that fails a gate turns red and rides back; one that passes all four leaves over a bridge.",
+  "The products, on the right, are a teal meadow. relay's drone flies a figure-eight; gale is a walled fortress with blocks inside for its tasks; wohl is a house with lit windows and a radio signal.",
+  "The qualification terrace, at the front, is pale green marble. Every accepted change ends as a slab on the ledger tower.",
+  "The counters next to the picture count the animation's own packets, not real changes. The measured figures are in the Qualification section below.",
+]
+
+[[products]]
+name = "relay"
+kind = "flight software"
+text = "Flight software as WebAssembly components: a port of NASA cFS apps and services, and a multicopter control cascade, joined to the cFS layer by falcon, the flight stack. The cascade flies autonomous waypoint missions in Gazebo simulation and runs on an emulated Cortex-M. The proofs cover named properties of specific crates, with Verus, Kani, Rocq and Lean; the control cascade has no Verus target yet."
+badges = ["work in progress", "simulation and emulation, not yet hardware"]
+repo = "https://github.com/pulseengine/relay"
+proof = "https://github.com/pulseengine/relay#verification"
+proof_label = "What the proofs cover"
+
+[[products]]
+name = "gale"
+kind = "RTOS kernel"
+text = "A Rust reimplementation of the Zephyr RTOS kernel primitives (semaphores, mutexes, queues, the scheduler). Not certified; aimed at ASIL-D. Verus checks contracts on the Rust source of most modules. Some functions and a few whole modules are trusted rather than checked. Rocq proves properties of abstract models, not of the Rust itself: ten files are fully proven, the scheduler file partly, and the poll and thread-lifecycle files are stubs with admitted proofs. Lean covers scheduling theory over abstract models. Native code that the WebAssembly pipeline (meld, loom, synth) produces is tested against a reference, not proven equivalent."
+badges = ["work in progress", "proofs on the source, with stated limits"]
+repo = "https://github.com/pulseengine/gale"
+proof = "https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md"
+proof_label = "Read the claims ledger"
+
+[[products]]
+name = "wohl"
+kind = "home supervision"
+text = "Home supervision built on relay. Sensor nodes stream readings to a hub, a Raspberry Pi (the README also names an STM32H7), which runs one monitor component each for water leaks, temperature, air quality, doors and windows, and power, and an alert dispatcher. Kani bounded model checking runs on every monitor core in CI, and Verus proves the dedup and rate-limit invariants on a model of the alert dispatcher, not on the code itself."
+badges = ["work in progress", "Kani checks on every monitor core"]
+repo = "https://github.com/pulseengine/wohl"
+proof = "https://github.com/pulseengine/wohl#verification"
+proof_label = "What is checked"
+
+# The factory section: the tools grouped by what they do. Each stage links to
+# its group on /tools/; each tool chip goes to the repository's README.
+[[factory]]
+kind = "model and trace"
+title = "Design it"
+text = "Model the architecture in AADL or SysML v2, and keep requirements, design, code and tests linked to each other."
+stage = "design"
+tools = ["spar", "rivet"]
+
+[[factory]]
+kind = "compose and compile"
+title = "Build it"
+text = "Fuse components into one module, optimize it, transcode it toward ARM or RISC-V, and run it in an interpreter and runtime. loom keeps an optimized function only when a solver-backed check shows it equivalent within loom's model, or its trust ledger lists the reason."
+stage = "build"
+tools = ["meld", "loom", "synth", "kiln"]
+
+[[factory]]
+kind = "measure, gate and sign"
+title = "Trust it"
+text = "Measure MC/DC-style coverage on compiled WebAssembly, show that CI checks go red on planted inputs, and sign components with provenance attached."
+stage = "verify"
+tools = ["witness", "plant", "sigil"]
+
+# The four gate arches on the world's conveyor. The labels over the picture
+# show this text on hover and focus; the factory section lists it as well.
+[[gates]]
+key = "trace"
+name = "TRACE"
+title = "Traceability"
+text = "rivet keeps the links from requirement to design, code and test, and rivet validate fails on a broken link."
+
+[[gates]]
+key = "test"
+name = "TEST"
+title = "Tests and checks"
+text = "Build, tests and the other checks a repository requires, by name. Red goes back to the agent with the failing output."
+
+[[gates]]
+key = "proof"
+name = "PROOF"
+title = "Proofs"
+text = "Machine-checked proofs and bounded model checks (Verus, Rocq, Lean, Kani) where a repository has them, each covering what it states and no more. Not everywhere yet."
+
+[[gates]]
+key = "sign"
+name = "SIGN"
+title = "Signing"
+text = "Tool releases that varve delivers carry a signed checksum file. sigil signs components and records how they were built (provenance)."
+
+# Start by goal. Every command is taken from the tool's README quick start (file names adapted so the commands chain),
+# and the output lines are the ones the README shows. `kind`: cmd (shown after
+# a prompt), out (output), bad (a failing output), note (a comment).
+[[goals]]
+title = "Trace requirements to tests"
+tools = "rivet"
+href = "https://github.com/pulseengine/rivet#readme"
+lines = [
+  { kind = "cmd", text = "npm install -g @pulseengine/rivet" },
+  { kind = "cmd", text = "rivet init --preset dev" },
+  { kind = "cmd", text = "rivet add -t requirement --title \"DB write returns ack\"" },
+  { kind = "cmd", text = "rivet validate" },
+  { kind = "note", text = "# oracle: PASS (no diagnostics)" },
+]
+
+[[goals]]
+title = "Fuse, optimize and sign WebAssembly"
+tools = "meld · loom · sigil"
+href = "https://github.com/pulseengine/meld#readme"
+lines = [
+  { kind = "cmd", text = "meld fuse component_a.wasm component_b.wasm -o fused.wasm" },
+  { kind = "cmd", text = "loom optimize fused.wasm -o optimized.wasm --verify" },
+  { kind = "cmd", text = "sigil keygen -k secret.key -K public.key" },
+  { kind = "cmd", text = "sigil sign -k secret.key -i optimized.wasm -o signed.wasm" },
+  { kind = "cmd", text = "sigil verify -K public.key -i signed.wasm" },
+]
+
+[[goals]]
+title = "Show that a CI check can fail"
+tools = "plant"
+href = "https://github.com/pulseengine/plant#readme"
+lines = [
+  { kind = "note", text = "# list a planted input in ci-controls.toml, commit, then:" },
+  { kind = "cmd", text = "plant" },
+  { kind = "out", text = "PASS  todo-left  [no TODOs]: planted run exited 1, output matched" },
+  { kind = "out", text = "1 control(s): 1 passed, 0 failed" },
+  { kind = "note", text = "# if check.sh stops noticing the plant:" },
+  { kind = "bad", text = "FAIL  todo-left  [no TODOs]: FAIL-OPEN: planted run exited 0, the check did not notice the plant" },
+]
+

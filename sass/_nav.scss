@@ -26,7 +26,8 @@
   &:hover { color: $text; }
 }
 
-// Six entries since the site was regrouped (site rework, PR 3). Below the
+// Five entries since the home page's districts named them (site rework,
+// track A; six before, in PR 3). Below the
 // breakpoint the links collapse behind a button, because the header is a fixed
 // height: `nowrap` pushes the page into a horizontal scroll and `wrap` stacks
 // rows outside the header. The six labels, a 98px logo and the 32px theme
@@ -156,6 +157,26 @@ $nav-collapse: 860px;
 
   &:focus-visible {
     border-bottom-color: $accent;
+  }
+
+  // On the home page, the district being read (static/home.js).
+  &.is-area[data-area="prod"] { color: var(--prod); border-bottom-color: var(--prod); }
+  &.is-area[data-area="fac"]  { color: var(--fac);  border-bottom-color: var(--fac); }
+  &.is-area[data-area="qual"] { color: var(--qual); border-bottom-color: var(--qual); }
+}
+
+// Start is the call to action: a filled pill on the desktop row, a plain
+// entry in the collapsed panel.
+@media (min-width: $nav-collapse + 1px) {
+  .site-nav a.nav-start {
+    color: $bg;
+    background: $text;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    border-bottom: 0;
+    font-weight: 600;
+
+    &:hover, &.active { color: $bg; background: $accent; }
   }
 }
 
