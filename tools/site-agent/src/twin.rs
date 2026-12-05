@@ -132,10 +132,16 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
         BodyFrom::Source | BodyFrom::Listing => {
             let c = convert::convert(&doc.body);
             unknown.extend(c.unknown);
-            let text = resolve_internal_links(&c.text, content).replace(
-                "<!-- factory-views-component -->",
-                "*(An interactive diagram with three views of the tools is on the HTML page.)*",
-            );
+            let text = resolve_internal_links(&c.text, content)
+                .replace(
+                    "<!-- factory-views-component -->",
+                    "*(An interactive diagram with three views of the tools is on the HTML page.)*",
+                )
+                // templates/product.html puts the page's `extra.figure` here.
+                .replace(
+                    "<!-- product:figure -->",
+                    "*(A figure illustrating this is on the HTML page.)*",
+                );
             let mut b = format!("# {}\n\n", doc.title);
             if !doc.description.is_empty() {
                 b.push_str(&format!("> {}\n\n", one_line(&doc.description)));

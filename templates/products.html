@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{#
+  The products index (content/products/_index.md): one card per product page,
+  in `weight` order, each with its illustration, then the section's markdown.
+  The markdown ends with the integrator (jess) under `## The integrator
+  {#integrator}`; sass/_products.scss sets that paragraph smaller.
+#}
+
+{% block title %}{{ section.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ section.description }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="page-section prod">
+    <span class="prod__eyebrow">Products · built with PulseEngine</span>
+    <h1 class="section-heading">{{ section.title }}</h1>
+    <p class="prod__lede">{{ section.description }}</p>
+
+    <div class="prod-cards">
+      {% for p in section.pages %}
+      <a class="prod-card" href="{{ p.permalink | safe }}">
+        <div class="prod-card__art">{% set art = p.extra.art %}{% include "partials/product-art.html" %}</div>
+        <span class="prod-card__kind">{{ p.extra.kind }}</span>
+        <h2 class="prod-card__name">{{ p.title }}</h2>
+        <p class="prod-card__does">{{ p.extra.card }}</p>
+        <p class="prod-card__status">{{ p.extra.status_short }}</p>
+        <span class="prod-card__more">See what it does and the evidence &rarr;</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div class="blog-post__content">
+      {{ section.content | safe }}
+    </div>
+  </section>
+</div>
+{% endblock %}
