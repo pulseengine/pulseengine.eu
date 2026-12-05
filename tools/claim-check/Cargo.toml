@@ -1,0 +1,28 @@
+[package]
+name = "claim-check"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The claim-verification gate (claim-check.py) in Rust: same CLI, output and exit codes"
+license = "Apache-2.0"
+
+# Standalone: not part of any parent workspace.
+[workspace]
+
+[dependencies]
+# claims.yaml is read with rivet's own parser at the rev seam-check and
+# incident-ledger pin (fleet rule: one YAML parser). No other YAML crate.
+rivet-yaml = { git = "https://github.com/pulseengine/rivet", rev = "5072986f55c3457b27c7f8a4afd79a952fb0ab58" }
+# claims.yaml patterns are Python `re` patterns, and real ones use lookahead
+# and lookbehind, which the regex crate does not have. src/pyre.rs translates
+# Python syntax and semantics (\s, \w, \b, $, {,n}, octal, IGNORECASE's i
+# family) into fancy-regex syntax.
+fancy-regex = "0.20"
+# glob's fnmatch patterns compile to plain regexes, as fnmatch.translate does.
+regex = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

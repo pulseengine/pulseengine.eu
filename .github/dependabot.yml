@@ -37,6 +37,7 @@ updates:
           - "*"
   - package-ecosystem: cargo
     directories:
+      - /tools/claim-check
       - /tools/fetch-reports
       - /tools/incident-ledger
       - /tools/north-star-check

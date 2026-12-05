@@ -103,6 +103,8 @@ artifacts:
       - type: satisfies
         target: REQ-SEAM-CHECK-RUST
       - type: satisfies
+        target: REQ-CLAIM-CHECK-RUST
+      - type: satisfies
         target: REQ-NORTH-STAR-MEASURE
       - type: satisfies
         target: REQ-INCIDENT-LEDGER
@@ -1679,3 +1681,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-AGENT-SURFACE
+
+  - id: REQ-CLAIM-CHECK-RUST
+    type: requirement
+    title: claim-check runs without Python, with the same output and exit codes as claim-check.py
+    description: >-
+      Owner decision 2026-11-19: Python is a runtime dependency gates should not have. tools/claim-check is the claims.yaml gate (the claim-verification skill's claim-check.py) as a Rust binary: same arguments (a claims file, default ./claims.yaml, or --self-test), same stdout line for line, same exit codes (0 all claims hold, 1 one or more drifted or the run failed), sys.exit messages on stderr as Python writes them, and where Python dies with a traceback an "internal error" line with the same stdout and exit 1. YAML is read with rivet-yaml at the rev seam-check pins. Patterns keep Python 3.14 re semantics on fancy-regex through a translation (\s, \w, \b, $, {,n}, octal and IGNORECASE's i family; sre's must-advance iteration; repeated groups kept in the backtracking VM); globs follow glob.glob(recursive=True); files are read as read_text(errors="ignore") with universal newlines. Deliberate differences: rivet-yaml reads YAML 1.2 where PyYAML reads 1.1 (012, 0o17, 1_0, 1:30, yes, dates, tags, C0 characters), \N{...} is refused, and a group repeated by a bounded quantifier whose last iteration matches empty keeps its previous value. claim-check.py stays in CI as the reference until a month of agreeing runs.
+    verification-criteria: >-
+      Fails if any compared case differs in stdout, exit code or stderr (a Python traceback only as an internal-error line), if a planted mutant of the script or a perturbed input leaves every case identical, if a documented difference starts to agree, or if the reference interpreter or PyYAML is missing.
+    status: implemented
+    release: "0.73.0"
+    category: functional
+    priority: should
+
+  - id: VER-CLAIM-CHECK-RUST-EQUIV
+    type: verification
+    title: tools/claim-check/tests/equivalence.rs, the binary against claim-check.py
+    description: >-
+      CI job claim-check-rust runs claim-check.py and the crate on the same inputs. CLI cases compare stdout, stderr and exit code: --self-test, the real claims.yaml from four working directories and spellings, and 123 fixtures covering every evidence kind holding and failing, every failure message, the crash paths and text quirks (CRLF, invalid UTF-8, a BOM, hidden files, literal and recursive globs). Library cases: claims.yaml read by PyYAML and by rivet-yaml (same JSON), _count for every real count predicate, every distinct real pattern (502) and 95 edge patterns through findall and search on 18 edge texts with and without re.M, and 3000 seeded random patterns. 2026-12-05 on Python 3.14.10 and PyYAML 6.0.3: 16133 of 16133 identical (129 CLI, 16004 library), 37 after the traceback normalisation; against Python 3.11.18, 16046 of 16046 with 87 cases left out because 3.14 changed them (\z, \B on an empty string). Negative controls on every run: script mutants for a rule (count-max at the recorded max), the output (the summary line's full stop) and a regex flag (a doc side without re.M) make 8, 85 and 19 of 129 CLI cases differ, and a README perturbed on the Rust side only is noticed. A fourth test requires the 10 documented differences to still differ. Without python3 and PyYAML the harness fails rather than skips.
+    status: verified
+    release: "0.73.0"
+    method: automated-test
+    test-location: tools/claim-check/tests/equivalence.rs
+    links:
+      - type: verifies
+        target: REQ-CLAIM-CHECK-RUST

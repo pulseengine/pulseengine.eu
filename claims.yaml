@@ -3533,3 +3533,54 @@ claims:
         pattern: 'warns: .* with a missing interface'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
         min: 2
+
+  # ── claim-check in Rust keeps the Python script's behaviour ─────────────────
+  # REQ-CLAIM-CHECK-RUST. The port is only as good as its oracle: the script
+  # must still exist, the harness must assert full agreement, its negative
+  # controls must stay, and CI must run both the self-test and the harness.
+  - id: CLAIM-CHECK-RUST-SAME-OUTPUT
+    doc: tools/claim-check/src/lib.rs
+    text: "The Python script is the\n//! equivalence oracle (tests/equivalence.rs) until the owner retires it."
+    evidence:
+      - kind: file-exists
+        path: claude-tooling/plugins/pulseengine-claude/skills/claim-verification/claim-check.py
+      - kind: count-min
+        pattern: 'run: tools/claim-check/target/release/claim-check --self-test'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
+      - kind: count-min
+        pattern: 'run: cargo test --locked --release --no-fail-fast --manifest-path tools/claim-check/Cargo\.toml'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
+      - kind: count-min
+        pattern: 'claim-check\.py --self-test'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
+      - kind: count-min
+        pattern: 'assert_eq!\(t\.identical, t\.total'
+        glob: ['tools/claim-check/tests/equivalence.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'was not caught: the harness compares nothing'
+        glob: ['tools/claim-check/tests/equivalence.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'a perturbed input was not noticed'
+        glob: ['tools/claim-check/tests/equivalence.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'refusing to pass without it'
+        glob: ['tools/claim-check/tests/equivalence.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'rivet-yaml = \{ git = "https://github\.com/pulseengine/rivet", rev = "[0-9a-f]{40}" \}'
+        glob: ['tools/claim-check/Cargo.toml']
+        min: 1
+      - kind: count-max
+        pattern: 'serde_yaml|yaml-rust|saphyr|serde_yml'
+        glob: ['tools/claim-check/Cargo.toml']
+        max: 0
+      - kind: count-max
+        pattern: 'Command::new\("python'
+        glob: ['tools/claim-check/src/*.rs']
+        max: 0
