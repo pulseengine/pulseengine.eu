@@ -1799,6 +1799,39 @@ claims:
         pattern: 'not measured yet</span>'
         glob: ['templates/how-it-works.html']
         min: 1
+      # Extended to the evidence page (site PR 3b): it now says, next to each
+      # headline figure, what it counts, what it does not count and what
+      # follows. Its template and text may not carry a digit either; its styles
+      # moved to sass/_evidence.scss. The ledger counts (entries, closed, closed
+      # with a merged gate) are computed from docs/incidents/ledger.yaml.
+      - kind: count-max
+        pattern: '(?<!<h)(?<!/h)\d'
+        glob: ['templates/evidence.html', 'content/evidence.md']
+        max: 0
+      - kind: count-min
+        pattern: '\{\{ (h\.escape\.k|h\.merges|h\.strict\.k|h\.caught\.k|entries_doc\.entries \| length|closed \| length|gated_n|m\.value|m\.of) \}\}'
+        glob: ['templates/evidence.html']
+        min: 9
+      - kind: count-min
+        pattern: '<dt>Does not count</dt>'
+        glob: ['templates/evidence.html']
+        min: 5
+      # And to /adopt/: the how-to-use entry points and the per-tool status
+      # table. Every version and layer name there comes from
+      # static/layers.json through components/tstat.html. The only digits
+      # allowed are inside three names: "pre-1.0", "SysML v2" and "Z3".
+      - kind: count-max
+        pattern: '(?<!<h)(?<!/h)(?<![Pp]re-)(?<![Pp]re-1\.)(?<!SysML v)(?<!Z)\d'
+        glob: ['templates/partials/use-paths.html', 'templates/adopt.html']
+        max: 0
+      - kind: count-min
+        pattern: '\{% include "partials/use-paths\.html" %\}'
+        glob: ['templates/adopt.html']
+        min: 1
+      - kind: count-min
+        pattern: '\{% <tstat key="[a-z-]+"'
+        glob: ['templates/adopt.html']
+        min: 10
 
   # ── Factory notice: one schema, read by the script that writes it ───────────
   # Unattended agents report into warte and a local store. Two copies of the

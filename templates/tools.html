@@ -165,4 +165,10 @@
     padding: .5rem;
   }
 </style>
+{# Without JavaScript the switcher cannot switch, so show all three views as
+   static pictures, stacked, and hide the buttons that would do nothing. #}
+<noscript><style>
+  .fviews__svg[hidden] { display: block !important; margin-top: .75rem; }
+  .fviews__nav { display: none; }
+</style></noscript>
 {% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{#
+  Run it yourself. The markdown holds the prose and the rivet path; this
+  template adds what is drawn from data: the three entry points and the
+  per-tool status table, both with status read from static/layers.json through
+  components/tstat.html. No digit here (claims.yaml,
+  SITE-HERO-PANEL-NO-TYPED-FIGURES); styles live in sass/_why.scss.
+#}
+{% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+{% block content %}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+{% set gh = "https://github.com/pulseengine/" %}
+{% set loose = "pre-release on GitHub, not in the varve layer yet" %}
+{% set content = page.content | safe %}
+{% set a = content | split(pat="<!-- adopt:paths -->") %}
+{% set b = a | last | split(pat="<!-- adopt:status -->") %}
+<div class="container">
+  <article class="blog-post adopt-page">
+    <header class="blog-post__header">
+      <h1 class="blog-post__title">{{ page.title }}</h1>
+      <p class="how__lede">{{ page.description }}</p>
+    </header>
+    <div class="blog-post__content">
+      {{ a | first | safe }}
+      {% include "partials/use-paths.html" %}
+      {{ b | first | safe }}
+      <div class="tstat-table">
+      <table>
+        <thead><tr><th>Tool</th><th>If you want to</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><a href="{{ gh }}rivet#readme" rel="noopener">rivet</a></td><td>keep requirements, design, code and tests linked, with schemas for safety standards (schemas, not certification)</td><td>{% <tstat key="rivet"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}spar#readme" rel="noopener">spar</a></td><td>model a system in AADL or SysML v2 and generate WIT, Rust skeletons and rivet artifacts</td><td>{% <tstat key="spar"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}meld#readme" rel="noopener">meld</a></td><td>fuse several WebAssembly components into one module</td><td>{% <tstat key="meld"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}loom#readme" rel="noopener">loom</a></td><td>optimize a module, keeping a changed function only when Z3 proves it equivalent within loom's model or loom's trust ledger lists the reason</td><td>{% <tstat key="loom"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}synth#readme" rel="noopener">synth</a></td><td>transcode WebAssembly toward native ARM or RISC-V</td><td>{% <tstat key="synth"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}kiln#readme" rel="noopener">kiln</a></td><td>run Component Model WebAssembly in an interpreter and runtime</td><td>{% <tstat key="kilnd"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}witness#readme" rel="noopener">witness</a></td><td>measure MC/DC-style coverage on compiled WebAssembly</td><td>{% <tstat key="witness"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}sigil#readme" rel="noopener">sigil</a></td><td>sign components and attach provenance</td><td>{% <tstat key="wsc"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}ordeal#readme" rel="noopener">ordeal</a></td><td>solve bit-vector SMT problems, with each UNSAT answer checked by certificate</td><td>{% <tstat key="ordeal"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}varve#readme" rel="noopener">varve</a></td><td>pin the exact tool binaries a project runs, as one signed layer</td><td>{% <tstat key="varve-core"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}plant#readme" rel="noopener">plant</a></td><td>find out whether your CI checks can fail</td><td>{% <tstat key="plant" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}jig#readme" rel="noopener">jig</a></td><td>share one pinned CI baseline across repositories</td><td>{% <tstat key="jig" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}sieve#readme" rel="noopener">sieve</a></td><td>run only the heavy CI jobs a pull request touches</td><td>{% <tstat key="sieve" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="tstat-src">Status is read at build time from the varve layer index{% if layers %}, fetched {{ layers.generated_utc }}{% endif %}; a version in the layer can trail the newest release on GitHub. Every layer is signed with the provisional rolling key described below.</p>
+      {{ b | last | safe }}
+    </div>
+  </article>
+</div>
+{% endblock %}

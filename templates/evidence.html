@@ -3,7 +3,11 @@
   The evidence hub. It holds the North Star objectives in full (they lived at
   /north-star/ until the site was regrouped; that URL is an alias of this page)
   and points at the evidence pages that keep their own URLs: reports, layers
-  and the timeline. Every figure is read from a data file at build time.
+  and the timeline. Every figure is read from a data file at build time, and
+  next to each headline figure the page says what it counts, what it does not
+  count and what follows from it. claims.yaml (SITE-HERO-PANEL-NO-TYPED-FIGURES)
+  fails the build on a digit in this template, so no figure can be typed here;
+  the styles live in sass/_evidence.scss for the same reason.
 #}
 
 {% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
@@ -13,6 +17,8 @@
 {% set ns = load_data(path="data/north-star.toml") %}
 {% set evidence = load_data(path="data/evidence.json", required=false) %}
 {% set ledger = load_data(path="docs/incidents/run.json", required=false) %}
+{% set entries_doc = load_data(path="docs/incidents/ledger.yaml", required=false) %}
+{% set trend = load_data(path="docs/incidents/trend.json", required=false) %}
 {% set repo = "https://github.com/pulseengine/pulseengine.eu/blob/main/" %}
 
 <div class="container ns-wrap">
@@ -22,6 +28,68 @@
   </header>
 
   {% include "partials/evidence-panel.html" %}
+
+  <h2 class="ns-h" id="reading">What each number says</h2>
+  <div class="ev-read">
+    {% if evidence and evidence.tiles %}{% for t in evidence.tiles %}{% if t.status == "ok" %}
+    {% if t.key == "claims" %}
+    <section class="ev-fig" id="read-claims">
+      <p class="ev-fig__value"><strong>{{ t.value }}</strong> site claims holding</p>
+      <dl class="ev-fig__dl">
+        <dt>Counts</dt><dd>Statements this site makes about its own machinery, in <code>claims.yaml</code>, whose evidence check passes on this build's tree.</dd>
+        <dt>Does not count</dt><dd>Whether the tools themselves are correct. A claim is held to the check written for it, and a statement nobody wrote a claim for is not counted.</dd>
+        <dt>So</dt><dd>When one of these statements stops being true, the build fails and the page cannot deploy with it.</dd>
+      </dl>
+    </section>
+    {% elif t.key == "rivet" %}
+    <section class="ev-fig" id="read-rivet">
+      <p class="ev-fig__value"><strong>{{ t.value }}</strong> of this site's requirements have a verifies link in rivet</p>
+      <dl class="ev-fig__dl">
+        <dt>Counts</dt><dd>Requirements in this repository's <code>artifacts/</code> that some artifact or source marker links to with <code>verifies</code>, from <code>rivet coverage</code> at this build.</dd>
+        <dt>Does not count</dt><dd>Whether the linked test passed, or ran at all: a link is a trace, not a result. It covers this site's own requirements, not the tools'.</dd>
+        <dt>So</dt><dd>The requirements without a link are named by <code>rivet coverage</code>, and a broken link fails the build.</dd>
+      </dl>
+    </section>
+    {% elif t.key == "layer" %}
+    <section class="ev-fig" id="read-layer">
+      <p class="ev-fig__value">varve layer <strong>{{ t.value }}</strong>, {{ t.unit }}</p>
+      <dl class="ev-fig__dl">
+        <dt>Counts</dt><dd>The newest signed layer of the pulseengine realm: the exact tool and package releases it pins, each with its digest.</dd>
+        <dt>Does not count</dt><dd>Whether those tools are correct; a signature binds bytes, not behaviour. Layers are signed with a provisional rolling key.</dd>
+        <dt>So</dt><dd>A build pinned to this layer can name every binary it ran, and an older layer is rejected without a network.</dd>
+      </dl>
+    </section>
+    {% endif %}
+    {% endif %}{% endfor %}{% endif %}
+
+    {% if ledger and ledger.headline %}
+    {% set h = ledger.headline %}
+    <section class="ev-fig" id="read-escapes">
+      <p class="ev-fig__value"><strong>{{ h.escape.k }} of {{ h.merges }}</strong> merges with a defect signal after merge, {{ ledger.window.since }} to {{ ledger.window.until }}</p>
+      <dl class="ev-fig__dl">
+        <dt>Counts</dt><dd>Merges followed by a red main branch, a revert, a later fix that names the change, a merge-guard issue or a ledger entry of kind escape. Without the weakest signal (a later fix that only mentions the change), {{ h.strict.k }} remain. {{ h.caught.k }} merges had a failure caught before merge instead.</dd>
+        <dt>Does not count</dt><dd>Confirmed defects. These are heuristic signals found after merge, not a defect count, and a defect that triggers none of them is not seen.</dd>
+        <dt>So</dt><dd>{% if entries_doc and entries_doc.entries %}{% set by_status = entries_doc.entries | group_by(attribute="status") %}{% set closed = by_status.closed | default(value=[]) %}{% set gated_map = closed | group_by(attribute="countermeasure.merged") %}Selected signals go into the <a href="{{ repo }}docs/incidents/ledger.yaml" rel="noopener">incident ledger</a>. It holds {{ entries_doc.entries | length }} entries; {{ closed | length }} are closed, and {% set_global gated_n = "none" %}{% for gk, gv in gated_map %}{% if gk == true %}{% set_global gated_n = gv | length %}{% endif %}{% endfor %}{{ gated_n }} of those closed with a merged new gate and evidence of it going red on the old bug. Most signals have no ledger entry.{% else %}The incident ledger was not readable at this build.{% endif %}</dd>
+      </dl>
+      <p class="ev-fig__src">{% if trend %}From the monthly ledger run{% else %}From the first ledger run, made by hand; the monthly workflow has not completed a run yet{% endif %}, generated {{ ledger.generated }}. Method and every signal: <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/report.md</code></a>.</p>
+    </section>
+    {% endif %}
+
+    {% for o in ns.objectives %}{% if o.state == "measured" %}
+    {% set m = load_data(path="data/north-star/" ~ o.id ~ ".json", required=false) %}
+    {% if m %}
+    <section class="ev-fig" id="read-{{ o.id | lower }}">
+      <p class="ev-fig__value"><strong>{{ m.value }} of {{ m.of }}</strong> · <a href="#{{ o.id | lower }}">{{ o.id }}</a> {{ o.title }}</p>
+      <dl class="ev-fig__dl">
+        <dt>Counts</dt><dd>{{ o.indicator }}</dd>
+        <dt>Does not count</dt><dd>Not checked: {{ m.blind_spot }}.{% if m.not_counted %} Not counted: {% for n in m.not_counted %}{{ n.product }} ({{ n.reason }}){% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}</dd>
+        <dt>So</dt><dd>{% set_global next = false %}{% for p in ns.periods %}{% for c in p.commitments %}{% if c.objective == o.id and not next %}{% set_global next = true %}Next, {{ c.kind }} for {{ p.id }}: {{ c.target }}{% endif %}{% endfor %}{% endfor %}{% if not next %}No commitment is set for it yet; the guard is: {{ o.guard }}{% endif %}</dd>
+      </dl>
+      <p class="ev-fig__src">measured {{ m.measured_at }} with {{ m.verifier }}</p>
+    </section>
+    {% endif %}
+    {% endif %}{% endfor %}
+  </div>
 
   <h2 class="ns-h" id="sources">Where each kind of evidence lives</h2>
   <div class="ev-grid">
@@ -43,7 +111,7 @@
     </a>
     <a class="ev-card" href="{{ repo }}docs/incidents/report.md" rel="noopener">
       <span class="ev-card__name">Incident ledger</span>
-      <span class="ev-card__does">Merges with a defect signal after merge, and the ones caught before merge; for the entries the ledger has closed, the gate each one produced.{% if ledger and ledger.headline %} {{ ledger.headline.escape.k }} of {{ ledger.headline.merges }} merges with a defect signal after merge (a heuristic), {{ ledger.window.since }} to {{ ledger.window.until }}.{% endif %}</span>
+      <span class="ev-card__does">Merges with a defect signal after merge and the ones caught before merge, plus the curated entries; a closed entry links the gate it produced. <a href="#read-escapes">What the numbers say</a>.</span>
     </a>
     <a class="ev-card" href="{{ get_url(path='@/timeline.md') }}">
       <span class="ev-card__name">Timeline</span>
@@ -56,7 +124,8 @@
   <p class="ns-meta">Updated {{ ns.updated }} · source <code>data/north-star.toml</code></p>
   <div class="blog-post__content">
     <p>The goal keeps moving further out; only the steps toward it are dated. Each monthly varve layer is a measurement point, so progress becomes a curve. Every objective names its indicator and a guard metric, because agents work on whatever a gate checks. An objective that no script measures yet says <strong>unmeasured</strong>, not zero. Most objectives are not measured yet.</p>
-    <p>A rivet feature in any repository links up to the objective it serves with <code>serves: O2</code>, or <code>serves: [O1, O5]</code> for more than one. The rivet schema fragment <code>schemas/north-star.yaml</code> in this site's repository allows exactly the objective ids below, and <code>rivet validate</code> (0.43.0 or later) rejects any other. New ideas start as issues labelled <code>idea</code>; triage either links them to an objective, parks them, or closes them with a reason.</p>
+    {% set_global first_id = "" %}{% for o in ns.objectives %}{% if loop.first %}{% set_global first_id = o.id %}{% endif %}{% endfor %}
+    <p>A rivet feature in any repository links up to the objective it serves with <code>serves: {{ first_id }}</code>, or a list of ids for more than one. The rivet schema fragment <code>schemas/north-star.yaml</code> in this site's repository allows exactly the objective ids below, and <code>rivet validate</code> rejects any other, from the rivet release named at the top of that file. New ideas start as issues labelled <code>idea</code>; triage either links them to an objective, parks them, or closes them with a reason.</p>
   </div>
 
   <h3 class="ns-h ns-h--sub">Objectives</h3>
@@ -130,52 +199,3 @@
 </div>
 {% endblock %}
 
-{% block head_extra %}
-<style>
-  .blog-post__lede { color: var(--text-dim); font-size: 1.05rem; line-height: 1.6; margin-top: .75rem; max-width: 46rem; }
-  .ns-star { font-size: 1.2rem; line-height: 1.5; max-width: 46rem; margin: 1.5rem 0 .4rem;
-    padding-left: 1rem; border-left: 3px solid var(--accent); color: var(--text); }
-  .ns-meta { font-size: .8rem; color: var(--text-faint); margin: 0 0 1.5rem; }
-  .ns-h { font-size: 1.2rem; margin: 2.2rem 0 .8rem; color: var(--text); }
-  .ns-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .9rem; }
-  .ns-card { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 12px;
-    padding: 1rem 1.1rem; display: grid; gap: .5rem; align-content: start; min-width: 0; scroll-margin-top: 5rem; }
-  .ns-card p { margin: 0; color: var(--text-dim); line-height: 1.55; }
-  .ns-card--o1 { border-top: 3px solid var(--cyan); }
-  .ns-card--o2 { border-top: 3px solid var(--green); }
-  .ns-card--o3 { border-top: 3px solid var(--purple); }
-  .ns-card--o4 { border-top: 3px solid var(--amber); }
-  .ns-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  .ns-id { font-family: var(--font-mono); font-weight: 700; color: var(--text-dim); }
-  .ns-title { font-size: 1rem; font-weight: 700; margin: 0; color: var(--text); }
-  .ns-repo { font-family: var(--font-mono); text-decoration: none; }
-  .ns-repo:hover { color: var(--accent); }
-  .ns-state, .ns-kind { font-size: .62rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700;
-    padding: .12rem .4rem; border-radius: 4px; }
-  .ns-state--unmeasured { color: var(--amber); background: rgba(251,191,36,.12); }
-  .ns-state--measured { color: var(--green); background: rgba(74,222,128,.12); }
-  .ns-kind--committed { color: var(--green); background: rgba(74,222,128,.12); }
-  .ns-kind--stretch { color: var(--text-dim); background: rgba(139,144,160,.14); }
-  .ns-dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem .7rem; margin: .2rem 0 0; font-size: .85rem; }
-  .ns-dl dt { color: var(--text-faint); font-weight: 600; }
-  .ns-dl dd { margin: 0; color: var(--text-dim); }
-  .ns-period { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: .8rem; }
-  .ns-layers { font-family: var(--font-mono); font-size: .75rem; font-weight: 400; color: var(--text-faint); margin-left: .4rem; }
-  .ns-list { margin: .6rem 0 0; padding-left: 1.1rem; display: grid; gap: .4rem; color: var(--text-dim); }
-  .ns-list a, .ns-pulls a { color: var(--accent); font-family: var(--font-mono); text-decoration: none; }
-  .ns-pulls { font-size: .85rem; }
-  .ns-value { color: var(--text) !important; }
-  .ns-value strong { color: var(--green); font-size: 1.1rem; }
-  .ns-rows { margin: 0; padding-left: 1.1rem; font-size: .85rem; color: var(--text-dim); display: grid; gap: .2rem; }
-  .ns-blind { font-size: .8rem; color: var(--text-faint) !important; }
-  .ns-h--sub { font-size: 1.05rem; margin-top: 1.6rem; }
-  .ns-card--o5 { border-top: 3px solid var(--red); }
-  .ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; }
-  .ev-card { display: grid; gap: .35rem; align-content: start; background: var(--surface); border: 1px solid var(--border-subtle);
-    border-radius: 12px; padding: 1rem 1.1rem; text-decoration: none; transition: border-color .2s; min-width: 0; }
-  .ev-card:hover { border-color: var(--accent); }
-  .ev-card__name { font-weight: 700; color: var(--text); }
-  .ev-card__does { font-size: .875rem; line-height: 1.55; color: var(--text-dim); }
-  .ns-wrap .hev { margin: 1.5rem 0 0; max-width: none; }
-</style>
-{% endblock %}

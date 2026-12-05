@@ -1,0 +1,23 @@
+{% component tstat(key: string, fallback: string = "not in the varve layer yet") %}
+{#
+  One status badge per tool, read from static/layers.json (fetched from the
+  registry at every deploy). The logic lives here so the templates that use it
+  stay free of digits (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES): the
+  version, the layer name and "pre-1.0" all come from the data, never typed.
+  key: the payload name in the layer ("rivet"; "wsc" for sigil; "kilnd" for kiln).
+#}
+{%- set layers = load_data(path="static/layers.json", required=false) -%}
+{%- if layers and layers.realms and layers.realms.pulseengine -%}
+{%- set realm = layers.realms.pulseengine -%}
+{%- set cur = realm.order | first -%}
+{%- set tools = realm.layers[cur].tools -%}
+{%- if key in tools -%}
+{%- set t = tools[key] -%}
+<span class="tstat tstat--pinned">v{{ t.version }}{% if (t.version | split(pat=".") | first) == "0" %} · pre-1.0{% endif %} · in varve layer {{ cur }}</span>
+{%- else -%}
+<span class="tstat tstat--loose">{{ fallback }}</span>
+{%- endif -%}
+{%- else -%}
+<span class="tstat tstat--loose">status unavailable at this build</span>
+{%- endif -%}
+{% endcomponent %}
