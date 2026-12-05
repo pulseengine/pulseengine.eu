@@ -794,6 +794,52 @@ jobs:
       - name: Equivalence with incident-ledger.py, negative controls included
         run: cargo test --locked --no-fail-fast --manifest-path tools/incident-ledger/Cargo.toml -- --show-output
 
+  # claim-check in Rust: the claims.yaml gate without a Python runtime. The
+  # equivalence harness runs the plugin's claim-check.py (the oracle, while it
+  # exists; the build job still runs it on every PR) and the crate on the same
+  # inputs and requires identical stdout, exit code and stderr (a traceback
+  # only as "internal error", counted): --self-test, the real claims.yaml from
+  # four working directories, a fixture corpus with every evidence kind and
+  # failure path, PyYAML against rivet-yaml on claims.yaml, _count for every
+  # real count predicate, every real pattern and edge patterns on an edge-text
+  # corpus, and 3000 seeded random patterns. Three planted mutants of the
+  # script and a perturbed input must each break it (negative controls); the
+  # documented YAML 1.1/1.2 and regex-engine differences must still differ. It
+  # fails, never skips, without PyYAML. Retire the Python step after a month of
+  # agreeing runs, as with incident-ledger.
+  # rivet: verifies REQ-CLAIM-CHECK-RUST
+  claim-check-rust:
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache claim-check build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/claim-check/target
+          key: claim-check-${{ runner.os }}-${{ hashFiles('tools/claim-check/Cargo.lock') }}
+
+      - name: The reference interpreter has PyYAML
+        run: python3 -c 'import yaml; print("PyYAML", yaml.__version__)'
+
+      - name: Build claim-check
+        run: cargo build --locked --release --manifest-path tools/claim-check/Cargo.toml
+
+      - name: claim-check self-test
+        run: tools/claim-check/target/release/claim-check --self-test
+
+      - name: claim-check on the committed claims.yaml
+        run: tools/claim-check/target/release/claim-check claims.yaml
+
+      - name: Equivalence with claim-check.py, negative controls included
+        run: cargo test --locked --release --no-fail-fast --manifest-path tools/claim-check/Cargo.toml -- --show-output
+
   # The varve layer fetch (static/layers.json) in Rust, against
   # scripts/fetch-layers.py as the oracle: a fixture registry in the test
   # serves 12 recorded real layers and 60 seeded random registries, each as one
