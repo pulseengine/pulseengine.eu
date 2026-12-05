@@ -26,17 +26,14 @@
   &:hover { color: $text; }
 }
 
-// Twelve items do not fit one row below 1062px, measured: 836px of links, a
-// 98px logo, a 32px theme toggle and two 24px gaps. `nowrap` pushed the page
-// into a 302px horizontal scroll; `wrap` stacked them into three rows that
-// spilled out of the 56px header, because that header is a fixed height.
-// Neither is a nav, so below the breakpoint the links collapse behind a button.
-//
-// The breakpoint is 1150px rather than 1062px on purpose. The measurement holds
-// for Atkinson Hyperlegible; a client that falls back to a different face — a
-// slow webfont, or a platform without it — lays the same eleven labels out
-// wider, and the failure mode is the horizontal scroll this exists to prevent.
-$nav-collapse: 1150px;
+// Six entries since the site was regrouped (site rework, PR 3). Below the
+// breakpoint the links collapse behind a button, because the header is a fixed
+// height: `nowrap` pushes the page into a horizontal scroll and `wrap` stacks
+// rows outside the header. The six labels, a 98px logo and the 32px theme
+// toggle need about 700px in Atkinson Hyperlegible; the breakpoint leaves room
+// for a client that falls back to a wider face. static/nav.js uses the same
+// value.
+$nav-collapse: 860px;
 .site-nav {
   display: flex;
   flex-wrap: nowrap;

@@ -445,6 +445,10 @@ pub fn to_markdown(html: &str) -> String {
                         line(&mut out);
                         out.push_str(": ");
                     }
+                    // A row group inside a table ends the open row but is no
+                    // paragraph break: a blank line there splits the markdown
+                    // table between its header row and the separator.
+                    "thead" | "tbody" | "tfoot" => t.end_row(&mut out),
                     n if BLOCK.contains(&n) => block(&mut out),
                     _ => {}
                 }
@@ -525,7 +529,7 @@ pub fn to_markdown(html: &str) -> String {
                         }
                     }
                     "th" | "td" => t.end_cell(&mut out),
-                    "tr" => t.end_row(&mut out),
+                    "tr" | "thead" | "tbody" | "tfoot" => t.end_row(&mut out),
                     "table" => {
                         t.end_row(&mut out);
                         block(&mut out);
@@ -690,6 +694,19 @@ mod tests {
         assert!(!md.contains("secret state"));
         assert!(!md.contains('#') || md.matches('#').count() == 1, "{}", md);
         assert!(md.contains("| k | v |\n| --- | --- |\n| 1 | 2 |"), "{}", md);
+    }
+
+    #[test]
+    fn table_with_row_groups_stays_one_table() {
+        // Zola's minified output: no closing th/tr/thead, and a tbody.
+        let html =
+            "<main><table><thead><tr><th>k<th>v<tbody><tr><td>a<td>b<tr><td>c<td>d</table></main>";
+        let md = to_markdown(main_of(html).unwrap());
+        assert!(
+            md.contains("| k | v |\n| --- | --- |\n| a | b |\n| c | d |"),
+            "{}",
+            md
+        );
     }
 
     #[test]

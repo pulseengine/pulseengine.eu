@@ -78,6 +78,11 @@
   {% elif section %}
   <link rel="alternate" type="text/markdown" title="{{ section.title }} (markdown)" href="{{ section.path }}index.md">
   {% endif %}
+  {# The home page also points at llms.txt, the site index for language
+     models (llmstxt.org), next to its own markdown twin. #}
+  {% if current_path == "/" %}
+  <link rel="alternate" type="text/plain" title="{{ config.title }} for language models (llms.txt)" href="/llms.txt">
+  {% endif %}
   {% include "partials/json-ld.html" %}
 
   {% block head_extra %}{% endblock %}
@@ -117,18 +122,16 @@
           <span class="nav-toggle__text">Menu</span>
         </button>
         <div class="site-nav__links" id="site-nav-links">
-        <a href="{{ get_url(path='@/_index.md') }}"{% if current_path == "/" %} class="active"{% endif %}>Home</a>
-        <a href="{{ get_url(path='@/about.md') }}"{% if current_path is starting_with(pat="/about") %} class="active"{% endif %}>About</a>
-        <a href="{{ get_url(path='@/blog/_index.md') }}"{% if current_path is starting_with(pat="/blog") %} class="active"{% endif %}>Blog</a>
-        <a href="{{ get_url(path='@/how-it-works.md') }}"{% if current_path is starting_with(pat="/how-it-works") %} class="active"{% endif %}>How it works</a>
-        <a href="{{ get_url(path='@/timeline.md') }}"{% if current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Timeline</a>
-        {# Docs nav hidden during revamp — restore when content is ready #}
-        {# <a href="{{ get_url(path='@/docs/_index.md') }}"{% if current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Docs</a> #}
-        <a href="{{ get_url(path='@/layers/_index.md') }}"{% if current_path is starting_with(pat="/layers") %} class="active"{% endif %}>Layers</a>
-        <a href="{{ get_url(path='@/reports/_index.md') }}"{% if current_path is starting_with(pat="/reports") %} class="active"{% endif %}>Reports</a>
-        <a href="{{ get_url(path='@/publications/_index.md') }}"{% if current_path is starting_with(pat="/publications") %} class="active"{% endif %}>Publications</a>
-        <a href="https://github.com/pulseengine" rel="noopener">GitHub</a>
-        <a href="https://www.youtube.com/@pulseengine-eu" rel="noopener">YouTube</a>
+        {# Six entries, one per question a reader brings (site rework, PR 3).
+           Pages that kept their own URL light up the entry they belong to:
+           reports, layers and the timeline under Evidence, the docs under
+           Tools, the blog, tags and publications under Writing. #}
+        <a href="{{ get_url(path='@/_index.md') }}"{% if current_path == "/" %} class="active" aria-current="page"{% endif %}>Home</a>
+        <a href="{{ get_url(path='@/how-it-works.md') }}"{% if current_path is starting_with(pat="/how-it-works") %} class="active" aria-current="page"{% endif %}>How it works</a>
+        <a href="{{ get_url(path='@/evidence.md') }}"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Evidence</a>
+        <a href="{{ get_url(path='@/tools.md') }}"{% if current_path is starting_with(pat="/tools") or current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Tools</a>
+        <a href="{{ get_url(path='@/writing.md') }}"{% if current_path is starting_with(pat="/writing") or current_path is starting_with(pat="/blog") or current_path is starting_with(pat="/publications") or current_path is starting_with(pat="/tags") %} class="active"{% endif %}>Writing</a>
+        <a href="{{ get_url(path='@/adopt.md') }}"{% if current_path is starting_with(pat="/adopt") %} class="active" aria-current="page"{% endif %}>Run it yourself</a>
         </div>
         <button type="button" class="theme-toggle" aria-label="Toggle light / dark theme" title="Toggle theme">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -153,6 +156,13 @@
       &copy; {{ now() | date(format="%Y") }} PulseEngine &middot; Built with <a href="https://www.getzola.org">Zola</a>
       &middot; <a href="https://github.com/pulseengine" rel="noopener">GitHub</a>
       &middot; <a href="https://www.youtube.com/@pulseengine-eu" rel="noopener">YouTube</a>
+      <br>
+      {# For agents: the surface tools/site-agent writes after the zola build
+         and validates in CI. "Markdown copies" goes to this page's own twin. #}
+      <span class="site-footer__agents">For agents:
+        <a href="/llms.txt">llms.txt</a>
+        &middot; <a href="{% if page %}{{ page.path }}{% elif section %}{{ section.path }}{% else %}/{% endif %}index.md">Markdown copies</a>
+        &middot; <a href="/api/index.json">API</a></span>
       <span class="build-ref"><!-- BUILD_INFO --></span>
     </div>
   </footer>

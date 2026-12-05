@@ -105,7 +105,7 @@ every crossing, including the ones that aren't proofs yet.
 
 ---
 
-*See [how it all fits together](@/how-it-works.md) for the full pipeline ·
+*See [how it all fits together](@/tools.md) for the full pipeline ·
 [gale demo](https://pulseengine.github.io/gale/) ·
 [relay](https://github.com/pulseengine/relay) ·
 [jess](https://github.com/pulseengine/jess).*

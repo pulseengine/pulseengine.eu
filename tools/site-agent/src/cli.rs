@@ -13,7 +13,8 @@ usage: site-agent <command> [options]
 commands (run in this order; `all` runs the four):
   twin       write a markdown twin at <page path>index.md for every published page
   index      write api/pages.json, api/posts.json and api/index.json
-  llms       write llms.txt and llms-full.txt (reads the twins)
+  llms       write llms.txt, llms-full.txt, llms-ctx.txt and llms-ctx-full.txt
+             (reads the twins)
   validate   fail if a page lacks a twin, a link or JSON file is broken, a twin
              still holds shortcode syntax, or a deny-list pattern matches
   all        twin, index, llms, then validate
@@ -122,10 +123,15 @@ fn steps(cmd: &str, o: &Opts, out: &mut String) -> Result<i32, String> {
         out.push_str(&format!("index: wrote {}\n", files.join(", ")));
     }
     if all || cmd == "llms" {
-        let (a, b) = llms::write(&content, &o.site)?;
+        let [a, b, c, d] = llms::write(&content, &o.site)?;
         out.push_str(&format!(
-            "llms: llms.txt {} bytes, llms-full.txt {} bytes\n",
-            a, b
+            "llms: llms.txt {} bytes, llms-full.txt {} bytes, {} {} bytes, {} {} bytes\n",
+            a,
+            b,
+            llms::CTX,
+            c,
+            llms::CTX_FULL,
+            d
         ));
     }
     if all || cmd == "validate" {

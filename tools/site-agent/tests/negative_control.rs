@@ -100,3 +100,47 @@ fn self_test_passes() {
     assert_eq!(o.status.code(), Some(0), "{}", text);
     assert!(!text.contains("FAIL"), "{}", text);
 }
+
+#[test]
+fn llms_ctx_missing_or_leaking_optional_fails() {
+    let root = temp_root("itest-ctx");
+    write_fixture(&root);
+    assert_eq!(run(&root, "all").0, 0);
+    let ctx = root.join("public/llms-ctx.txt");
+    let text = fs::read_to_string(&ctx).unwrap();
+    assert!(
+        !text.contains("/docs/guide/index.md"),
+        "an Optional doc is in llms-ctx.txt:\n{}",
+        text
+    );
+    assert!(fs::read_to_string(root.join("public/llms-ctx-full.txt"))
+        .unwrap()
+        .contains("url=\"https://example.org/docs/guide/index.md\">"));
+
+    // A missing file fails.
+    fs::remove_file(&ctx).unwrap();
+    let (code, log) = run(&root, "validate");
+    assert_eq!(code, 1, "{}", log);
+    assert!(log.contains("llms-ctx.txt is missing"), "{}", log);
+    println!("removed llms-ctx.txt: exit 1");
+
+    // An Optional doc inside llms-ctx.txt fails, before </project> too.
+    let leaked = text.replace(
+        "</project>\n",
+        "<doc title=\"Guide\" url=\"https://example.org/docs/guide/index.md\">\nA guide.\n</doc>\n</project>\n",
+    );
+    fs::write(&ctx, leaked).unwrap();
+    let (code, log) = run(&root, "validate");
+    assert_eq!(code, 1, "{}", log);
+    assert!(
+        log.contains("llms-ctx.txt carries /docs/guide/, which llms.txt lists under ## Optional"),
+        "{}",
+        log
+    );
+    println!("leaked an Optional doc into llms-ctx.txt: exit 1");
+
+    fs::write(&ctx, &text).unwrap();
+    let (code, log) = run(&root, "validate");
+    assert_eq!(code, 0, "restored must pass:\n{}", log);
+    let _ = fs::remove_dir_all(&root);
+}

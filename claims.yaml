@@ -1420,7 +1420,7 @@ claims:
 
   # ── relay and the org are not described as flatly "formally verified" ──────
   # relay was "formally verified flight software" on the projects page (now
-  # merged into how-it-works) and in the guide. What relay records is proofs of specific properties: Verus on the
+  # the tool directory at /tools/) and in the guide. What relay records is proofs of specific properties: Verus on the
   # cFS mission-layer crates, Kani on their engines, Rocq over models of five of
   # them, Lean for the controller's Lyapunov algebra and WCET composition; the
   # estimator is property-tested and the composed pipeline's MC/DC is 0/2713
@@ -1428,7 +1428,7 @@ claims:
   # WebAssembly toolchain", which is both unscoped and the wrong noun. The
   # social-card generator carried the same flat headline.
   - id: SITE-NO-FLAT-VERIFIED-RELAY-OR-TOOLCHAIN
-    doc: content/how-it-works.md
+    doc: content/tools.md
     text: "with formal proofs of specific safety properties"
     evidence:
       - kind: count-max
@@ -1474,13 +1474,11 @@ claims:
         pattern: 'It is a test, not a proof\.'
         glob: ['content/docs/guide/_index.md']
         min: 1
-      - kind: count-min
-        pattern: '\{\{ config\.description \}\} Each of its tools'
-        glob: ['templates/about.html']
-        min: 1
 
   # ── gale's Verus trusted base is the recounted figure, with its commit ──────
-  # The site states gale's trusted-base size in four places. The figure is
+  # The site states gale's trusted-base size in three places, all in the gale
+  # docs (the About page that carried a fourth was merged into How it works,
+  # which may not type a figure, in the site regrouping). The figure is
   # re-derived by scripts/count-gale-trusted-base.py from a gale checkout:
   # comment- and string-stripped `#[verifier::external_body]` /
   # `#[verifier(external_body)]` attributes and `assume_specification` items in
@@ -1495,10 +1493,6 @@ claims:
     evidence:
       - kind: file-exists
         path: scripts/count-gale-trusted-base.py
-      - kind: count-min
-        pattern: '135 <code>external_body</code> functions and 2 <code>assume_specification</code> trusted rather than checked \(gale @ a097ff6, counted 2026-10-29\)'
-        glob: ['templates/about.html']
-        min: 1
       - kind: count-min
         pattern: '135 `external_body` functions and 2 `assume_specification` calls[^\n]{0,40}\(gale @ a097ff6, counted 2026-10-29\)'
         glob: ['content/docs/gale/*.md']
@@ -1778,6 +1772,32 @@ claims:
       - kind: count-min
         pattern: '\{% include "partials/evidence-panel\.html" %\}'
         glob: ['templates/index.html']
+        min: 1
+      # Extended to How it works (site rework, PR 3): the method page shows the
+      # live numbers, so neither its text nor its template may carry a digit.
+      # Heading tag names (<h3>) are the one exemption; every style lives in
+      # sass/_how.scss. The page must include this panel and render the North
+      # Star objectives, the incident ledger and the layer index from their
+      # data files, with "not measured yet" for an objective without a script.
+      - kind: count-max
+        pattern: '(?<!<h)(?<!/h)\d'
+        glob: ['content/how-it-works.md', 'templates/how-it-works.html']
+        max: 0
+      - kind: count-min
+        pattern: '\{% include "partials/evidence-panel\.html" %\}'
+        glob: ['templates/how-it-works.html']
+        min: 1
+      - kind: count-min
+        pattern: 'load_data\(path="(data/north-star\.toml|docs/incidents/run\.json|static/layers\.json|data/north-star/" ~ o\.id ~ "\.json)"'
+        glob: ['templates/how-it-works.html']
+        min: 4
+      - kind: count-min
+        pattern: '\{\{ (m\.value|m\.of|h\.escape\.k|h\.catch_share\.k|cur) \}\}'
+        glob: ['templates/how-it-works.html']
+        min: 5
+      - kind: count-min
+        pattern: 'not measured yet</span>'
+        glob: ['templates/how-it-works.html']
         min: 1
 
   # ── Factory notice: one schema, read by the script that writes it ───────────

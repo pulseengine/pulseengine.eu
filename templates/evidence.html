@@ -1,23 +1,65 @@
 {% extends "base.html" %}
+{#
+  The evidence hub. It holds the North Star objectives in full (they lived at
+  /north-star/ until the site was regrouped; that URL is an alias of this page)
+  and points at the evidence pages that keep their own URLs: reports, layers
+  and the timeline. Every figure is read from a data file at build time.
+#}
 
 {% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ page.description }}{% endblock %}
 
 {% block content %}
 {% set ns = load_data(path="data/north-star.toml") %}
+{% set evidence = load_data(path="data/evidence.json", required=false) %}
+{% set ledger = load_data(path="docs/incidents/run.json", required=false) %}
+{% set repo = "https://github.com/pulseengine/pulseengine.eu/blob/main/" %}
 
 <div class="container ns-wrap">
   <header class="blog-post__header">
     <h1 class="blog-post__title">{{ page.title }}</h1>
-    {% if page.description %}<p class="blog-post__lede">{{ page.description }}</p>{% endif %}
+    <p class="blog-post__lede">{{ page.description }}</p>
   </header>
 
+  {% include "partials/evidence-panel.html" %}
+
+  <h2 class="ns-h" id="sources">Where each kind of evidence lives</h2>
+  <div class="ev-grid">
+    <a class="ev-card" href="{{ repo }}claims.yaml" rel="noopener">
+      <span class="ev-card__name">Claim ledger</span>
+      <span class="ev-card__does">Statements this site makes about its own machinery, tied one by one to a check that fails the build when it stops being true.{% if evidence and evidence.tiles %}{% for t in evidence.tiles %}{% if t.key == "claims" and t.status == "ok" %} {{ t.value }} holding at this build.{% endif %}{% endfor %}{% endif %}</span>
+    </a>
+    <a class="ev-card" href="{{ get_url(path='@/reports/_index.md') }}">
+      <span class="ev-card__name">Reports</span>
+      <span class="ev-card__does">Versioned rivet compliance reports and witness MC/DC coverage, one per tool release that published one.</span>
+    </a>
+    <a class="ev-card" href="{{ get_url(path='@/layers/_index.md') }}">
+      <span class="ev-card__name">Layers</span>
+      <span class="ev-card__does">What each signed varve layer carries, how it differs from the last, and how long it is supported.</span>
+    </a>
+    <a class="ev-card" href="#north-star">
+      <span class="ev-card__name">North Star</span>
+      <span class="ev-card__does">Where the work is heading, the objectives that measure it, and what is committed next. Below on this page.</span>
+    </a>
+    <a class="ev-card" href="{{ repo }}docs/incidents/report.md" rel="noopener">
+      <span class="ev-card__name">Incident ledger</span>
+      <span class="ev-card__does">Merges with a defect signal after merge, and the ones caught before merge; for the entries the ledger has closed, the gate each one produced.{% if ledger and ledger.headline %} {{ ledger.headline.escape.k }} of {{ ledger.headline.merges }} merges with a defect signal after merge (a heuristic), {{ ledger.window.since }} to {{ ledger.window.until }}.{% endif %}</span>
+    </a>
+    <a class="ev-card" href="{{ get_url(path='@/timeline.md') }}">
+      <span class="ev-card__name">Timeline</span>
+      <span class="ev-card__does">Month by month since kiln's first commit: every public repository born, released and retired, and the flow of work.</span>
+    </a>
+  </div>
+
+  <h2 class="ns-h" id="north-star">North Star</h2>
   <p class="ns-star">{{ ns.north_star }}</p>
   <p class="ns-meta">Updated {{ ns.updated }} · source <code>data/north-star.toml</code></p>
+  <div class="blog-post__content">
+    <p>The goal keeps moving further out; only the steps toward it are dated. Each monthly varve layer is a measurement point, so progress becomes a curve. Every objective names its indicator and a guard metric, because agents work on whatever a gate checks. An objective that no script measures yet says <strong>unmeasured</strong>, not zero. Most objectives are not measured yet.</p>
+    <p>A rivet feature in any repository links up to the objective it serves with <code>serves: O2</code>, or <code>serves: [O1, O5]</code> for more than one. The rivet schema fragment <code>schemas/north-star.yaml</code> in this site's repository allows exactly the objective ids below, and <code>rivet validate</code> (0.43.0 or later) rejects any other. New ideas start as issues labelled <code>idea</code>; triage either links them to an objective, parks them, or closes them with a reason.</p>
+  </div>
 
-  {% if page.content %}<div class="blog-post__content">{{ page.content | safe }}</div>{% endif %}
-
-  <h2 class="ns-h">Objectives</h2>
+  <h3 class="ns-h ns-h--sub">Objectives</h3>
   <div class="ns-grid">
     {% for o in ns.objectives %}
     <article class="ns-card ns-card--{{ o.id | lower }}" id="{{ o.id | lower }}">
@@ -47,7 +89,7 @@
     {% endfor %}
   </div>
 
-  <h2 class="ns-h">Commitments</h2>
+  <h3 class="ns-h ns-h--sub">Commitments</h3>
   {% for p in ns.periods %}
   <section class="ns-period">
     <h3 class="ns-title">{{ p.id }} <span class="ns-layers">varve layers {{ p.layers | join(sep=", ") }}</span></h3>
@@ -59,7 +101,7 @@
   </section>
   {% endfor %}
 
-  <h2 class="ns-h">Products</h2>
+  <h3 class="ns-h ns-h--sub">Products</h3>
   <div class="ns-grid">
     {% for pr in ns.products %}
     <article class="ns-card">
@@ -73,7 +115,7 @@
   </div>
 
   {% if ns.tool_repos %}
-  <h2 class="ns-h">Tool repositories</h2>
+  <h3 class="ns-h ns-h--sub">Tool repositories</h3>
   <div class="ns-grid">
     {% for tr in ns.tool_repos %}
     <article class="ns-card">
@@ -126,5 +168,14 @@
   .ns-value strong { color: var(--green); font-size: 1.1rem; }
   .ns-rows { margin: 0; padding-left: 1.1rem; font-size: .85rem; color: var(--text-dim); display: grid; gap: .2rem; }
   .ns-blind { font-size: .8rem; color: var(--text-faint) !important; }
+  .ns-h--sub { font-size: 1.05rem; margin-top: 1.6rem; }
+  .ns-card--o5 { border-top: 3px solid var(--red); }
+  .ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .9rem; }
+  .ev-card { display: grid; gap: .35rem; align-content: start; background: var(--surface); border: 1px solid var(--border-subtle);
+    border-radius: 12px; padding: 1rem 1.1rem; text-decoration: none; transition: border-color .2s; min-width: 0; }
+  .ev-card:hover { border-color: var(--accent); }
+  .ev-card__name { font-weight: 700; color: var(--text); }
+  .ev-card__does { font-size: .875rem; line-height: 1.55; color: var(--text-dim); }
+  .ns-wrap .hev { margin: 1.5rem 0 0; max-width: none; }
 </style>
 {% endblock %}

@@ -78,6 +78,28 @@ Intro.\n\n{% <note kind=\"tip\"> %}\nA tip.\n{% </note> %}\n\n{% <mermaid> %}\ng
         "public/blog/first-v1-0/index.html",
         &page(Some("/blog/first-v1-0/index.md"), "<p>First</p>"),
     );
+    // An area llms.txt lists under `## Optional` (llms::OPTIONAL_AREAS), so
+    // llms-ctx.txt has something it must leave out.
+    put(
+        root,
+        "content/docs/_index.md",
+        "+++\ntitle = \"Docs\"\ndescription = \"Reference.\"\n+++\nThe docs.\n",
+    );
+    put(
+        root,
+        "content/docs/guide.md",
+        "+++\ntitle = \"Guide\"\ndescription = \"The guide.\"\n+++\nA guide.\n",
+    );
+    put(
+        root,
+        "public/docs/index.html",
+        &page(Some("/docs/index.md"), "<p>Docs</p>"),
+    );
+    put(
+        root,
+        "public/docs/guide/index.html",
+        &page(Some("/docs/guide/index.md"), "<p>Guide</p>"),
+    );
     put(root, "public/tags/index.html", &page(None, "<p>Tags</p>"));
     put(
         root,
@@ -157,6 +179,24 @@ pub const CASES: &[Case] = &[
         file: "public/about/index.html",
         plant: "<script type=application/ld+json>{\"@type\":}</script>",
         expect: "JSON-LD block does not parse",
+    },
+    Case {
+        name: "an Optional doc leaking into llms-ctx.txt",
+        file: "public/llms-ctx.txt",
+        plant: "\n<doc title=\"Guide\" url=\"https://example.org/docs/guide/index.md\">\nA guide.\n</doc>\n",
+        expect: "llms-ctx.txt carries /docs/guide/, which llms.txt lists under ## Optional",
+    },
+    Case {
+        name: "an H3 in llms.txt",
+        file: "public/llms.txt",
+        plant: "\n### Extra\n",
+        expect: "heading deeper than H2",
+    },
+    Case {
+        name: "a link target twice in llms.txt",
+        file: "public/llms.txt",
+        plant: "\n- [Blog again](https://example.org/blog/index.md)\n",
+        expect: "links to https://example.org/blog/index.md again",
     },
     Case {
         name: "llms.txt links to a missing file",
@@ -279,6 +319,63 @@ pub fn run(out: &mut String) -> i32 {
     fs::remove_dir_all(root.join("public/orphan")).ok();
     let (code, log) = invoke(&root, "validate");
     check(code == 0, "removed both: validate passes", &log, out);
+
+    // llms-ctx files: the right docs on each side of `## Optional`, and a
+    // missing file fails.
+    let ctx = fs::read_to_string(root.join("public/llms-ctx.txt")).unwrap_or_default();
+    let full = fs::read_to_string(root.join("public/llms-ctx-full.txt")).unwrap_or_default();
+    let guide = "url=\"https://example.org/docs/guide/index.md\">";
+    check(
+        ctx.starts_with("<project title=\"Example\" summary=\"A fixture site.\">\n# Example\n")
+            && ctx.contains(
+                "<doc title=\"First v1.0\" url=\"https://example.org/blog/first-v1-0/index.md\">\n",
+            )
+            && !ctx.contains(guide)
+            && full.contains(guide)
+            && ctx.trim_end().ends_with("</project>"),
+        "llms-ctx.txt: llms_txt2ctx shape, Optional left out; llms-ctx-full.txt includes it",
+        &format!("{}\n---\n{}", ctx, full),
+        out,
+    );
+    for (name, expect) in [
+        ("llms-ctx.txt", "llms-ctx.txt is missing"),
+        ("llms-ctx-full.txt", "llms-ctx-full.txt is missing"),
+    ] {
+        let p = root.join("public").join(name);
+        let saved = fs::read_to_string(&p).unwrap_or_default();
+        fs::remove_file(&p).ok();
+        let (code, log) = invoke(&root, "validate");
+        check(
+            code == 1 && log.contains(expect),
+            &format!("planted a missing {}: validate fails", name),
+            &log,
+            out,
+        );
+        fs::write(&p, saved).unwrap();
+    }
+    let p = root.join("public/llms-ctx-full.txt");
+    let saved = fs::read_to_string(&p).unwrap_or_default();
+    let start = saved.find("<doc title=\"Guide\"").unwrap_or(0);
+    let end = saved[start..]
+        .find("</doc>\n")
+        .map(|i| start + i + 7)
+        .unwrap_or(start);
+    fs::write(&p, format!("{}{}", &saved[..start], &saved[end..])).unwrap();
+    let (code, log) = invoke(&root, "validate");
+    check(
+        code == 1 && log.contains("llms-ctx-full.txt carries /docs/guide/ 0 times, not once"),
+        "planted an Optional doc dropped from llms-ctx-full.txt: validate fails",
+        &log,
+        out,
+    );
+    fs::write(&p, saved).unwrap();
+    let (code, log) = invoke(&root, "validate");
+    check(
+        code == 0,
+        "restored the llms-ctx files: validate passes",
+        &log,
+        out,
+    );
 
     let _ = fs::remove_dir_all(&root);
     if bad == 0 {

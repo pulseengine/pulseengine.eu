@@ -16,7 +16,7 @@ someone find them — so here's the honest version of *how it all fits together*
 with the maturity written on each joint.
 {% </insight> %}
 
-We publish a clean [how-it-works](@/how-it-works.md) page, and it's true — but a
+We publish a clean [how-it-works](@/tools.md) page, and it's true — but a
 diagram flattens something important. Every arrow on it looks equally solid. In a
 real, work-in-progress toolchain, they aren't. So this is the companion the
 reference page can't be: the same chain, annotated by **how load-bearing each
@@ -92,7 +92,7 @@ Two rules keep this honest rather than aspirational:
    saying whether it's backed by tests, a refinement proof, or nothing yet — is the
    difference between honesty and theatre.
 
-None of this makes the [how-it-works](@/how-it-works.md) diagram wrong. It makes it
+None of this makes the [how-it-works](@/tools.md) diagram wrong. It makes it
 *legible*: the arrows are real, and now you know which ones the machine holds up and
 which ones we still do by hand. Closing a seam means moving a joint from *manual* to
 *demonstrated* to *wired* — and we'd rather you watch that happen than pretend it

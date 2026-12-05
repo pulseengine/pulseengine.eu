@@ -93,7 +93,7 @@ arrows didn't connect is the honest one.
 
 ---
 
-*See [how it all fits together](@/how-it-works.md) for the full pipeline, and
+*See [how it all fits together](@/tools.md) for the full pipeline, and
 [playground-eclipse-score](https://github.com/pulseengine/playground-eclipse-score)
 / [example-kvs](https://github.com/pulseengine/example-kvs) for the two repos above.
 Not affiliated with the Eclipse Foundation.*

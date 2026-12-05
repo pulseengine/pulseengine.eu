@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{#
+  Writing: the publications (talks and preprints) and the latest blog posts on
+  one page. /publications/ redirects here; each publication and each post keeps
+  its own URL, and /blog/ keeps the full, paginated archive.
+#}
+
+{% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+
+{% block content %}
+{% set blog = get_section(path="blog/_index.md") %}
+{% set pubs = get_section(path="publications/_index.md") %}
+<div class="container">
+  <section class="page-section">
+    <h1 class="section-heading">{{ page.title }}</h1>
+    <p class="writing__lede">{{ page.description }}</p>
+
+    <h2 class="writing__h" id="publications">Talks and preprints</h2>
+    <p class="writing__note">{{ pubs.description }}</p>
+    <div class="grid">
+      {% for p in pubs.pages %}
+      <a href="{{ p.permalink }}" class="glass-card glass-card--link">
+        <div class="blog-card__date">
+          {{ p.date | date(format="%B %d, %Y") }}{% if p.extra.event %} · {{ p.extra.event }}{% endif %}
+          {% if p.extra.video %}<span class="badge badge--red">&#9654; recording</span>{% endif %}
+        </div>
+        <div class="glass-card__title">{{ p.title }}</div>
+        <div class="glass-card__desc">{{ p.description }}</div>
+      </a>
+      {% endfor %}
+    </div>
+
+    <h2 class="writing__h" id="blog">Latest posts</h2>
+    <div class="blog-list">
+      {% for p in blog.pages[:6] %}
+      <a href="{{ p.permalink }}" class="glass-card glass-card--link blog-card">
+        <div class="blog-card__date">{{ config.extra.byline }} &middot; {{ p.date | date(format="%B %d, %Y") }}</div>
+        <div class="blog-card__title">{{ p.title }}</div>
+        <div class="blog-card__summary">{{ p.description }}</div>
+      </a>
+      {% endfor %}
+    </div>
+    <p class="writing__more">
+      <a href="{{ get_url(path='@/blog/_index.md') }}">All {{ blog.pages | length }} posts &rarr;</a>
+      &middot; <a href="{{ get_url(path='tags/') }}">by tag</a>
+      &middot; <a href="{{ get_url(path='atom.xml') }}">Atom feed</a>
+    </p>
+  </section>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<style>
+  .writing__lede { color: var(--text-dim); max-width: 46rem; line-height: 1.6; margin-bottom: 1rem; }
+  .writing__h { font-size: 1.25rem; margin: 2.2rem 0 .6rem; color: var(--text); }
+  .writing__note { color: var(--text-faint); font-size: .9rem; max-width: 46rem; margin-bottom: 1rem; }
+  .writing__more { margin-top: 1.5rem; font-size: .9rem; }
+</style>
+{% endblock %}

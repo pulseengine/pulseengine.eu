@@ -1,7 +1,8 @@
 # The PulseEngine North Star: where the factory is heading and how far it is.
 #
 # One source for three readers:
-#   - templates/north-star.html renders it as /north-star;
+#   - templates/evidence.html renders it on /evidence (the old /north-star URL
+#     is an alias), and templates/how-it-works.html shows each objective's value;
 #   - repos validate a rivet feature's `serves:` field against the objective ids
 #     below (generated allowed-values list plus a drift check per repo);
 #   - indicator scripts post their numbers against these ids at each varve layer.

@@ -1,0 +1,248 @@
+// ─── How it works (templates/how-it-works.html) ──────────────────────
+//
+// The template may not contain a digit (claims.yaml,
+// SITE-HERO-PANEL-NO-TYPED-FIGURES), so every style for it lives here. Built
+// on the live tokens, so the light theme follows. No JavaScript: the loop is
+// an ordered list laid out as a ring of steps by CSS alone.
+
+.how__lede {
+  color: $text-dim;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+  max-width: 46rem;
+}
+
+// The loop: six steps, numbered by a CSS counter, wrapping into a grid. The
+// last step carries an arrow back to the first, so the cycle reads without a
+// diagram runtime.
+.blog-post__content .how-loop {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 1.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.blog-post__content .how-loop__step {
+  counter-increment: step;
+  position: relative;
+  margin: 0;
+  padding: 0.85rem 1rem 0.9rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-top: 3px solid var(--step, #{$accent});
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  &::before {
+    content: counter(step);
+    font-family: $font-mono;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--step, #{$accent});
+  }
+}
+
+.how-loop__step--decide  { --step: #{$purple}; }
+.how-loop__step--write   { --step: #{$accent}; }
+.how-loop__step--check   { --step: #{$amber}; }
+.how-loop__step--merge   { --step: #{$green}; }
+.how-loop__step--release { --step: #{$cyan}; }
+.how-loop__step--measure { --step: #{$red}; }
+
+.how-loop__step--measure::after {
+  content: "↻ back to 1";
+  font-family: $font-mono;
+  font-size: 0.7rem;
+  color: $text-faint;
+  margin-top: 0.2rem;
+}
+
+.how-loop__name {
+  font-weight: 700;
+  color: $text;
+}
+
+.how-loop__does {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: $text-dim;
+}
+
+// The live numbers.
+.how-live {
+  margin: 1.75rem 0 2rem;
+  display: grid;
+  gap: 1rem;
+
+  .hev { margin: 0; max-width: none; }
+}
+
+.how-block {
+  background: $surface-glass;
+  border: 1px solid $border-subtle;
+  border-radius: $glass-radius;
+  padding: 1rem 1.1rem;
+  min-width: 0;
+}
+
+.blog-post__content .how-block__h {
+  font-family: $font-mono;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: $text-faint;
+  margin: 0 0 0.75rem;
+}
+
+.blog-post__content .how-star {
+  margin: 0 0 0.9rem;
+  padding-left: 0.8rem;
+  border-left: 3px solid $accent;
+  color: $text;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.blog-post__content .how-obj {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.6rem;
+}
+
+.blog-post__content .how-obj__item {
+  margin: 0;
+  padding: 0.75rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.how-obj__top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.blog-post__content a.how-obj__id {
+  font-family: $font-mono;
+  font-weight: 700;
+  color: $text-dim;
+  text-decoration: none;
+  border: 0;
+}
+
+.how-obj__title {
+  font-weight: 600;
+  color: $text;
+  font-size: 0.92rem;
+}
+
+.how-obj__value {
+  font-family: $font-mono;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: $text;
+  font-variant-numeric: tabular-nums;
+}
+
+// "not measured yet" and "unavailable": readable, but plainly not a figure.
+.how-obj__value--none {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $amber;
+}
+
+.how-obj__what {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: $text-dim;
+}
+
+.how-obj__meta {
+  font-size: 0.72rem;
+  color: $text-faint;
+}
+
+.how-figs {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem;
+}
+
+.how-fig {
+  padding: 0.7rem 0.75rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  dt {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: $text-dim;
+  }
+
+  dd {
+    margin: 0;
+    font-family: $font-mono;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: $text;
+    font-variant-numeric: tabular-nums;
+
+    span {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: $text-faint;
+    }
+  }
+}
+
+.how-fig .how-fig__list {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.how-fig .how-fig__na {
+  font-size: 0.85rem;
+  color: $amber;
+}
+
+.blog-post__content .how-src {
+  font-size: 0.75rem;
+  color: $text-faint;
+  margin: 0.75rem 0 0;
+  line-height: 1.5;
+}
+
+.blog-post__content .how-gaps li {
+  margin-bottom: 0.5rem;
+}
+
+// Phones: the sources table holds long file paths in code spans; it scrolls
+// inside itself rather than widening the page.
+@media (max-width: 640px) {
+  .how .blog-post__content { overflow-wrap: anywhere; }
+  .how .blog-post__content table { display: block; overflow-x: auto; }
+}
