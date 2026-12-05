@@ -1,12 +1,12 @@
 +++
 title = "wohl"
-description = "Home supervision built from small, Kani-checked monitor components, for people who want a home system they can leave alone, with every release carrying evidence anyone can re-check."
+description = "Home supervision built from six small monitor components, each checked with Kani, for people who want a home system whose evidence they can inspect. Since v0.7.0, each release ships an evidence bundle that verifies offline."
 weight = 3
 
 [extra]
 kind = "home supervision"
 art = "wohl"
-card = "A home-supervision hub: six monitor components for leaks, temperature, air, doors, power and alerts, each Kani-checked. Its releases ship an evidence bundle that verifies offline."
+card = "A home-supervision hub: six monitor components for leaks, temperature, air, doors, power and alerts, each Kani-checked. Since v0.7.0 its releases ship an evidence bundle that verifies offline."
 status = "Pre-1.0 (v0.7.0). The hub runs on Linux and macOS; sensor-node firmware is not released yet."
 status_short = "Pre-1.0 · hub released, sensor nodes not yet"
 +++
@@ -20,7 +20,7 @@ cores are `no_std` and allocate no memory.
 
 | monitor | watches |
 |---|---|
-| water leak | leaks, alerted at once with no delay |
+| water leak | leaks, alerted immediately |
 | temperature | freezing and overheating |
 | air quality | CO2, PM2.5 and VOC |
 | door watch | doors and windows left open |
@@ -34,22 +34,23 @@ six monitors together. Release tarballs cover Linux and macOS on aarch64 and
 x86-64. The install guide's primary path is a Raspberry Pi 4 or 5 with a
 systemd unit, and a Docker or Compose setup is the alternative.
 
-**A Matter seam.** A bridge translates wohl's alerts and sensor readings into
-Matter bridged-endpoint attributes. The release ships it as a composed
-WebAssembly component.
+**A Matter seam.** A bridge crate maps wohl's alerts and readings to Matter
+clusters and attributes; live publication is still to come. The release ships
+the Matter protocol core, with its transport, as a composed WebAssembly
+component.
 
-**Evidence anyone can re-check.** v0.7.0 (13 November 2026) ships an evidence
+**An evidence bundle that verifies offline.** v0.7.0 (13 November 2026) ships an evidence
 bundle with the rivet trace, the witness MC/DC report and the sigil
 attestation. One command verifies it offline, with the `wsc` binary from a
 sigil release. The release notes also state
-what would prove the release wrong: the bundle failing its own check, a red
-control passing, or a Kani harness that proves its property only under an
+what would prove the release wrong: the bundle failing its own check, a control that
+should fail passing, or a Kani harness that proves its property only under an
 undocumented narrowing assumption.
 
 **Not yet.** The architecture includes sensor-node firmware for ESP32-C3 and
-STM32G0 boards. None of it is released. The draft plan for v0.8.0 brings the
-first microcontroller image, a door sensor, and runs it on an emulated target
-in Renode. The plan states that an emulated run is not hardware evidence.
+STM32G0 boards. None of it is released. The draft v0.8.0 plan adds the first
+microcontroller image, for a door sensor, and runs it on an emulated target in
+Renode. The plan states that an emulated run is not hardware evidence.
 
 ## How it is built with PulseEngine
 
@@ -59,13 +60,14 @@ in Renode. The plan states that an emulated run is not hardware evidence.
   rate-limit invariants are proven in Verus, and a conformance test ties the
   proof to the engine code.
 - **Tests and fuzzing.** proptest suites, a cargo-fuzz smoke run on every
-  change and a nightly fuzz job.
+  change and a nightly fuzz job (advisory, not a required check).
 - **The Matter seam, checked twice.**
   [witness](https://github.com/pulseengine/witness) measures its MC/DC coverage,
-  and [scry](https://github.com/pulseengine/scry) runs a sound static analysis
-  of it.
-- **A ledger of assumptions.** A required check counts every input-narrowing
-  assumption in the harnesses and proofs, and fails if the count grows.
+  and [scry](https://github.com/pulseengine/scry) runs its static analysis on
+  it.
+- **A ledger of assumptions.** A required check lists the input-narrowing
+  assumptions that a token scan finds in the harnesses and proofs, and fails if
+  one is added or the baseline goes stale.
 - **Traceability and models.** ASPICE artifacts validated by
   [rivet](https://github.com/pulseengine/rivet), a rivet-driven verification
   gate, and an AADL model of the firmware, the hardware nodes and the home
@@ -73,8 +75,7 @@ in Renode. The plan states that an emulated run is not hardware evidence.
 - **Supply chain.** [sigil](https://github.com/pulseengine/sigil) signs the
   composed component in CI. Releases carry checksums signed keyless with
   cosign and a CycloneDX SBOM.
-- **Gates.** `main` has 21 required checks. The nightly fuzz job is not one
-  of them.
+- **Gates.** `main` has 21 required checks.
 
 ## Evidence
 
