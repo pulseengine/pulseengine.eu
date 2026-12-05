@@ -46,14 +46,14 @@ graph LR
     D -->|no| F["red: fix the sentence or the code"]
 {% </mermaid> %}
 
-Two properties make this a gate. The evidence is looked up in the current
-source on every run. For most kinds of evidence the expected value lives in
+Two properties make this a gate. First, the evidence is looked up in the
+current source on every run. For most kinds the expected value is typed into
 the ledger, so a deliberate change means editing the code, the sentence and
-the entry together; for two kinds, a set comparison and a count comparison,
-both sides come from the tree and nothing is typed, apart from an optional
-waive list, which the checker prints on every run. And the check runs where
-the code changes, in the same pull request, so the person who broke the
-sentence is the person who sees the red.
+the entry together. For `set-equal` and `count-equals` both sides come from
+the tree; the one typed part is an optional `waive` list on `set-equal`
+(names exempted from the comparison), which the checker prints each time the
+comparison runs. Second, the check runs in the same pull request as the code
+change, so the person who broke the sentence is the person who sees the red.
 
 ## Why sites and READMEs drift
 
@@ -69,8 +69,8 @@ entry for each because each one happened here first:
   to "run sigil". `sigil` is the name of a PulseEngine repository; the
   command that exists is `wsc`.
 - **A changed interface.** A README documented a two-argument `marketplace
-  add` command for months after Claude Code started rejecting it with "✘
-  Invalid marketplace source format".
+  add` command for months; current Claude Code rejects it with "✘ Invalid
+  marketplace source format".
 - **A number written in prose.** The plugin README said 18 custom skills
   while 19 were on disk.
 - **A list that should match the disk.** The contributor guide's table of
@@ -212,15 +212,17 @@ partial and requires it to read the generated data file:
     # … the entry's remaining evidence items omitted
 ```
 
-Together the two predicates mean the evidence panel cannot carry a typed
-figure and renders what it reads from the generated data file.
+Together the two predicates mean the partial contains no digit and still
+contains the call that loads the generated data file.
 
 ## Adopting it
 
 The checker began as a Python script in our Claude Code plugin's
 claim-verification skill. It now also exists as a Rust binary,
-`tools/claim-check` in this site's repository, with the same command line and
-the same exit codes, and no interpreter or YAML package to install. The port
+`tools/claim-check` in this site's repository, with the same command line,
+and no interpreter or YAML package to install. Its output and exit codes
+match the script's on every compared case, with ten documented differences
+listed below. The port
 was checked against the script as its oracle: on 5 December, 16,133 of 16,133
 compared cases gave identical output on Python 3.14.10 with PyYAML 6.0.3
 (pulseengine.eu#452). The compared cases are 129 end-to-end runs of the
@@ -242,22 +244,24 @@ Getting started takes four steps:
 1. **Build it.** From a checkout of this site's repository, run
    `cargo +1.100.0 build --locked --release --manifest-path tools/claim-check/Cargo.toml`
    to get one binary. It fetches the `rivet-yaml` git dependency, so it
-   needs the network once. Then `claim-check claims.yaml` checks a ledger
+   needs the network once. Then
+   `tools/claim-check/target/release/claim-check claims.yaml` checks a ledger
    and exits 0 or 1.
 2. **Write the first entries from your history.** Start with sentences that
    were false at some point: a stale install command, a count in the README, a
    table that lost a row. Those have already shown they drift. Pick the
-   predicate that fails when the claim stops being true, then break the
-   evidence on purpose once and see the checker go red before trusting the
-   entry.
+   predicate that fails when the claim stops being true. Then change the
+   source on purpose, confirm the checker goes red, and revert before
+   trusting the entry.
 3. **Run it in CI on every pull request,** next to the build, so the person
    who moves the code sees the red.
 4. **Run `claim-check --self-test` in CI as well.** It runs the checker over
    13 fixtures and requires 9 of them to be rejected, so a checker that
-   stopped failing turns CI red. The fixtures cover only `set-equal` and
-   `count-equals`; the other five kinds, `count-min` included (444 of the 689
-   predicates), have no fixture and are seen to fail only by breaking an entry
-   by hand, as in the example above.
+   stopped failing turns CI red. The self-test fixtures cover only
+   `set-equal` and `count-equals`; for the other five kinds, `count-min`
+   included (444 of the 689 predicates), break an entry by hand, as in the
+   example above. In this repository the Rust port's equivalence test also
+   runs every kind in its failing form.
 
 ## What it cannot catch
 
