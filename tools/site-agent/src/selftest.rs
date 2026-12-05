@@ -187,6 +187,18 @@ pub const CASES: &[Case] = &[
         expect: "llms-ctx.txt carries /docs/guide/, which llms.txt lists under ## Optional",
     },
     Case {
+        name: "an H3 in llms.txt",
+        file: "public/llms.txt",
+        plant: "\n### Extra\n",
+        expect: "heading deeper than H2",
+    },
+    Case {
+        name: "a link target twice in llms.txt",
+        file: "public/llms.txt",
+        plant: "\n- [Blog again](https://example.org/blog/index.md)\n",
+        expect: "links to https://example.org/blog/index.md again",
+    },
+    Case {
         name: "llms.txt links to a missing file",
         file: "public/llms.txt",
         plant: "\n- [gone](https://example.org/gone/index.md)\n",

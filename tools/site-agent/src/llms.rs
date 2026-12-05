@@ -8,15 +8,15 @@
 
 use crate::model::{Content, Doc, Kind, Site};
 use crate::twin::one_line;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-/// Areas the site navigation does not link, with the reason, taken from the
-/// comment in templates/base.html. Their twins are listed under `## Optional`.
-pub const OPTIONAL_AREAS: &[(&str, &str)] = &[(
-    "docs",
-    "not linked from the site navigation while it is revised",
-)];
+/// Areas the site navigation does not link, with a note taken from the
+/// comment in templates/base.html. Their twins are listed directly under
+/// `## Optional`, the note appended to each entry: the llms.txt format allows
+/// an H1, a blockquote and H2 sections only, so there is no H3 per area.
+pub const OPTIONAL_AREAS: &[(&str, &str)] = &[("docs", "revised, not in navigation")];
 
 /// Areas listed before the others, in this order.
 const FIRST_AREAS: &[&str] = &["blog", "publications"];
@@ -67,6 +67,29 @@ pub fn groups(content: &Content) -> Vec<Group<'_>> {
             docs,
         });
     }
+    // Pages whose section redirects elsewhere (`redirect_to`, so the section
+    // itself is not a doc) still render at their own URL. They get a group
+    // named after their area, so llms.txt and llms-full.txt still carry them.
+    let mut orphans: BTreeMap<String, Vec<&Doc>> = BTreeMap::new();
+    for d in &content.docs {
+        if let Some(p) = d.parent.as_deref() {
+            if p != "/" && content.get(p).is_none() {
+                orphans.entry(d.area().to_string()).or_default().push(d);
+            }
+        }
+    }
+    for (area, mut docs) in orphans {
+        docs.sort_by(|a, b| b.date.cmp(&a.date).then(a.path.cmp(&b.path)));
+        let mut title: Vec<char> = area.chars().collect();
+        if let Some(c) = title.first_mut() {
+            *c = c.to_ascii_uppercase();
+        }
+        areas.push(Group {
+            title: title.into_iter().collect(),
+            note: None,
+            docs,
+        });
+    }
     areas.sort_by_key(|g| {
         let area = g.docs[0].area().to_string();
         let rank = FIRST_AREAS
@@ -90,7 +113,7 @@ fn collect<'a>(content: &'a Content, section: &'a Doc, out: &mut Vec<&'a Doc>) {
     }
 }
 
-fn item(d: &Doc, site: &Site, home: bool) -> String {
+fn item(d: &Doc, site: &Site, home: bool, area_note: Option<&str>) -> String {
     let name = if home { "Home" } else { d.title.as_str() };
     let mut notes = String::new();
     if let Some(date) = &d.date {
@@ -98,7 +121,13 @@ fn item(d: &Doc, site: &Site, home: bool) -> String {
         notes.push_str(". ");
     }
     notes.push_str(&one_line(&d.description));
-    let notes = notes.trim().trim_end_matches(". ").to_string();
+    let mut notes = notes.trim().trim_end_matches(". ").to_string();
+    if let Some(n) = area_note {
+        if !notes.is_empty() {
+            notes.push(' ');
+        }
+        notes.push_str(&format!("({})", n));
+    }
     if notes.is_empty() {
         format!("- [{}]({})\n", name, d.twin_url(site))
     } else {
@@ -144,28 +173,24 @@ pub fn data_links(site_dir: &Path) -> Vec<(&'static str, &'static str)> {
 pub fn llms_txt(content: &Content, site_dir: &Path) -> String {
     let site = &content.site;
     let mut out = format!("# {}\n\n> {}\n\n", site.title, one_line(&site.description));
+    // Each URL appears once in this file (validate checks it): the intro
+    // names llms-full.txt and the JSON index in words, and their links are in
+    // the Optional and Data lists below.
     out.push_str(
-        "Everything here is work in progress: the tools are pre-1.0 and none of them is \
+        "Everything here is work in progress: most tools are pre-1.0 and none of them is \
 production-ready. Every page on this site has a markdown twin at its URL followed by \
-`index.md` (for example ",
+`index.md` (for example `/blog/` has `/blog/index.md`). The links below go to the twins. \
+The Data section links the JSON index of pages and posts, and the Optional section links \
+the files that hold every twin in one place.\n",
     );
-    out.push_str(&format!(
-        "{0}/blog/ has {0}/blog/index.md). The links below go to the twins; \
-[llms-full.txt]({0}/llms-full.txt) holds all of them in one file, and \
-[api/index.json]({0}/api/index.json) lists the JSON indexes of pages and posts.\n",
-        site.base_url
-    ));
     let mut optional = String::new();
     for g in groups(content) {
         let mut body = String::new();
         for d in &g.docs {
-            body.push_str(&item(d, site, d.path == "/"));
+            body.push_str(&item(d, site, d.path == "/", g.note));
         }
         match g.note {
-            Some(note) => {
-                optional.push_str(&format!("\n### {} ({})\n\n", g.title, note));
-                optional.push_str(&body);
-            }
+            Some(_) => optional.push_str(&body),
             None => out.push_str(&format!("\n## {}\n\n{}", g.title, body)),
         }
     }

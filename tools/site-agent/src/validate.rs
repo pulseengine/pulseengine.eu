@@ -9,6 +9,7 @@
 //! - no twin contains `{%` (a shortcode left unconverted) or an unresolved
 //!   `@/` link;
 //! - every same-site link in llms.txt and in the twins resolves to a file;
+//! - llms.txt has no heading below H2 and no link target twice;
 //! - llms-full.txt carries every page; llms-ctx.txt carries every twin
 //!   llms.txt links outside `## Optional` once and none inside it, and
 //!   llms-ctx-full.txt carries all of them; every api/ JSON file, every linked
@@ -209,6 +210,38 @@ fn deny_scan(r: &mut Report, lists: &[DenyList], file_rel: &str, text: &str) {
     }
 }
 
+/// The llms.txt format allows an H1, a blockquote and H2 sections, so a
+/// heading of level three or deeper fails; and each link target appears
+/// once. Only llms.txt: llms-full.txt and the llms-ctx files concatenate page
+/// content, where both are expected.
+fn llms_txt_shape(r: &mut Report, text: &str) {
+    let mut fence = false;
+    for (n, line) in text.lines().enumerate() {
+        let t = line.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fence = !fence;
+            continue;
+        }
+        if !fence && t.starts_with("###") {
+            r.failures.push(format!(
+                "llms.txt:{}: heading deeper than H2 (llms.txt allows H1, a blockquote and H2 sections)",
+                n + 1
+            ));
+        }
+    }
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for (line, target) in md_links(text) {
+        if let Some((_, first)) = seen.iter().find(|(t, _)| *t == target) {
+            r.failures.push(format!(
+                "llms.txt:{}: links to {} again (first on line {}); each URL appears once",
+                line, target, first
+            ));
+        } else {
+            seen.push((target, line));
+        }
+    }
+}
+
 pub fn run(content: &Content, site_dir: &Path, lists: &[DenyList]) -> Report {
     let mut r = Report {
         deny_patterns: lists.iter().map(|l| l.patterns.len()).sum(),
@@ -306,6 +339,7 @@ pub fn run(content: &Content, site_dir: &Path, lists: &[DenyList]) -> Report {
                         r.failures.push("llms.txt does not start with an H1".into());
                     }
                     check_links(&mut r, site_dir, base, name, &text);
+                    llms_txt_shape(&mut r, &text);
                 } else {
                     for d in &content.docs {
                         if !text.contains(&format!("\nURL: {}\n", d.url(&content.site))) {
