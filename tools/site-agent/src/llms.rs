@@ -1,6 +1,10 @@
 //! `llms`: /llms.txt in the llmstxt.org format (H1 site name, blockquote
 //! summary, a short paragraph, then H2 sections of `- [name](url): notes`
-//! links, `## Optional` last) and /llms-full.txt (every twin in one file).
+//! links, `## Optional` last), /llms-full.txt (every twin in one file), and
+//! the two "expanded context" files of the llms_txt2ctx tooling:
+//! /llms-ctx.txt (the llms.txt header plus every linked twin outside
+//! `## Optional`) and /llms-ctx-full.txt (the same, Optional included), each
+//! twin wrapped in `<doc title url>` inside one `<project title summary>`.
 
 use crate::model::{Content, Doc, Kind, Site};
 use crate::twin::one_line;
@@ -173,7 +177,9 @@ production-ready. Every page on this site has a markdown twin at its URL followe
         }
     }
     out.push_str(&format!(
-        "\n## Optional\n\n- [llms-full.txt]({}/llms-full.txt): every twin above in one file\n",
+        "\n## Optional\n\n- [llms-full.txt]({0}/llms-full.txt): every twin above in one file\n\
+- [llms-ctx.txt]({0}/llms-ctx.txt): this file expanded, each linked twin in a `<doc>` element, without the Optional section\n\
+- [llms-ctx-full.txt]({0}/llms-ctx-full.txt): the same, the Optional section included\n",
         site.base_url
     ));
     out.push_str(&optional);
@@ -211,12 +217,90 @@ Each page starts with a line of `=`, its canonical URL and its markdown twin's U
     Ok(out)
 }
 
-pub fn write(content: &Content, site_dir: &Path) -> Result<(usize, usize), String> {
+/// The twins the llms.txt sections link, in llms.txt order, each with
+/// whether it sits under `## Optional`. The home page is named "Home", as in
+/// llms.txt.
+pub fn ctx_docs(content: &Content) -> Vec<(&Doc, bool)> {
+    let mut out: Vec<(&Doc, bool)> = Vec::new();
+    for g in groups(content) {
+        for d in g.docs {
+            if !out.iter().any(|(o, _)| o.path == d.path) {
+                out.push((d, g.note.is_some()));
+            }
+        }
+    }
+    out
+}
+
+/// Escapes text for a double-quoted XML attribute value.
+pub fn attr(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+pub const CTX: &str = "llms-ctx.txt";
+pub const CTX_FULL: &str = "llms-ctx-full.txt";
+
+/// llms-ctx.txt (`optional == false`) or llms-ctx-full.txt (`true`): the
+/// llms_txt2ctx shape. The header is llms.txt up to its first `## `
+/// section; the docs are the twins, unescaped, as llms_txt2ctx writes them.
+pub fn llms_ctx_txt(
+    content: &Content,
+    site_dir: &Path,
+    llms: &str,
+    optional: bool,
+) -> Result<String, String> {
+    let site = &content.site;
+    let header = match llms.find("\n## ") {
+        Some(i) => &llms[..i],
+        None => llms,
+    };
+    let mut out = format!(
+        "<project title=\"{}\" summary=\"{}\">\n{}\n",
+        attr(&site.title),
+        attr(&one_line(&site.description)),
+        header.trim_end()
+    );
+    for (d, is_optional) in ctx_docs(content) {
+        if is_optional && !optional {
+            continue;
+        }
+        let p = site_dir.join(d.twin_rel());
+        let text = fs::read_to_string(&p)
+            .map_err(|e| format!("{}: {} (run `site-agent twin` first)", p.display(), e))?;
+        let title = if d.path == "/" {
+            "Home"
+        } else {
+            d.title.as_str()
+        };
+        out.push_str(&format!(
+            "<doc title=\"{}\" url=\"{}\">\n{}\n</doc>\n",
+            attr(title),
+            attr(&d.twin_url(site)),
+            text.trim_end()
+        ));
+    }
+    out.push_str("</project>\n");
+    Ok(out)
+}
+
+/// Writes llms.txt, llms-full.txt, llms-ctx.txt and llms-ctx-full.txt;
+/// returns their sizes in that order.
+pub fn write(content: &Content, site_dir: &Path) -> Result<[usize; 4], String> {
     let a = llms_txt(content, site_dir);
     let b = llms_full_txt(content, site_dir)?;
-    let pa = site_dir.join("llms.txt");
-    let pb = site_dir.join("llms-full.txt");
-    fs::write(&pa, &a).map_err(|e| format!("{}: {}", pa.display(), e))?;
-    fs::write(&pb, &b).map_err(|e| format!("{}: {}", pb.display(), e))?;
-    Ok((a.len(), b.len()))
+    let c = llms_ctx_txt(content, site_dir, &a, false)?;
+    let d = llms_ctx_txt(content, site_dir, &a, true)?;
+    for (name, text) in [
+        ("llms.txt", &a),
+        ("llms-full.txt", &b),
+        (CTX, &c),
+        (CTX_FULL, &d),
+    ] {
+        let p = site_dir.join(name);
+        fs::write(&p, text).map_err(|e| format!("{}: {}", p.display(), e))?;
+    }
+    Ok([a.len(), b.len(), c.len(), d.len()])
 }

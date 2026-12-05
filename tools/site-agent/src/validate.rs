@@ -9,13 +9,16 @@
 //! - no twin contains `{%` (a shortcode left unconverted) or an unresolved
 //!   `@/` link;
 //! - every same-site link in llms.txt and in the twins resolves to a file;
-//! - llms-full.txt carries every page; every api/ JSON file, every linked
+//! - llms-full.txt carries every page; llms-ctx.txt carries every twin
+//!   llms.txt links outside `## Optional` once and none inside it, and
+//!   llms-ctx-full.txt carries all of them; every api/ JSON file, every linked
 //!   data file and every JSON-LD block parses;
 //! - no twin, llms file or api file matches a deny-list pattern. Hits are
 //!   reported by file, line and pattern number only, never with the pattern
 //!   or the matched text, so a private list stays private in a public log.
 
 use crate::html;
+use crate::llms;
 use crate::model::Content;
 use regex::Regex;
 use std::fs;
@@ -318,6 +321,55 @@ pub fn run(content: &Content, site_dir: &Path, lists: &[DenyList]) -> Report {
                 deny_scan(&mut r, lists, name, &text);
             }
         }
+    }
+
+    // 3b. llms-ctx.txt and llms-ctx-full.txt: the llms_txt2ctx shape, every
+    //     linked twin once, and nothing from `## Optional` in llms-ctx.txt
+    let expected = llms::ctx_docs(content);
+    for (name, with_optional) in [(llms::CTX, false), (llms::CTX_FULL, true)] {
+        let Ok(text) = fs::read_to_string(site_dir.join(name)) else {
+            r.failures.push(format!("{} is missing", name));
+            continue;
+        };
+        if !text.starts_with("<project title=\"") {
+            r.failures
+                .push(format!("{} does not start with a <project> element", name));
+        }
+        if !text.trim_end().ends_with("</project>") {
+            r.failures
+                .push(format!("{} does not end with </project>", name));
+        }
+        let mut want = 0;
+        for (d, optional) in &expected {
+            let tag = format!("url=\"{}\">", llms::attr(&d.twin_url(&content.site)));
+            let n = text.matches(&tag).count();
+            if *optional && !with_optional {
+                if n > 0 {
+                    r.failures.push(format!(
+                        "{} carries {}, which llms.txt lists under ## Optional",
+                        name, d.path
+                    ));
+                }
+                continue;
+            }
+            want += 1;
+            if n != 1 {
+                r.failures
+                    .push(format!("{} carries {} {} times, not once", name, d.path, n));
+            }
+        }
+        let docs = text.matches("\n<doc title=\"").count();
+        if docs != want {
+            r.failures.push(format!(
+                "{} has {} <doc> elements, llms.txt links {}",
+                name, docs, want
+            ));
+        }
+        if text.contains("{%") {
+            r.failures
+                .push(format!("{}: shortcode syntax `{{%` present", name));
+        }
+        deny_scan(&mut r, lists, name, &text);
     }
 
     // 4. JSON: api/ (our output) and the shipped data files it links

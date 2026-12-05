@@ -132,6 +132,8 @@ pub fn write(content: &Content, site_dir: &Path) -> Result<Vec<String>, String> 
         "markdown": {
             "llms_txt": format!("{}/llms.txt", site.base_url),
             "llms_full_txt": format!("{}/llms-full.txt", site.base_url),
+            "llms_ctx_txt": format!("{}/llms-ctx.txt", site.base_url),
+            "llms_ctx_full_txt": format!("{}/llms-ctx-full.txt", site.base_url),
             "twin_pattern": "<page URL>index.md",
             "twin_count": content.docs.len(),
         },
