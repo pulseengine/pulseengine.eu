@@ -17,6 +17,7 @@
 {% block content %}
 {% set ns = load_data(path="data/north-star.toml") %}
 {% set ledger = load_data(path="docs/incidents/run.json", required=false) %}
+{% set entries_doc = load_data(path="docs/incidents/ledger.yaml", required=false) %}
 {% set layers = load_data(path="static/layers.json", required=false) %}
 {% set reports = load_data(path="static/reports/index.json", required=false) %}
 {% set repo = "https://github.com/pulseengine/pulseengine.eu/blob/main/" %}
@@ -46,7 +47,7 @@
         </li>
         <li class="how-loop__step how-loop__step--check">
           <span class="how-loop__name">Check</span>
-          <span class="how-loop__does">Required checks run: build, tests, <code>rivet validate</code>, and proofs where the repository has them.</span>
+          <span class="how-loop__does">Build, tests and <code>rivet validate</code> run as checks, required in the repositories that set required checks; proof checks too, where a repository makes them required.</span>
         </li>
         <li class="how-loop__step how-loop__step--merge">
           <span class="how-loop__name">Merge or return</span>
@@ -54,11 +55,11 @@
         </li>
         <li class="how-loop__step how-loop__step--release">
           <span class="how-loop__name">Release</span>
-          <span class="how-loop__does">A release is signed and lands in a dated varve layer that names its exact binaries.</span>
+          <span class="how-loop__does">A tool release that varve delivers carries a signed checksum file, and lands in a dated layer that names its exact binaries.</span>
         </li>
         <li class="how-loop__step how-loop__step--measure">
           <span class="how-loop__name">Measure</span>
-          <span class="how-loop__does">Scripts measure the results and the misses. A miss becomes a new gate, and the loop starts again.</span>
+          <span class="how-loop__does">Scripts measure the results and the misses. A selected miss gets a ledger entry, which closes only when a new gate has gone red on it.</span>
         </li>
       </ol>
 
@@ -99,7 +100,6 @@
           <h3 class="how-block__h" id="how-ledger">Escapes and catches</h3>
           {% if ledger and ledger.headline %}
           {% set h = ledger.headline %}
-          {% set closed = (ledger.ledger | length) - (ledger.open_entries | length) %}
           <dl class="how-figs">
             <div class="how-fig">
               <dt>merges in the window</dt>
@@ -110,17 +110,28 @@
               <dd>{{ h.escape.k }} <span>of {{ h.escape.n }}</span></dd>
             </div>
             <div class="how-fig">
-              <dt>defect signals caught before merge</dt>
+              <dt>caught before merge, out of caught plus escaped (a merge with both counts in each)</dt>
               <dd>{{ h.catch_share.k }} <span>of {{ h.catch_share.n }}</span></dd>
             </div>
-            <div class="how-fig">
-              <dt>ledger entries closed by a new gate shown to go red</dt>
-              <dd>{{ closed }} <span>of {{ ledger.ledger | length }}</span></dd>
-            </div>
           </dl>
-          <p class="how-src">window {{ ledger.window.since }} to {{ ledger.window.until }} · measured {{ ledger.generated }} · source <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/</code></a>, where the method and every signal are listed</p>
+          <p class="how-src">window {{ ledger.window.since }} to {{ ledger.window.until }} · last ledger run {{ ledger.generated }} · the signals are heuristics; source <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/</code></a>, where the method and every signal are listed</p>
           {% else %}
           <p class="how-src">unavailable: <code>docs/incidents/run.json</code> was not readable at this build</p>
+          {% endif %}
+          {% if entries_doc and entries_doc.entries %}
+          <dl class="how-figs">
+            <div class="how-fig">
+              <dt>entries in the incident ledger</dt>
+              <dd>{{ entries_doc.entries | length }}</dd>
+            </div>
+            <div class="how-fig">
+              <dt>open entries, not yet closed by a merged gate and its negative control</dt>
+              <dd class="how-fig__list">{% set_global open_seen = false %}{% for e in entries_doc.entries %}{% if e.status == "open" %}{% if open_seen %}, {% endif %}{{ e.id }}{% set_global open_seen = true %}{% endif %}{% endfor %}{% if not open_seen %}none{% endif %}</dd>
+            </div>
+          </dl>
+          <p class="how-src">read at this build from <a href="{{ repo }}docs/incidents/ledger.yaml" rel="noopener"><code>docs/incidents/ledger.yaml</code></a></p>
+          {% else %}
+          <p class="how-src">unavailable: <code>docs/incidents/ledger.yaml</code> was not readable at this build</p>
           {% endif %}
         </section>
 
@@ -136,11 +147,11 @@
               <dd>{{ cur }}</dd>
             </div>
             <div class="how-fig">
-              <dt>tools pinned in it, each with a signed checksum file</dt>
+              <dt>tool and package releases pinned in it, each with a signed checksum file</dt>
               <dd>{{ layer.tools | length }}</dd>
             </div>
             <div class="how-fig">
-              <dt>supported until</dt>
+              <dt>support window ends</dt>
               <dd>{{ layer.support_until }}</dd>
             </div>
             {% else %}
@@ -148,7 +159,9 @@
             {% endif %}
             <div class="how-fig">
               <dt>projects publishing verification reports</dt>
-              {% if reports and reports.projects %}
+              {% if not reports %}
+              <dd class="how-fig__na">unavailable</dd>
+              {% elif reports.projects %}
               <dd>{{ reports.projects | length }}</dd>
               {% else %}
               <dd class="how-fig__na">none at this build</dd>
@@ -164,7 +177,7 @@
       <ul class="how-gaps">
         {% for o in ns.objectives %}
         {% if o.state != "measured" %}
-        <li><strong>{{ o.id }} · {{ o.title }}</strong>: not measured yet. Once a script exists it will count: {{ o.indicator }}</li>
+        <li><strong>{{ o.id }} · {{ o.title }}</strong>: not measured yet. Indicator, once a script measures it: {{ o.indicator }}</li>
         {% endif %}
         {% endfor %}
         {% for o in ns.objectives %}

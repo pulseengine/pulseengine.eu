@@ -6,7 +6,7 @@
   a number typed here to "fix" a tile cannot ship.
 
   Staleness is judged here, against the build clock, not by the generator: a
-  tile whose stale_after has passed renders greyed and says since when. A
+  tile whose stale_after has passed renders greyed, with the date it was measured. A
   missing evidence.json, or a tile the generator could not measure, renders
   "unavailable" and never a remembered number.
 #}
@@ -22,7 +22,8 @@
     <a class="hev__tile{% if not is_ok %} is-unavailable{% elif is_stale %} is-stale{% endif %} hev--{{ tile.tone }}"
        href="{{ tile.href }}"{% if tile.external %} rel="noopener"{% endif %}
        title="{{ tile.source }}">
-      <span class="hev__label">{{ tile.label }}</span>
+      {# The generator's label for the rivet tile says "verifying test"; a verifies link can be a source marker. Correct it in scripts/build-evidence.py in a follow-up. #}
+      <span class="hev__label">{% if tile.key == "rivet" %}requirements with a verifies link{% else %}{{ tile.label }}{% endif %}</span>
       {% if is_ok %}
       <span class="hev__value">{{ tile.value }}</span>
       <span class="hev__unit">{{ tile.unit }}</span>
@@ -37,7 +38,7 @@
       <span class="hev__nospark">no recorded history</span>
       {% endif %}
       <span class="hev__date">
-        {% if is_stale %}stale since {{ tile.source_date }}{% else %}as of {{ tile.source_date }}{% endif %}
+        {% if is_stale %}measured {{ tile.source_date }}, stale{% else %}as of {{ tile.source_date }}{% endif %}
       </span>
       {% else %}
       <span class="hev__value hev__value--na">unavailable</span>

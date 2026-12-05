@@ -15,9 +15,11 @@ start.
 
 {% <note kind="tip"> %}
 Everything here is **work in progress**. The tools compose in the worked
-examples below and in CI, not as a one-button production pipeline. Every
-*"verified"* claim names a specific property; it is never a blanket guarantee.
-Each repo's README and the [blog](@/blog/_index.md) keep a running account of
+examples below and in CI; there is no one-button production pipeline. Every
+*"verified"* claim should name the property it covers and never stand as a
+blanket guarantee; checking that is a North Star objective that is not measured
+yet.
+Each repo's README and the [blog](@/blog/_index.md) aim to keep a running account of
 which claims are machine-proven, bounded, tested or still manual.
 {% </note> %}
 

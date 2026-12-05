@@ -27,7 +27,7 @@
   <div class="ev-grid">
     <a class="ev-card" href="{{ repo }}claims.yaml" rel="noopener">
       <span class="ev-card__name">Claim ledger</span>
-      <span class="ev-card__does">Each statement this site makes about its own machinery, tied to a check that fails the build when it stops being true.{% if evidence and evidence.tiles %}{% for t in evidence.tiles %}{% if t.key == "claims" and t.status == "ok" %} {{ t.value }} holding at this build.{% endif %}{% endfor %}{% endif %}</span>
+      <span class="ev-card__does">Statements this site makes about its own machinery, tied one by one to a check that fails the build when it stops being true.{% if evidence and evidence.tiles %}{% for t in evidence.tiles %}{% if t.key == "claims" and t.status == "ok" %} {{ t.value }} holding at this build.{% endif %}{% endfor %}{% endif %}</span>
     </a>
     <a class="ev-card" href="{{ get_url(path='@/reports/_index.md') }}">
       <span class="ev-card__name">Reports</span>
@@ -43,11 +43,11 @@
     </a>
     <a class="ev-card" href="{{ repo }}docs/incidents/report.md" rel="noopener">
       <span class="ev-card__name">Incident ledger</span>
-      <span class="ev-card__does">Defects that got past the gates, and the ones caught before merge, with the gate each escape produced.{% if ledger and ledger.headline %} {{ ledger.headline.escape.k }} escapes in {{ ledger.headline.merges }} merges, {{ ledger.window.since }} to {{ ledger.window.until }}.{% endif %}</span>
+      <span class="ev-card__does">Merges with a defect signal after merge, and the ones caught before merge; for the entries the ledger has closed, the gate each one produced.{% if ledger and ledger.headline %} {{ ledger.headline.escape.k }} of {{ ledger.headline.merges }} merges with a defect signal after merge (a heuristic), {{ ledger.window.since }} to {{ ledger.window.until }}.{% endif %}</span>
     </a>
     <a class="ev-card" href="{{ get_url(path='@/timeline.md') }}">
       <span class="ev-card__name">Timeline</span>
-      <span class="ev-card__does">Month by month since kiln's first commit: every repository born, released and retired, and the flow of work.</span>
+      <span class="ev-card__does">Month by month since kiln's first commit: every public repository born, released and retired, and the flow of work.</span>
     </a>
   </div>
 
