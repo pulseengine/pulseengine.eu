@@ -141,6 +141,10 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
                 .replace(
                     "<!-- product:figure -->",
                     "*(A figure illustrating this is on the HTML page.)*",
+                )
+                .replace(
+                    "<!-- product:figure2 -->",
+                    "*(A figure illustrating this is on the HTML page.)*",
                 );
             let mut b = format!("# {}\n\n", doc.title);
             if !doc.description.is_empty() {

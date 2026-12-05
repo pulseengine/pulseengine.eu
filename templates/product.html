@@ -4,7 +4,8 @@
   illustration named by `extra.art` (templates/partials/product-art.html picks it,
   static SVG, coloured by sass/_products.scss). The page body is markdown; a
   `<!-- product:figure -->` marker in it is replaced by the figure named in
-  `extra.figure`, so the markdown twin stays plain text.
+  `extra.figure`, and a later `<!-- product:figure2 -->` by `extra.figure2`,
+  so the markdown twin stays plain text.
 #}
 
 {% block title %}{{ page.title }} — Products — {{ config.title }}{% endblock %}
@@ -28,16 +29,26 @@
       {% endif %}
     </header>
     <div class="blog-post__content">
-      {% if page.extra.figure and content is containing(pat="<!-- product:figure -->") %}
-      {% set parts = content | split(pat="<!-- product:figure -->") %}
+      {% set rest = content %}
+      {% if page.extra.figure and rest is containing(pat="<!-- product:figure -->") %}
+      {% set parts = rest | split(pat="<!-- product:figure -->") %}
       {{ parts | first | safe }}
       <figure class="prod-figure">
         {% set art = page.extra.figure %}{% include "partials/product-art.html" %}
         <figcaption>{{ page.extra.figure_caption }}</figcaption>
       </figure>
-      {{ parts | last | safe }}
+      {% set rest = parts | last %}
+      {% endif %}
+      {% if page.extra.figure2 and rest is containing(pat="<!-- product:figure2 -->") %}
+      {% set parts2 = rest | split(pat="<!-- product:figure2 -->") %}
+      {{ parts2 | first | safe }}
+      <figure class="prod-figure">
+        {% set art = page.extra.figure2 %}{% include "partials/product-art.html" %}
+        <figcaption>{{ page.extra.figure2_caption }}</figcaption>
+      </figure>
+      {{ parts2 | last | safe }}
       {% else %}
-      {{ content }}
+      {{ rest | safe }}
       {% endif %}
     </div>
   </article>
