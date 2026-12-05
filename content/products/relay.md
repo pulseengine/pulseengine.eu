@@ -33,7 +33,8 @@ attitude control, an ADRC inner loop and a mixer.
 relay is the base the other systems stand on. falcon, the drone stack, is
 part of relay. [wohl](@/products/wohl.md)'s hub schedules, health-checks and
 stores through relay's cFS services and reads sensor data in relay's CCSDS
-format. [warte](https://github.com/pulseengine/warte), the factory's own
+format, and four of its six monitor cores build on relay engines.
+[warte](https://github.com/pulseengine/warte), the factory's own
 control tower, frames its telemetry with `relay-ccsds` and, on its newer QUIC
 transport, seals it with `relay-sec`. Underneath, relay's components are
 designed to run on [gale](@/products/gale.md)'s kernel primitives.

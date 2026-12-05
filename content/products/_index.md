@@ -63,7 +63,8 @@ check themselves, and add stress on purpose
   specific safety properties: Verus, Kani, Rocq and Lean, each on named parts
   ([relay](@/products/relay.md)).
 - **Serve flight, home and the factory from one base.** falcon's components,
-  wohl's hub and warte's telemetry all use relay
+  wohl's hub and four of its six monitor cores, and warte's telemetry all use
+  relay
   ([wohl](@/products/wohl.md),
   [warte's QUIC transport](https://github.com/pulseengine/warte/blob/main/src/hub/quic.rs)).
 - **Use the stack in the factory.** warte frames its telemetry with relay's
