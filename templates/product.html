@@ -3,9 +3,9 @@
   One product page (content/products/<name>.md). The hero carries the
   illustration named by `extra.art` (templates/partials/product-art.html picks it,
   static SVG, coloured by sass/_products.scss). The page body is markdown; a
-  `<!-- product:figure -->` marker in it is replaced by the figure named in
-  `extra.figure`, and a later `<!-- product:figure2 -->` by `extra.figure2`,
-  so the markdown twin stays plain text.
+  `<!-- product:figure:N -->` marker in it is replaced by the Nth entry of
+  `[[extra.figures]]` (art, caption), in order, so the markdown twin stays
+  plain text.
 #}
 
 {% block title %}{{ page.title }} — Products — {{ config.title }}{% endblock %}
@@ -29,27 +29,22 @@
       {% endif %}
     </header>
     <div class="blog-post__content">
-      {% set rest = content %}
-      {% if page.extra.figure and rest is containing(pat="<!-- product:figure -->") %}
-      {% set parts = rest | split(pat="<!-- product:figure -->") %}
+      {% set_global rest = content %}
+      {% if page.extra.figures %}
+      {% for fig in page.extra.figures %}
+      {% set marker = "<!-- product:figure:" ~ loop.index ~ " -->" %}
+      {% if rest is containing(pat=marker) %}
+      {% set parts = rest | split(pat=marker) %}
       {{ parts | first | safe }}
       <figure class="prod-figure">
-        {% set art = page.extra.figure %}{% include "partials/product-art.html" %}
-        <figcaption>{{ page.extra.figure_caption }}</figcaption>
+        {% set art = fig.art %}{% include "partials/product-art.html" %}
+        <figcaption>{{ fig.caption }}</figcaption>
       </figure>
-      {% set rest = parts | last %}
+      {% set_global rest = parts | last %}
       {% endif %}
-      {% if page.extra.figure2 and rest is containing(pat="<!-- product:figure2 -->") %}
-      {% set parts2 = rest | split(pat="<!-- product:figure2 -->") %}
-      {{ parts2 | first | safe }}
-      <figure class="prod-figure">
-        {% set art = page.extra.figure2 %}{% include "partials/product-art.html" %}
-        <figcaption>{{ page.extra.figure2_caption }}</figcaption>
-      </figure>
-      {{ parts2 | last | safe }}
-      {% else %}
+      {% endfor %}
+      {% endif %}
       {{ rest | safe }}
-      {% endif %}
     </div>
   </article>
 </div>

@@ -1,28 +1,55 @@
 +++
 title = "gale"
-description = "gale is the operating system of the PulseEngine platform, built from machine-checked parts: Zephyr's kernel primitives reimplemented in Rust with proofs on their source, and gust, a mini-OS whose drivers are WebAssembly components with Kani-proven logic, dissolved to native code behind a native seam of a few atoms. Dissolved gust code runs on real Cortex-M silicon today; MPU-isolated tenants and a hosted POSIX port are next."
+description = "gale is an OS core built from verified components that you use like a library: as drop-in Zephyr kernel primitives, as dissolved native code on bare-metal Cortex-M silicon, as WebAssembly in the browser, and hosted on Linux and macOS."
 weight = 2
 
 [extra]
-kind = "operating system"
+kind = "verified OS core"
 art = "gale"
-figure = "gale-dissolve"
-figure_caption = "The breadth node (v0.3.0): four driver components fused into one native object with no SRAM. Its only trusted imports are read32, write32 and poll."
-figure2 = "gale-containment"
-figure2_caption = "Renode model, not silicon. The same two-tenant image is built twice. With MPU regions programmed, tenant A's write into tenant B faults. In the control built without regions, the same write lands."
-card = "An OS built from verified components: Zephyr's kernel primitives in Rust with proofs on the source, and gust, whose drivers are WebAssembly dissolved to native code. Ten drivers verified, dissolved code measured on two silicon families."
+card = "One verified OS core, used four ways: drop-in Zephyr kernel primitives, dissolved native code on Cortex-M silicon, WebAssembly in the browser, and hosted on Linux and macOS."
 status = "Pre-1.0 (v0.10.0). Aimed at ASIL D, not certified."
 status_short = "Pre-1.0 · on silicon, ASIL D targeted, not certified"
+
+[[extra.figures]]
+art = "gale-four"
+caption = "One set of components, four ways to run. Zephyr and bare metal run gale's own code today; the browser runs gale's verified decision functions plus the kiln scheduler; the hosted port uses native stand-in tenants today."
+
+[[extra.figures]]
+art = "gale-dissolve"
+caption = "The breadth node (v0.3.0): four driver components fused into one native object with 0 bytes of data and bss. Its only trusted imports are read32, write32 and poll."
 +++
 
-## The vision
+## One verified OS, four ways to run
 
-An operating system built from verified components. Each driver and kernel
-service is written once as a WebAssembly component, its decision logic is
-machine-checked, and the whole node is dissolved to native code, so no
-runtime ships and the native code you must trust shrinks to a seam of a few
-atoms. The same components run in a browser, on a host and on a
-microcontroller.
+gale's components are written once in Rust, with their decision logic
+machine-checked, and compiled to whatever the target needs: Zephyr's C ABI,
+WebAssembly, or native code dissolved from WebAssembly. You take the parts you
+need, like a library. In gale's own terms that is three modes, primitives
+inside Zephyr, the OS itself on bare metal and a library OS on a host, and
+the browser is a fourth way to run the same core. Each leg below says which
+parts it runs today.
+
+<!-- product:figure:1 -->
+
+- **Zephyr, today.** gale's Rust primitives replace Zephyr's C kernel
+  primitives. With them in place, 146 of 147 upstream kernel test suites pass,
+  and the one failure fails upstream too
+  ([v0.9.0 notes](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md)).
+- **Bare metal, today.** Code dissolved by meld, loom and synth runs on
+  STM32F100 and STM32G474 silicon: the watchdog and ADC drivers, and a
+  benchmark kernel whose cycle counts were measured on the boards
+  ([silicon results](https://github.com/pulseengine/gale/tree/main/os/gust/silicon)).
+- **Browser, today.** A WebAssembly module of about 3.3 KB runs gale's
+  verified decision functions for semaphores, message queues, mutexes and
+  events, together with the kiln-async scheduler, which is not a verified gale
+  primitive ([try it](https://pulseengine.github.io/gale/),
+  [source](https://github.com/pulseengine/gale/tree/main/os/gust/browser)).
+- **Linux and macOS, today with stand-ins.** The POSIX port runs gust inside
+  one host process. Its two-tenant containment pair runs in CI on Linux
+  (x86-64 and aarch64) and macOS (arm64), with native stand-in tenants. Next:
+  the real dissolved object, and [zwinger](https://github.com/pulseengine/zwinger)
+  running its decision core as a tenant of gale's POSIX port (decided in
+  [gale#579](https://github.com/pulseengine/gale/issues/579)).
 
 ## Where gale is today
 
@@ -31,23 +58,25 @@ and synth transcodes them to native ARM code. On the breadth node, GPIO,
 timer, SPI and UART come out as a single object with 0 bytes of data and
 bss, and the only native code it imports is `read32`, `write32` and `poll`.
 
-<!-- product:figure -->
+<!-- product:figure:2 -->
 
 ### Today
 
-- **Ten verified thin-seam drivers**: GPIO, timer, SPI, I2C, CAN, ADC, DAC,
-  PWM, watchdog and DMA (as an ownership hand-off). Each has Kani harnesses on
-  its decision logic and a Renode gate that checks the register effects. DMA
+- **Ten thin-seam drivers at rivet status `verified`**: GPIO, timer, SPI,
+  I2C, CAN, ADC, DAC, PWM, watchdog and DMA (as an ownership hand-off). Each
+  has Kani harnesses on its decision logic and a Renode gate that checks the
+  register effects. DMA
   has its own three-atom seam: program, barrier and interrupt poll. Evidence:
   [`artifacts/gust_os_roadmap.yaml`](https://github.com/pulseengine/gale/blob/main/artifacts/gust_os_roadmap.yaml).
-- **Dissolved code on silicon, measured.** On an STM32F100 (Cortex-M3) the
-  dissolved `gust_mix` takes 45 cycles against native LLVM's 26, 1.73 times,
-  with identical results over its whole input range
-  ([RESULTS-f100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-f100.md)).
-  On an STM32G474 (Cortex-M4) the ratio is 2.00 to 2.21 times, also
-  bit-identical
+- **Dissolved code on silicon, measured.** The dissolved `gust_mix` returns
+  bit-identical results to native LLVM code over its input range [0,2047], and
+  costs more cycles. On an STM32G474 (Cortex-M4) it takes 42 cycles against
+  29, 1.448 times, with synth 0.40
   ([RESULTS-g474re](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-g474re.md)).
-  Both counts come from the DWT cycle counter.
+  On an STM32F100 (Cortex-M3) it took 45 against 26, 1.73 times, with synth
+  0.15 ([RESULTS-f100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-f100.md)).
+  The DWT cycle counter on the boards measured both; neither has been re-run
+  on the current synth pin.
 - **The dissolved watchdog drives real hardware.** The same dissolved driver
   object arms the hardware watchdog on both boards, and it resets them
   ([F100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-wdg-f100.md),
@@ -62,23 +91,13 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
   to unprivileged mode and writes toward tenant B's memory. With MPU regions
   programmed the write faults; in a control built without regions it lands. A
   required check runs this on a Renode Cortex-M3 model and another runs a
-  related probe on QEMU, each with a control that must fail. It also ran once
-  on NUCLEO-WB55RG silicon for
+  related probe on QEMU, each with a control that must fail. As a
+  demonstrator, it also ran on NUCLEO-WB55RG silicon for
   [v0.9.0](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md),
   without CI.
 - **A typed OS interface.** `gust:os` is a single capability world that apps
   import (time, log, task spawn and channels), at rivet status `verified`
-  (`REQ-OS-SYSCALL-001`).
-- **A POSIX port.** The same two-tenant containment pair runs as a process on
-  Linux (x86-64 and aarch64) and macOS (arm64) in CI, with native stand-in
-  tenants.
-- **Zephyr parity.** With gale's Rust primitives in place of Zephyr's C, 146 of
-  147 upstream kernel test suites pass, and the one failure fails upstream too
-  ([v0.9.0 notes](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md)).
-- **In a browser.** gale's components and the gust scheduler
-  [run in a browser tab](https://pulseengine.github.io/gale/).
-
-<!-- product:figure2 -->
+  and tested end to end on QEMU (`REQ-OS-SYSCALL-001`).
 
 ### Next
 
@@ -92,25 +111,28 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
 - An RT1176 target for the Pixhawk 6X-RT
   ([gale#572](https://github.com/pulseengine/gale/issues/572)).
 - An EL2 monitor port, with partition tables generated from one spar model
-  (proposed in [gale#574](https://github.com/pulseengine/gale/issues/574)).
-- Migratable tenants: replaceable tenants hosted on the device by a dissolved
-  kiln.
+  (decided in [gale#574](https://github.com/pulseengine/gale/issues/574)).
+- Migratable tenants: WebAssembly loaded at run time into an on-device kiln
+  interpreter, admitted only after a signature check (proposed,
+  `REQ-OS-RUNTIME-LOAD-001`).
 - gust 1.0: a signed multi-tenant OS on silicon (`REQ-OS-RELEASE-001`).
 
 ## Three things to remember
 
 1. **Drivers are verified WebAssembly dissolved to native code.** Their
-   decision logic is Kani-proven on the source, and the native part you must
-   trust is a few atoms.
+   decision logic is Kani-checked on the source. The hand-written native seam
+   is a few atoms; the generated native code is tested against the source,
+   not proven.
 2. **It runs on real silicon today, measured.** Cycle counts, watchdog resets
    and privilege faults come from physical STM32 boards, not only emulators.
-3. **The checks are built to fail.** gale's gates carry planted bad inputs
-   that must turn them red, and the claims ledger says exactly what is proven
+3. **The checks are built to fail.** gale's key gates carry planted bad
+   inputs that must turn them red, and the claims ledger says what is proven
    and what is tested.
 
-Proofs cover models and the stripped source, not every shipped byte; Renode
-results are evidence about the model, not silicon. What is proven and what is
-tested:
+Proofs are on the source and on abstract models, within a named trusted
+base; the dissolved native code is differentially tested, not proven
+equivalent; Renode results are evidence about the model, not silicon. What is
+proven and what is tested:
 [docs/safety/verification-honesty.md](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md).
 
 ## How it is built with PulseEngine
@@ -120,6 +142,7 @@ tested:
   [synth](https://github.com/pulseengine/synth) transcodes: the dissolve line
   that gust runs on.
 - **Proofs.** Verus contracts on the Rust source of the kernel primitives,
+  with a published trusted base,
   Rocq and Lean on abstract models, Kani on the driver decision cores.
 - **Traceability.** ASPICE V-model artifacts validated by
   [rivet](https://github.com/pulseengine/rivet), with a V-closure check in CI.
@@ -127,8 +150,10 @@ tested:
   and Lean proof jobs, an axiom audit of the compiled proof objects, a check
   that the claims ledger matches the measured trusted base, and the Renode and
   QEMU containment probes.
-- **Model.** Board facts live in a spar (AADL) target model, and the firmware
-  takes its peripheral addresses from the generated constants.
+- **Model.** Board facts live in a spar (AADL) target model. A CI gate stops
+  new peripheral addresses that bypass the model, the existing ones sit in a
+  ledger that can only shrink, and the watchdog firmware already takes its
+  addresses from the generated constants.
 - **Release.** v0.10.0 carries checksums signed keyless with cosign, a
   CycloneDX SBOM and a compliance report.
 

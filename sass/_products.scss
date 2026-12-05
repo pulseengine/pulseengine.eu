@@ -298,7 +298,31 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa .pa-obj        { fill: var(--area-soft); stroke: var(--area); stroke-width: 2; }
 .pa .pa-seam       { fill: var(--pa-mem); stroke: var(--pa-ktop); stroke-width: 1.6; }
 .pa .pa-txt--seam  { fill: var(--purple); font-size: 12px; font-weight: 600; }
+.pa .pa-pcb-top    { fill: #2f7d5a; }
+.pa .pa-pcb-l      { fill: #1d5a40; }
+.pa .pa-pcb-r      { fill: #256b4d; }
+.pa .pa-chip-top   { fill: #2a2f3d; stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-chip-l     { fill: #171a24; }
+.pa .pa-chip-r     { fill: #20242f; }
+.pa .pa-scr        { fill: var(--pa-mem); stroke: var(--area); stroke-width: 1.2; }
+.pa .pa-bar        { fill: var(--area-line); }
+.pa .pa-dot        { fill: var(--pa-wtop); }
+.pa .pa-kb         { fill: var(--pa-wl); opacity: 0.6; }
+.pa .pa-chip--today { fill: var(--area-soft); stroke: var(--green); stroke-width: 1.2; }
+.pa .pa-chip--next  { fill: var(--area-soft); stroke: var(--amber); stroke-width: 1.2; }
+.pa .pa-txt--chip  { font-size: 13px; font-weight: 700; fill: $text; letter-spacing: 0.08em; }
+.pa .pa-txt--ptitle { font-size: 17px; font-weight: 700; fill: $text; }
+.pa .pa-txt--psub  { font-size: 13px; fill: $text-dim; }
+.pa .pa-txt--chiplabel { font-size: 10px; font-weight: 600; fill: #e1e4ed; }
+.pa .pa-txt--wasm  { font-size: 12px; font-weight: 700; fill: var(--area); }
 .pa .pa-landed     { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
+
+// The four-ways panels (gale): four in a row, two by two on narrow screens.
+.pa-four {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.5rem;
+}
 
 // The containment figure: two panels side by side, stacked on narrow screens.
 .pa-pair {
