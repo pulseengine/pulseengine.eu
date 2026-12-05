@@ -23,8 +23,10 @@ v0.7.0 each release ships an evidence bundle.
 wohl watches a home. Sensor readings arrive at a hub, the hub passes them
 through six monitor components, and the monitors raise alerts. The hub runs
 on [relay](@/products/relay.md): it schedules, health-checks and stores through
-relay's cFS services and reads sensor data in relay's CCSDS format. The
-monitor cores are `no_std` and allocate no memory.
+relay's cFS services and reads sensor data in relay's CCSDS format. Four of
+the six Kani-checked monitor cores build on relay engines: the limit checker
+`relay-lc` in temperature, air quality and power, and `relay-to` in the alert
+dispatcher. The monitor cores are `no_std` and allocate no memory.
 
 | monitor | watches |
 |---|---|
