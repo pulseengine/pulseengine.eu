@@ -144,6 +144,12 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
                     "*(A figure illustrating this is on the HTML page.)*",
                 )
             });
+            // templates/products.html puts the product cards here; the twin
+            // lists the pages at its end instead.
+            let text = text.replace(
+                "<!-- products:cards -->",
+                "*(The product cards are listed under \"In this section\" below.)*",
+            );
             let mut b = format!("# {}\n\n", doc.title);
             if !doc.description.is_empty() {
                 b.push_str(&format!("> {}\n\n", one_line(&doc.description)));

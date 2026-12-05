@@ -1,20 +1,43 @@
 {% extends "base.html" %}
 {#
-  The products index (content/products/_index.md): one card per product page,
-  in `weight` order, each with its illustration, then the section's markdown.
-  The markdown ends with the integrator (jess) under `## The integrator
-  {#integrator}`; sass/_products.scss sets that paragraph smaller.
+  The products index (content/products/_index.md). The markdown body comes
+  first; a `<!-- product:figure:N -->` marker in it is replaced by the Nth entry
+  of `[[extra.figures]]` (as on product pages), and `<!-- products:cards -->`
+  by the cards: one per product page in `weight` order, then a smaller card
+  for each `[[extra.also]]` entry (a system without its own page here). The
+  markdown after the cards marker ends with the integrator (jess) under
+  `## The integrator {#integrator}`; sass/_products.scss sets that smaller.
 #}
 
 {% block title %}{{ section.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ section.description }}{% endblock %}
 
 {% block content %}
+{% set_global rest = section.content | safe %}
 <div class="container">
   <section class="page-section prod">
     <span class="prod__eyebrow">Products · built with PulseEngine</span>
     <h1 class="section-heading">{{ section.title }}</h1>
     <p class="prod__lede">{{ section.description }}</p>
+
+    <div class="blog-post__content">
+      {% if section.extra.figures %}
+      {% for fig in section.extra.figures %}
+      {% set marker = "<!-- product:figure:" ~ loop.index ~ " -->" %}
+      {% if rest is containing(pat=marker) %}
+      {% set parts = rest | split(pat=marker) %}
+      {{ parts | first | safe }}
+      <figure class="prod-figure">
+        {% set art = fig.art %}{% include "partials/product-art.html" %}
+        <figcaption>{{ fig.caption }}</figcaption>
+      </figure>
+      {% set_global rest = parts | last %}
+      {% endif %}
+      {% endfor %}
+      {% endif %}
+      {% set halves = rest | split(pat="<!-- products:cards -->") %}
+      {{ halves | first | safe }}
+    </div>
 
     <div class="prod-cards">
       {% for p in section.pages %}
@@ -29,9 +52,24 @@
       {% endfor %}
     </div>
 
-    <div class="blog-post__content">
-      {{ section.content | safe }}
+    {% if section.extra.also %}
+    <div class="prod-cards prod-cards--small">
+      {% for a in section.extra.also %}
+      <a class="prod-card prod-card--small" href="{{ a.url }}" rel="noopener">
+        <span class="prod-card__kind">{{ a.kind }}</span>
+        <h2 class="prod-card__name">{{ a.name }}</h2>
+        <p class="prod-card__does">{{ a.text }}</p>
+        <span class="prod-card__more">{{ a.more }} &rarr;</span>
+      </a>
+      {% endfor %}
     </div>
+    {% endif %}
+
+    {% if halves | length > 1 %}
+    <div class="blog-post__content">
+      {{ halves | last | safe }}
+    </div>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

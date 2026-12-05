@@ -200,6 +200,10 @@
 
 .prod .prod-card { color: inherit; }
 
+.prod-cards--small { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-top: -1rem; }
+.prod-card--small { padding-top: 0.9rem; border-top-width: 2px; }
+.prod-card--small .prod-card__name { font-size: 1.05rem; }
+
 .prod-card__art { margin: 0.6rem -0.6rem 0; }
 .prod-card__art svg.pa { height: 11rem; }
 
@@ -313,6 +317,7 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa .pa-txt--chip  { font-size: 13px; font-weight: 700; fill: $text; letter-spacing: 0.08em; }
 .pa .pa-txt--ptitle { font-size: 17px; font-weight: 700; fill: $text; }
 .pa .pa-txt--psub  { font-size: 13px; fill: $text-dim; }
+.pa .pa-txt--face  { font-size: 12px; font-weight: 700; fill: #1a2235; }
 .pa .pa-txt--chiplabel { font-size: 10px; font-weight: 600; fill: #e1e4ed; }
 .pa .pa-txt--wasm  { font-size: 12px; font-weight: 700; fill: var(--area); }
 .pa .pa-landed     { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
