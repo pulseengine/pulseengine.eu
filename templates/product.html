@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{#
+  One product page (content/products/<name>.md). The hero carries the
+  illustration named by `extra.art` (templates/partials/product-art.html picks it,
+  static SVG, coloured by sass/_products.scss). The page body is markdown; a
+  `<!-- product:figure -->` marker in it is replaced by the figure named in
+  `extra.figure`, so the markdown twin stays plain text.
+#}
+
+{% block title %}{{ page.title }} — Products — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+
+{% block content %}
+{% set content = page.content | safe %}
+<div class="container">
+  <article class="blog-post prod">
+    <header class="prod-hero">
+      <div class="prod-hero__text">
+        <a class="prod__eyebrow" href="{{ get_url(path='@/products/_index.md') }}">Products · {{ page.extra.kind }}</a>
+        <h1 class="blog-post__title">{{ page.title }}</h1>
+        <p class="prod__lede">{{ page.description }}</p>
+        <p class="prod__status"><strong>Status</strong> <span>{{ page.extra.status }}</span></p>
+      </div>
+      {% if page.extra.art %}
+      <div class="prod-hero__art">
+        {% set art = page.extra.art %}{% include "partials/product-art.html" %}
+      </div>
+      {% endif %}
+    </header>
+    <div class="blog-post__content">
+      {% if page.extra.figure and content is containing(pat="<!-- product:figure -->") %}
+      {% set parts = content | split(pat="<!-- product:figure -->") %}
+      {{ parts | first | safe }}
+      <figure class="prod-figure">
+        {% set art = page.extra.figure %}{% include "partials/product-art.html" %}
+        <figcaption>{{ page.extra.figure_caption }}</figcaption>
+      </figure>
+      {{ parts | last | safe }}
+      {% else %}
+      {{ content }}
+      {% endif %}
+    </div>
+  </article>
+</div>
+{% endblock %}

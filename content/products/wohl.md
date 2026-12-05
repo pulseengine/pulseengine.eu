@@ -1,0 +1,116 @@
++++
+title = "wohl"
+description = "Home supervision built from small, Kani-checked monitor components, for people who want a home system they can leave alone, with every release carrying evidence anyone can re-check."
+weight = 3
+
+[extra]
+kind = "home supervision"
+art = "wohl"
+card = "A home-supervision hub: six monitor components for leaks, temperature, air, doors, power and alerts, each Kani-checked. Its releases ship an evidence bundle that verifies offline."
+status = "Pre-1.0 (v0.7.0). The hub runs on Linux and macOS; sensor-node firmware is not released yet."
+status_short = "Pre-1.0 · hub released, sensor nodes not yet"
++++
+
+## What it is
+
+wohl watches a home. Sensor readings arrive as typed streams, a hub passes
+them through six monitor components, and the monitors raise alerts. The
+monitors are built on [relay](/products/relay/)'s stream components. Their
+cores are `no_std` and allocate no memory.
+
+| monitor | watches |
+|---|---|
+| water leak | leaks, alerted at once with no delay |
+| temperature | freezing and overheating |
+| air quality | CO2, PM2.5 and VOC |
+| door watch | doors and windows left open |
+| power meter | usage and anomalies |
+| alert dispatcher | de-duplicates, rate-limits and delivers alerts |
+
+## What it does today
+
+**A hub you can install.** `wohl-hub` is a long-running daemon that wires the
+six monitors together. Release tarballs cover Linux and macOS on aarch64 and
+x86-64. The install guide's primary path is a Raspberry Pi 4 or 5 with a
+systemd unit, and a Docker or Compose setup is the alternative.
+
+**A Matter seam.** A bridge translates wohl's alerts and sensor readings into
+Matter bridged-endpoint attributes. The release ships it as a composed
+WebAssembly component.
+
+**Evidence anyone can re-check.** v0.7.0 (13 November 2026) ships an evidence
+bundle with the rivet trace, the witness MC/DC report and the sigil
+attestation. One command verifies it offline, with the `wsc` binary from a
+sigil release. The release notes also state
+what would prove the release wrong: the bundle failing its own check, a red
+control passing, or a Kani harness that proves its property only under an
+undocumented narrowing assumption.
+
+**Not yet.** The architecture includes sensor-node firmware for ESP32-C3 and
+STM32G0 boards. None of it is released. The draft plan for v0.8.0 brings the
+first microcontroller image, a door sensor, and runs it on an emulated target
+in Renode. The plan states that an emulated run is not hardware evidence.
+
+## How it is built with PulseEngine
+
+- **Kani on every monitor.** Each of the seven engines has its own required
+  Kani check: the six monitors plus the update (OTA) engine.
+- **Verus where it matters most.** The alert dispatcher's de-duplication and
+  rate-limit invariants are proven in Verus, and a conformance test ties the
+  proof to the engine code.
+- **Tests and fuzzing.** proptest suites, a cargo-fuzz smoke run on every
+  change and a nightly fuzz job.
+- **The Matter seam, checked twice.**
+  [witness](https://github.com/pulseengine/witness) measures its MC/DC coverage,
+  and [scry](https://github.com/pulseengine/scry) runs a sound static analysis
+  of it.
+- **A ledger of assumptions.** A required check counts every input-narrowing
+  assumption in the harnesses and proofs, and fails if the count grows.
+- **Traceability and models.** ASPICE artifacts validated by
+  [rivet](https://github.com/pulseengine/rivet), a rivet-driven verification
+  gate, and an AADL model of the firmware, the hardware nodes and the home
+  topology in `spar/`.
+- **Supply chain.** [sigil](https://github.com/pulseengine/sigil) signs the
+  composed component in CI. Releases carry checksums signed keyless with
+  cosign and a CycloneDX SBOM.
+- **Gates.** `main` has 21 required checks. The nightly fuzz job is not one
+  of them.
+
+## Evidence
+
+- The compliance report for v0.7.0: browse it from the
+  [reports page](@/reports/_index.md), or download the
+  [archive](https://github.com/pulseengine/wohl/releases/download/v0.7.0/wohl-v0.7.0-compliance-report.tar.gz)
+  from the release.
+- The release: [v0.7.0](https://github.com/pulseengine/wohl/releases/tag/v0.7.0),
+  with the evidence bundle, the compliance report, the SBOM, signed checksums
+  and the verify commands.
+- The workflows: [CI](https://github.com/pulseengine/wohl/actions/workflows/ci.yml),
+  the [verification gate](https://github.com/pulseengine/wohl/actions/workflows/verification-gate.yml),
+  [witness MC/DC](https://github.com/pulseengine/wohl/actions/workflows/witness-gate.yml),
+  [scry](https://github.com/pulseengine/wohl/actions/workflows/scry-gate.yml)
+  and the [nightly fuzz](https://github.com/pulseengine/wohl/actions/workflows/nightly-fuzz.yml).
+- The trace: the [ASPICE artifacts](https://github.com/pulseengine/wohl/tree/main/artifacts).
+- What comes next: the [v0.8.0 plan](https://github.com/pulseengine/wohl/blob/main/docs/releases/v0.8.0-plan.md)
+  (draft).
+
+## Try it
+
+Download a release tarball and verify its checksums, then follow the
+[install guide](https://github.com/pulseengine/wohl/blob/main/docs/INSTALL.md):
+put a `wohl.toml` in `/etc/wohl/` and enable the systemd unit. To build from
+source:
+
+```sh
+git clone https://github.com/pulseengine/wohl
+git clone https://github.com/pulseengine/relay    # path dependency, cloned next to wohl
+git clone https://github.com/pulseengine/rivet    # path dependency, cloned next to wohl
+cd wohl
+cargo test --workspace
+cargo kani -p wohl-leak                           # one monitor's proofs
+```
+
+## Status
+
+Pre-1.0 and work in progress: the latest release is v0.7.0. The hub is
+released; the sensor-node firmware is not.

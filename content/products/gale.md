@@ -1,0 +1,164 @@
++++
+title = "gale"
+description = "Rust reimplementations of the Zephyr RTOS kernel primitives, with machine-checked proofs on parts of the source, for embedded engineers who need to know exactly what is proven and what is only tested."
+weight = 2
+
+[extra]
+kind = "RTOS kernel"
+art = "gale"
+figure = "gale-containment"
+figure_caption = "Renode model, not silicon. The same two-tenant image is built twice. With MPU regions programmed, tenant A's write into tenant B faults. In the control built without regions, the same write lands."
+card = "Zephyr kernel primitives rewritten in Rust, with Verus contracts on the source. gust, its smallest OS, keeps two unprivileged tenants apart on a Renode Cortex-M model."
+status = "Pre-1.0 (v0.10.0). Aimed at ASIL D, not certified."
+status_short = "Pre-1.0 · ASIL D targeted, not certified"
++++
+
+## What it is
+
+gale rewrites the Zephyr RTOS kernel primitives in Rust: semaphores, mutexes,
+condition variables, message queues, pipes, timers, memory slabs, the
+scheduler and more, in 39 modules. They build into Zephyr in place of the C
+originals. The same primitives also compile to WebAssembly and are then
+dissolved to native code, so no runtime ships. That line is **gust**, gale's
+smallest operating system: a tiny native shim that owns memory-mapped I/O and
+interrupts, with everything else built from WebAssembly.
+
+## What it does today
+
+**Zephyr's own tests.** With gale replacing the C code, the upstream Zephyr
+kernel test suites run on QEMU (Cortex-M3, and MPS2/AN385 with an MPU). Its
+semaphore tests run in Renode on three boards: Cortex-M4F, Cortex-M33 and
+Cortex-R5.
+
+**The smallest end-to-end system: two tenants, one kernel.** On a Renode 1.17.0
+Cortex-M3 model, gust runs a two-tenant WebAssembly module that synth has
+transcoded to native code. Both tenants run unprivileged, behind MPU regions
+that gale's partition switch programs; the switch's decision logic carries
+Verus contracts. Tenant A then issues a write aimed at tenant B's memory. With
+the regions programmed, the write takes a MemManage fault and the image
+reports `0x600D1145`. The negative control is the same image built without
+regions. There the write lands in B, and the image reports `0xBADD1145`. CI
+builds both arms and holds them to these recorded words on every run.
+
+<!-- product:figure -->
+
+**What that run is evidence of.** Renode is evidence about the model, not
+about silicon. gale records where the model differs: Renode enforces the MPU
+for unprivileged accesses but ignores the bit that governs privileged ones,
+which is one reason the tenants drop privilege first. The bare-metal port declares
+fault containment, not authority containment. A tenant cannot write outside
+its regions, but it can still make every request the port exposes to it.
+
+**The same check, three more ways.**
+
+- On QEMU, a required check runs an MPU fault probe next to a planted control
+  that grants the denied range. The control has to fall through, so a check
+  that cannot fail would show.
+- The POSIX port runs the same containment pair on Linux (x86-64 and aarch64)
+  and macOS (arm64). It uses page protection and native stand-in tenants, not
+  the dissolved object.
+- On silicon, dissolved code already runs on two boards, an STM32F100 and a
+  NUCLEO-G474RE, and the MPU fault probe has run on the G474RE. The two-tenant
+  containment demo has not run on silicon yet.
+
+**In a browser.** gale's components and the gust scheduler also
+[run in a browser tab](https://pulseengine.github.io/gale/), as WebAssembly.
+
+**Coming:** a tenant printing over UART on Renode, a one-command script that
+runs the minimal system, the POSIX port running the real dissolved object, and
+containment on silicon.
+
+## What the proofs cover, and what they do not
+
+The proofs are on the **source**. gale's
+[claims ledger](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md)
+sets out the full scope. In short:
+
+- **Verus (SMT)** checks contracts on the Rust source of 39 modules. Verus
+  trusts the contract of a function marked `external_body` without checking
+  its body. There are 135 `external_body` functions and 2 `assume_specification`
+  items in its trusted base. Five modules (ipc, net_buf, pm, mmu and usage) are
+  entirely `external_body`, so nothing in them is checked. The job does not run
+  with `--no-cheating`.
+- **Rocq** proves invariants of 10 hand-written abstract models with no
+  admitted steps. These models are not connected to the Rust code. Three
+  further files (scheduler, poll and thread lifecycle) hold 64 `Admitted`
+  statements.
+- **Lean** covers scheduling theory: the rate-monotonic bound, the priority
+  ceiling protocol and priority-queue ordering. It does not prove the
+  implementation.
+- **Kani** model-checks bounded harnesses. Most kernel harnesses hold only up
+  to the bound they assume.
+- **One property on three tracks.** The gust executor never loses a wakeup.
+  This is proven by Verus on the source and by Rocq on a model, and
+  model-checked by Kani on the executable loop.
+- **The shipped native code is tested, not proven.** Code dissolved by
+  meld, loom and synth is checked against a reference WebAssembly semantics by
+  differential tests. No proof shows that dissolving preserves the source's
+  semantics.
+
+gale is aimed at ASIL D. It is not certified.
+
+## How it is built with PulseEngine
+
+- **Pipeline.** [meld](https://github.com/pulseengine/meld) fuses the
+  components, [loom](https://github.com/pulseengine/loom) optimizes them and
+  [synth](https://github.com/pulseengine/synth) transcodes them to native ARM
+  code: the dissolve line that gust runs on.
+- **Traceability.** ASPICE V-model artifacts validated by
+  [rivet](https://github.com/pulseengine/rivet), with a V-closure check in CI.
+- **Gates.** 31 required checks on `main`. They include the Verus, Kani, Rocq
+  and Lean proof jobs and an axiom audit that reads the compiled proof objects.
+  One check fails when a Rocq proof is merely stated, and another when the
+  claims ledger stops matching the measured trusted base. Others run the
+  Renode and QEMU containment arms above.
+- **Model.** Every committed AADL model must parse with the pinned
+  [spar](https://github.com/pulseengine/spar).
+- **Release.** v0.10.0 carries checksums signed keyless with cosign, a
+  CycloneDX SBOM and a compliance report.
+
+## Evidence
+
+- The scope of every claim: the
+  [claims ledger](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md),
+  and the trusted base as machine-readable
+  [JSON](https://pulseengine.github.io/gale/trusted-base.json).
+- The compliance report for v0.10.0: browse it from the
+  [reports page](@/reports/_index.md), or download the
+  [archive](https://github.com/pulseengine/gale/releases/download/v0.10.0/gale-v0.10.0-compliance-report.tar.gz)
+  from the release.
+- The proof jobs: the [Formal Verification](https://github.com/pulseengine/gale/actions/workflows/formal-verification.yml)
+  workflow.
+- The two-tenant run: the [recorded verdict words](https://github.com/pulseengine/gale/blob/main/os/gust/renode-test/two_tenant.expected),
+  the [image source](https://github.com/pulseengine/gale/blob/main/os/gust/src/bin/gust_two_tenant.rs),
+  and the [gust Renode workflow](https://github.com/pulseengine/gale/actions/workflows/gust-renode.yml)
+  that runs both arms.
+- The QEMU probe and its planted control: the
+  [kill-criteria workflow](https://github.com/pulseengine/gale/actions/workflows/kill-criteria.yml).
+  The POSIX pair: the [gust hosted workflow](https://github.com/pulseengine/gale/actions/workflows/gust-hosted.yml).
+- What each port declares:
+  [bare metal](https://github.com/pulseengine/gale/blob/main/ports/host/baremetal/platform.toml)
+  and [POSIX](https://github.com/pulseengine/gale/blob/main/ports/host/posix/platform.toml).
+- On silicon: the [MPU probe on the G474RE](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-iso-fault-g474re.md)
+  and the [cycle benchmarks](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/README.md).
+- On this site: the [gale docs](@/docs/gale/_index.md) and
+  [Dissolving the OS](@/blog/2026-07-08-dissolving-the-os.md).
+
+## Try it
+
+```sh
+git clone https://github.com/pulseengine/gale
+cd gale
+cargo test                            # the primitives, without Verus
+cargo xtask hosted two-tenant --result two-tenant.json    # the POSIX containment pair
+```
+
+The Renode two-tenant run is `drivers/run-two-tenant.sh`. It needs
+`renode-test` on `PATH` and the synth version pinned through varve. The proofs
+need Bazel and Nix: `bazel test //:verus_test`. The fastest look needs no
+install at all: the [browser demo](https://pulseengine.github.io/gale/).
+
+## Status
+
+Pre-1.0 and work in progress: the latest release is v0.10.0
+(30 September 2026). gale is aimed at ASIL D and is not certified.
