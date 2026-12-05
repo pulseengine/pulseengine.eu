@@ -26,44 +26,46 @@ attitude control, an ADRC inner loop and a mixer.
 
 **A one-hour hover hold, checked every night.** Requirement
 `SWREQ-FALCON-ENDURANCE-P01` says that, commanded to hold a position on the
-reference Gazebo plant, falcon keeps the vehicle within 1.0 m horizontally
-and 0.5 m vertically of the setpoint for at least 3600 s. This has to hold for
-both the native binary and the WebAssembly component. Today the nightly job
-enforces the vertical bound on the native path only.
+reference Gazebo plant, falcon keeps the vehicle within 1.0 m horizontally and
+0.5 m vertically of the setpoint for at least 3600 s. This has to hold for
+both the native binary and the WebAssembly component. Both paths are held to
+the horizontal bound and to a final vertical error under 0.5 m; the
+steady-state vertical RMS check runs on the native path only.
 
-The scheduled soak job flies both paths in Gazebo Harmonic. It fails a path
-if the horizontal error, final or peak, reaches 1.0 m, or if its longest hold
-is under 3600 s. It checks vertical error, final and steady-state RMS under
-0.5 m, on the native path only. In the run of 4 December 2026 both paths held
-for the full hour. The WebAssembly path finished 0.020 m from its launch
-point, with a peak of 0.056 m over the run.
+The scheduled soak job flies both paths in Gazebo Harmonic. It fails a path if
+the horizontal error, final or peak, reaches 1.0 m, or if its longest hold is
+under 3600 s, or if its final vertical error reaches 0.5 m. On the native
+path it also fails if the steady-state vertical RMS error reaches 0.5 m. In the run
+of 4 December 2026 both paths held for the full hour. The WebAssembly path
+finished 0.020 m from its launch point, with a peak of 0.056 m over the run.
 
 **Missions in simulation.** falcon flies autonomous waypoint missions in
 Gazebo Harmonic software-in-the-loop. The same `no_std` code sits behind a
-hardware-abstraction seam (`FlightBackend`). The seam has three backends: a simulator, sensor
-drivers on standard embedded-hal async traits (ESC and battery on relay's own
-HAL traits), tested off-hardware, and a hardware-in-the-loop link tested in
-loopback. The code also builds for an emulated Cortex-M (STM32H743). It has
-been hardened against effects a clean simulation hides: wind, drag, IMU bias
-drift, noisy or intermittent GNSS, barometer fusion and battery drain, each
-with its own CI-gated test.
+hardware-abstraction seam (`FlightBackend`). The seam has three backends: a
+simulator, sensor drivers on standard embedded-hal async traits (ESC and
+battery on relay's own HAL traits), tested off-hardware, and a
+hardware-in-the-loop link tested in loopback. The code also builds for an
+emulated Cortex-M (STM32H743). It has been hardened against effects a clean
+simulation hides: wind, drag, IMU bias drift, noisy or intermittent GNSS,
+barometer fusion and battery drain, each with its own CI-gated test.
 
 **The latest release**, falcon-v1.143.0 (27 November 2026), is a cleanup
-release. All 22 artifacts scoped to it reached rivet status `verified`,
-meaning the executed steps of their verifiers passed. The release notes list
-the gaps. The release includes relay-sec, which authenticates each frame with
-Ascon-AEAD128 and derives session keys with X25519. MAVLink2 frames that set
-an incompatibility flag are rejected until signing exists.
+release. All 22 artifacts scoped to it reached rivet status `verified`; the
+release notes list the gaps. The release includes relay-sec, which
+authenticates each frame with Ascon-AEAD128 and derives session keys with
+X25519. MAVLink2 frames that set an incompatibility flag are rejected until
+signing exists.
 
 **What it does not do yet.** It has not flown on hardware. The control gains
 are tuned in simulation. The math library behind `relay-math` is not
 qualified. The worst-case timing proof composes declared per-stage budgets,
-not cycle counts measured on a Cortex-M7. MC/DC on the shipped flight component is not measured yet
+not cycle counts measured on a Cortex-M7. MC/DC on the shipped flight
+component is not measured yet
 ([relay#145](https://github.com/pulseengine/relay/issues/145)). witness, the
 MC/DC coverage tool, cannot yet drive async stream exports
 ([witness#107](https://github.com/pulseengine/witness/issues/107)). The
-control cascade has no Verus target, and the estimator is property-tested,
-not proven.
+control cascade has no Verus target, and the estimator is property-tested, not
+proven.
 
 ## How it is built with PulseEngine
 
@@ -82,12 +84,14 @@ not proven.
   artifacts only, and some verifiers, including the cFS ports, have no runnable
   steps yet.
 - **Proofs on specific properties.** Verus contracts on the cFS mission-layer
-  crates. The proofs are on the Verus source; the shipped crates are stripped
-  copies, and a strip check keeps them in step with that source. Kani bounded
-  model checking covers their engines. Rocq models cover the scheduler,
-  stored-command, limit-checker, health-and-safety and CFDP engines, and the
-  sine and cosine approximations. Lean covers the Lyapunov stability algebra
-  and the composition of worst-case timing.
+  crates. The proofs are on the Verus source. The shipped crates are hand-kept
+  mirrors of it; a strip check holds 3 of the 16 engine mirrors (relay-ci,
+  relay-mm and relay-to) to that source, and the rest still differ. Kani
+  bounded model checking covers their engines. Rocq proves properties of
+  hand-written models of the scheduler, stored-command, limit-checker,
+  health-and-safety and CFDP engines, and of the sine and cosine
+  approximations, not of the Rust code. Lean covers the Lyapunov stability
+  algebra and the composition of worst-case timing.
 - **Gates.** `main` merges through a merge queue. Its 13 required checks
   include tests on Linux, macOS and Windows, the Kani and Verus gates, a
   Gazebo software-in-the-loop run, closed-loop Monte-Carlo campaigns and the
@@ -103,21 +107,28 @@ not proven.
   [SWREQ-FALCON-ENDURANCE-P01](https://github.com/pulseengine/relay/blob/main/artifacts/swreq/SWREQ-FALCON-ENDURANCE-P01.yaml),
   and its verification artifact,
   [FV-FALCON-ENDURANCE-001](https://github.com/pulseengine/relay/blob/main/artifacts/verification/FV-FALCON-ENDURANCE-001.yaml).
-- The nightly soak: [all runs](https://github.com/pulseengine/relay/actions/workflows/soak.yml),
-  and the [run of 4 December 2026](https://github.com/pulseengine/relay/actions/runs/47264751013)
-  cited above.
+- The nightly soak: [all
+  runs](https://github.com/pulseengine/relay/actions/workflows/soak.yml), and
+  the [run of 4 December
+  2026](https://github.com/pulseengine/relay/actions/runs/47264751013) cited
+  above.
 - The release:
   [falcon-v1.143.0](https://github.com/pulseengine/relay/releases/tag/falcon-v1.143.0),
   with its rivet snapshot, SBOM and signed checksums.
-- The capability and gap matrix:
-  [v1.0 practical-readiness dossier](https://github.com/pulseengine/relay/blob/main/docs/dossier/v1.0-practical-readiness.md).
-- The proofs: [`proofs/`](https://github.com/pulseengine/relay/tree/main/proofs),
-  the per-engine [verification crosswalk](https://github.com/pulseengine/relay/blob/main/docs/VERIFICATION-CHAIN.md),
-  and the [Verus](https://github.com/pulseengine/relay/actions/workflows/verus.yml),
+- The capability and gap matrix: [v1.0 practical-readiness
+  dossier](https://github.com/pulseengine/relay/blob/main/docs/dossier/v1.0-practical-readiness.md).
+- The proofs:
+  [`proofs/`](https://github.com/pulseengine/relay/tree/main/proofs), the
+  per-engine [verification
+  crosswalk](https://github.com/pulseengine/relay/blob/main/docs/VERIFICATION-CHAIN.md),
+  and the
+  [Verus](https://github.com/pulseengine/relay/actions/workflows/verus.yml),
   [Kani](https://github.com/pulseengine/relay/actions/workflows/kani.yml),
   [Rocq](https://github.com/pulseengine/relay/actions/workflows/rocq.yml) and
-  [Lean](https://github.com/pulseengine/relay/actions/workflows/lean.yml) workflows.
-- The background: [Overdoing the verification chain](@/blog/2026-04-29-overdoing-the-verification-chain.md).
+  [Lean](https://github.com/pulseengine/relay/actions/workflows/lean.yml)
+  workflows.
+- The background: [Overdoing the verification
+  chain](@/blog/2026-04-29-overdoing-the-verification-chain.md).
 
 ## Try it
 

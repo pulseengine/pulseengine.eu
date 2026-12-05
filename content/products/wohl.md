@@ -58,7 +58,8 @@ Renode. The plan states that an emulated run is not hardware evidence.
   Kani check: the six monitors plus the update (OTA) engine.
 - **Verus on a model.** The alert dispatcher's de-duplication and rate-limit
   invariants are proven in Verus on a model of its state machine. A property
-  test checks, on random call sequences, that the engine and that model agree.
+  test checks, on random call sequences, that the engine agrees with a
+  hand-written executable copy of that model.
 - **Tests and fuzzing.** proptest suites, a cargo-fuzz smoke run on every
   change and a nightly fuzz job (advisory, not a required check).
 - **The Matter seam, checked twice.**
@@ -105,7 +106,7 @@ source:
 ```sh
 git clone https://github.com/pulseengine/wohl
 git clone https://github.com/pulseengine/relay    # path dependency, cloned next to wohl
-git clone https://github.com/pulseengine/rivet    # path dependency, cloned next to wohl
+git clone https://github.com/pulseengine/rivet    # only for rivet validate; not needed to build
 # use the relay commit pinned as RELAY_REF in wohl's ci.yml
 cd wohl
 cargo test --workspace
