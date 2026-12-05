@@ -318,6 +318,8 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa .pa-txt--ptitle { font-size: 17px; font-weight: 700; fill: $text; }
 .pa .pa-txt--psub  { font-size: 13px; fill: $text-dim; }
 .pa .pa-txt--face  { font-size: 12px; font-weight: 700; fill: #1a2235; }
+.pa .pa-spine      { fill: var(--area-soft); stroke: var(--cyan); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.pa .pa-txt--spine { font-size: 13px; font-weight: 700; fill: var(--cyan); letter-spacing: 0.04em; }
 .pa .pa-txt--chiplabel { font-size: 10px; font-weight: 600; fill: #e1e4ed; }
 .pa .pa-txt--wasm  { font-size: 12px; font-weight: 700; fill: var(--area); }
 .pa .pa-landed     { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
