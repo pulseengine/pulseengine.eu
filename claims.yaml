@@ -1768,7 +1768,7 @@ claims:
         pattern: '\{\{ tile\.(?:value|source_date|spark\.points) \}\}'
         glob: ['templates/partials/evidence-panel.html']
         min: 4
-      # The homepage hero must actually include it.
+      # The home page must actually include it (in its Qualification section).
       - kind: count-min
         pattern: '\{% include "partials/evidence-panel\.html" %\}'
         glob: ['templates/index.html']
@@ -1834,6 +1834,35 @@ claims:
         pattern: '\{% <tstat key="[a-z-]+"'
         glob: ['templates/adopt.html']
         min: 10
+      # Extended to the home page (site rework, track A): the same rule for its
+      # template and its content file, heading tag names exempt. Copy that needs
+      # a digit (product text, commands, standard names) lives in data/home.toml,
+      # which may not carry a fraction or a percentage, the shapes a measured
+      # figure takes. The Qualification section renders the panel above (the
+      # include check), the escapes from docs/incidents/run.json and each
+      # measured North Star objective from its data file.
+      - kind: count-max
+        pattern: '(?<!<h)(?<!/h)\d'
+        glob: ['content/_index.md', 'templates/index.html']
+        max: 0
+      - kind: count-max
+        pattern: '\d\s*/\s*\d|\d\s*%'
+        glob: ['data/home.toml']
+        max: 0
+      - kind: count-min
+        pattern: 'load_data\(path="(data/home\.toml|docs/incidents/run\.json|data/north-star\.toml|data/north-star/" ~ o\.id ~ "\.json)"'
+        glob: ['templates/index.html']
+        min: 4
+      - kind: count-min
+        pattern: '\{\{ (h\.escape\.k|h\.escape\.n|m\.value|m\.of) \}\}'
+        glob: ['templates/index.html']
+        min: 4
+      # The hero's counters count the animation's own packets. The page must
+      # say so next to them, and point at the measured figures.
+      - kind: count-min
+        pattern: 'illustrative animation, not live data · <a href="#qualification">measured figures below</a>'
+        glob: ['templates/index.html']
+        min: 1
 
   # ── Factory notice: one schema, read by the script that writes it ───────────
   # Unattended agents report into warte and a local store. Two copies of the

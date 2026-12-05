@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+  Renders the home page world once, as a still, for the poster image.
+  scripts/render-home-poster.sh opens this file in headless Chrome at the
+  poster's size, screenshots it with a transparent background, and reads the
+  label positions it logs to the console. It uses the same vendored three.js and
+  the same static/home-world.js as the page, in poster mode (one frame,
+  deterministic), so the poster matches the first live frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>world poster</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #host { position: absolute; left: 0; top: 0; }
+  #out { display: none; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<pre id="out"></pre>
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  const three = params.get('three');
+  // An explicit size: headless Chrome's viewport is smaller than its window,
+  // so the script opens a taller window and crops the screenshot to this box.
+  const host = document.getElementById('host');
+  host.style.width = params.get('w') + 'px';
+  host.style.height = params.get('h') + 'px';
+  const T = await import(three);
+  const { createWorld } = await import('../../static/home-world.js');
+  const ctl = createWorld(T, host, { poster: true });
+  const pos = ctl.labelPositions();
+  const pct = {};
+  for (const k in pos) pct[k] = [(pos[k].x * 100).toFixed(1) + '%', (pos[k].y * 100).toFixed(1) + '%'];
+  document.getElementById('out').textContent = JSON.stringify(pct);
+  pct.size = [host.clientWidth, host.clientHeight];
+  console.log('POSTER-LABELS ' + JSON.stringify(pct));
+</script>
+</body>
+</html>

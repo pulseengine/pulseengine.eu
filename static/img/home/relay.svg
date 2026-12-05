@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- relay: a quadcopter over a figure-eight flight path -->
+  <path d="M60 95c0-30 60-30 100 0s100 30 100 0-60-30-100 0-100 30-100 0z" stroke="#14b8a6" stroke-width="2" stroke-dasharray="5 6" opacity=".7"/>
+  <g transform="translate(160 62)" stroke="#14b8a6" stroke-width="3">
+    <path d="M-34 -16 34 16M34 -16 -34 16"/>
+    <ellipse cx="-38" cy="-18" rx="17" ry="5"/>
+    <ellipse cx="38" cy="-18" rx="17" ry="5"/>
+    <ellipse cx="-38" cy="18" rx="17" ry="5"/>
+    <ellipse cx="38" cy="18" rx="17" ry="5"/>
+    <rect x="-11" y="-8" width="22" height="16" rx="4" fill="#14b8a6" fill-opacity=".25"/>
+  </g>
+</svg>
