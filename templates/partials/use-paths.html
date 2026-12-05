@@ -1,0 +1,42 @@
+{#
+  How to use: three entry points by goal, included only by
+  templates/adopt.html. Each says what you get, where to start and the tool's status. The
+  status badges come from static/layers.json through components/tstat.html,
+  so this partial holds no digit (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES).
+#}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+{% set gh = "https://github.com/pulseengine/" %}
+<section class="use" aria-labelledby="use-h">
+  <h2 class="use__h" id="use-h">How to use it</h2>
+  <p class="use__lead">Start from the problem you have. Each tool runs on its own.</p>
+  <div class="use__grid">
+    <article class="use__path use__path--trace">
+      <h3 class="use__goal">Trace requirements to tests</h3>
+      <p class="use__get">Requirements, design decisions and tests as typed artifacts in git, and a build that fails on a broken link.</p>
+      <p class="use__start"><a href="{{ get_url(path='@/adopt.md') }}#rivet-path">Fifteen minutes with rivet &rarr;</a></p>
+      <ul class="use__tools">
+        <li><a href="{{ gh }}rivet" rel="noopener">rivet</a> {% <tstat key="rivet"> %}{% </tstat> %}</li>
+      </ul>
+    </article>
+    <article class="use__path use__path--wasm">
+      <h3 class="use__goal">Fuse, optimize and sign WebAssembly components</h3>
+      <p class="use__get">Many components fused into one module, an optimizer that keeps a changed function only when it is proven equivalent within its model or kept for a reason its trust ledger lists, and a signature with provenance on the result.</p>
+      <p class="use__start"><a href="{{ gh }}meld#quick-start" rel="noopener">Start with meld's quick start &rarr;</a></p>
+      <ul class="use__tools">
+        <li><a href="{{ gh }}meld" rel="noopener">meld</a> {% <tstat key="meld"> %}{% </tstat> %}</li>
+        <li><a href="{{ gh }}loom" rel="noopener">loom</a> {% <tstat key="loom"> %}{% </tstat> %}</li>
+        <li><a href="{{ gh }}sigil" rel="noopener">sigil</a> {% <tstat key="wsc"> %}{% </tstat> %}</li>
+      </ul>
+    </article>
+    <article class="use__path use__path--gate">
+      <h3 class="use__goal">Check that your CI gates can fail</h3>
+      <p class="use__get">Each check runs against a planted bad input it must reject; a check that stays green fails the run.</p>
+      <p class="use__start"><a href="{{ gh }}plant#quick-start" rel="noopener">Start with plant's quick start &rarr;</a></p>
+      <ul class="use__tools">
+        <li><a href="{{ gh }}plant" rel="noopener">plant</a> {% <tstat key="plant" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</li>
+        <li><a href="{{ gh }}jig" rel="noopener">jig</a> {% <tstat key="jig" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</li>
+        <li><a href="{{ gh }}sieve" rel="noopener">sieve</a> {% <tstat key="sieve" fallback="pre-release on GitHub, not in the varve layer yet"> %}{% </tstat> %}</li>
+      </ul>
+    </article>
+  </div>
+</section>

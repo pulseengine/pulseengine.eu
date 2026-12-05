@@ -1,0 +1,99 @@
+// ─── Run it yourself (templates/adopt.html) ──────────────────────────
+//
+// The adopt template, the use-paths partial and the tstat component may not
+// carry typed figures (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES), so
+// their styles live here. Built on the live tokens, so the light theme follows.
+
+// How to use it: three entry points by goal (templates/partials/use-paths.html).
+.use {
+  margin: 1.5rem 0 2rem;
+  text-align: left;
+}
+
+.blog-post__content .use__h {
+  font-size: 1.3rem;
+  margin: 0 0 0.3rem;
+  color: $text;
+}
+
+.blog-post__content .use__lead {
+  margin: 0 0 1rem;
+  color: $text-dim;
+}
+
+.use__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+
+.use__path {
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-top: 3px solid var(--path, #{$accent});
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.use__path--trace { --path: #{$amber}; }
+.use__path--wasm  { --path: #{$accent}; }
+.use__path--gate  { --path: #{$green}; }
+
+.blog-post__content .use__goal {
+  font-size: 1rem;
+  margin: 0;
+  color: $text;
+}
+
+.blog-post__content .use__get,
+.blog-post__content .use__start {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: $text-dim;
+}
+
+.use__start a { color: $accent; text-decoration: none; }
+
+.blog-post__content .use__tools {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0.4rem 0 0;
+  border-top: 1px solid $border-subtle;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+
+  li { margin: 0; }
+  a { font-family: $font-mono; color: $text; text-decoration: none; }
+}
+
+// Status badge (templates/components/tstat.html).
+.tstat {
+  display: inline-block;
+  font-family: $font-mono;
+  font-size: 0.72rem;
+  color: $text-faint;
+  overflow-wrap: anywhere;
+}
+
+.tstat--pinned { color: $text-dim; }
+
+// The per-tool status table scrolls inside itself on a narrow screen instead of
+// widening the page.
+.tstat-table {
+  overflow-x: auto;
+  margin: 1rem 0 0.5rem;
+
+  table { min-width: 34rem; }
+  td:first-child a { font-family: $font-mono; }
+}
+
+.blog-post__content .tstat-src {
+  font-size: 0.8rem;
+  color: $text-faint;
+}

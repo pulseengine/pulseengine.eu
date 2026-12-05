@@ -197,6 +197,7 @@ component nobody uses, and one the guide invents fails the build.
 | `poster(src, caption)` | Inlines an SVG from `static/` so it zooms on click, with a link to the file on its own | `{% <poster src="factory-poster.svg" caption="..."> %}{% </poster> %}` |
 | `tree(root, parts)` | ASCII-art directory tree | `{% <tree root="crates"> %}...{% </tree> %}` |
 | `factory_views` | The factory views panel; takes no arguments | `{{< factory_views />}}` |
+| `tstat(key, fallback)` | A tool's status badge (version, pre-1.0, varve layer) read from `static/layers.json`; for templates, not posts, since the markdown twins do not render it | `{% <tstat key="rivet"> %}{% </tstat> %}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
 
 There is no `pipeline` component. The pipeline SVG lives in the page templates
