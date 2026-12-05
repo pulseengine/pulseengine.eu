@@ -295,6 +295,9 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa .pa-arrow--bad { stroke: var(--red); }
 .pa .pa-arrowhead--bad { fill: var(--red); }
 .pa .pa-burst      { fill: var(--amber); }
+.pa .pa-obj        { fill: var(--area-soft); stroke: var(--area); stroke-width: 2; }
+.pa .pa-seam       { fill: var(--pa-mem); stroke: var(--pa-ktop); stroke-width: 1.6; }
+.pa .pa-txt--seam  { fill: var(--purple); font-size: 12px; font-weight: 600; }
 .pa .pa-landed     { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
 
 // The containment figure: two panels side by side, stacked on narrow screens.

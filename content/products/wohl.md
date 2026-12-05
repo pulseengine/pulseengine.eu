@@ -11,6 +11,13 @@ status = "Pre-1.0 (v0.7.0). The hub runs on Linux and macOS; sensor-node firmwar
 status_short = "Pre-1.0 · hub released, sensor nodes not yet"
 +++
 
+## The vision
+
+A home supervision system you can leave alone: every monitor verified, and
+every release, updates included, carrying evidence anyone can re-check. Today
+the six monitors are Kani-checked, the hub installs on a Raspberry Pi, and since
+v0.7.0 each release ships an evidence bundle.
+
 ## What it is
 
 wohl watches a home. Sensor readings arrive as typed streams, a hub passes

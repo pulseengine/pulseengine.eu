@@ -11,6 +11,14 @@ status = "Pre-1.0. The crates are at 0.1.0, falcon's v1.x tags count releases ra
 status_short = "Pre-1.0 · simulation and emulation only"
 +++
 
+## The vision
+
+Flight-software components whose named safety properties are machine-checked
+on their source, shipped as signed WebAssembly components with a trace from
+each requirement to evidence anyone can re-run. relay routes; falcon flies.
+Today that holds for specific properties, in simulation and emulation, and
+this page says which.
+
 ## What it is
 
 relay is flight software made of WebAssembly components. Each component has
