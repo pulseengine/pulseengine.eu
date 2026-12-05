@@ -57,7 +57,7 @@
       <dl class="ev-fig__dl">
         <dt>Counts</dt><dd>The newest signed layer of the pulseengine realm: the exact tool and package releases it pins, each with its digest.</dd>
         <dt>Does not count</dt><dd>Whether those tools are correct; a signature binds bytes, not behaviour. The signing key is provisional: see <a href="{{ get_url(path='@/adopt.md') }}#promises">what an early release promises</a>.</dd>
-        <dt>So</dt><dd>A build pinned to this layer can name every binary it ran, and a layer older than one already accepted on the same line is rejected, offline, once a layer on that line has been installed.</dd>
+        <dt>So</dt><dd>A build pinned to this layer can name every layer tool it ran, by version and digest, and a layer older than one already accepted on the same line is rejected, offline, once a layer on that line has been installed.</dd>
       </dl>
     </section>
     {% endif %}
