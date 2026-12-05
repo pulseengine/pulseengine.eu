@@ -20,10 +20,11 @@ v0.7.0 each release ships an evidence bundle.
 
 ## What it is
 
-wohl watches a home. Sensor readings arrive as typed streams, a hub passes
-them through six monitor components, and the monitors raise alerts. The
-monitors are built on [relay](/products/relay/)'s stream components. Their
-cores are `no_std` and allocate no memory.
+wohl watches a home. Sensor readings arrive at a hub, the hub passes them
+through six monitor components, and the monitors raise alerts. The hub runs
+on [relay](@/products/relay.md): it schedules, health-checks and stores through
+relay's cFS services and reads sensor data in relay's CCSDS format. The
+monitor cores are `no_std` and allocate no memory.
 
 | monitor | watches |
 |---|---|

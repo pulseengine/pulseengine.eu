@@ -1,28 +1,29 @@
 +++
 title = "gale"
-description = "gale is an OS core built from verified components that you use like a library: as drop-in Zephyr kernel primitives, as dissolved native code on bare-metal Cortex-M silicon, as WebAssembly in the browser, and hosted on Linux and macOS."
+description = "gale is an OS core with machine-checked decision logic that you use like a library: as drop-in Zephyr kernel primitives, as dissolved native code on bare-metal Cortex-M silicon, as WebAssembly in the browser, and, with stand-in tenants today, hosted on Linux and macOS."
 weight = 2
 
 [extra]
-kind = "verified OS core"
+kind = "OS core"
 art = "gale"
-card = "One verified OS core, used four ways: drop-in Zephyr kernel primitives, dissolved native code on Cortex-M silicon, WebAssembly in the browser, and hosted on Linux and macOS."
+card = "One OS core with machine-checked decision logic, used four ways: drop-in Zephyr kernel primitives, dissolved native code on Cortex-M silicon, WebAssembly in the browser, and hosted on Linux and macOS with stand-in tenants today."
 status = "Pre-1.0 (v0.10.0). Aimed at ASIL D, not certified."
 status_short = "Pre-1.0 · on silicon, ASIL D targeted, not certified"
 
 [[extra.figures]]
 art = "gale-four"
-caption = "One set of components, four ways to run. Zephyr and bare metal run gale's own code today; the browser runs gale's verified decision functions plus the kiln scheduler; the hosted port uses native stand-in tenants today."
+caption = "One set of components, four ways to run. Zephyr and bare metal run gale's own code today; the browser runs gale's verified decision functions plus the kiln-async scheduler; the hosted port uses native stand-in tenants today."
 
 [[extra.figures]]
 art = "gale-dissolve"
 caption = "The breadth node (v0.3.0): four driver components fused into one native object with 0 bytes of data and bss. Its only trusted imports are read32, write32 and poll."
 +++
 
-## One verified OS, four ways to run
+## One OS core, four ways to run
 
-gale's components are written once in Rust, with their decision logic
-machine-checked, and compiled to whatever the target needs: Zephyr's C ABI,
+gale's components are written once in Rust, with the decision logic of the
+kernel primitives and drivers machine-checked within a published trusted base,
+and compiled to whatever the target needs: Zephyr's C ABI,
 WebAssembly, or native code dissolved from WebAssembly. You take the parts you
 need, like a library. In gale's own terms that is three modes, primitives
 inside Zephyr, the OS itself on bare metal and a library OS on a host, and
@@ -31,24 +32,28 @@ parts it runs today.
 
 <!-- product:figure:1 -->
 
-- **Zephyr, today.** gale's Rust primitives replace Zephyr's C kernel
-  primitives. With them in place, 146 of 147 upstream kernel test suites pass,
+- **Zephyr, today.** gale's Rust decision functions take over the logic of
+  Zephyr's kernel primitives, through thin C shims. With them in place, 146 of 147 upstream kernel test suites pass,
   and the one failure fails upstream too
   ([v0.9.0 notes](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md)).
-- **Bare metal, today.** Code dissolved by meld, loom and synth runs on
-  STM32F100 and STM32G474 silicon: the watchdog and ADC drivers, and a
-  benchmark kernel whose cycle counts were measured on the boards
+- **Bare metal, today.** Dissolved code runs on STM32F100 and STM32G474
+  silicon: the watchdog driver on both boards, the ADC driver and the
+  meld-fused four-driver object on the F100, and a benchmark function whose
+  cycle counts were measured on the boards
   ([silicon results](https://github.com/pulseengine/gale/tree/main/os/gust/silicon)).
-- **Browser, today.** A WebAssembly module of about 3.3 KB runs gale's
+- **Browser, today.** A WebAssembly module of about 5 KB runs gale's
   verified decision functions for semaphores, message queues, mutexes and
   events, together with the kiln-async scheduler, which is not a verified gale
-  primitive ([try it](https://pulseengine.github.io/gale/),
+  primitive, plus small unverified demo apps
+  ([try it](https://pulseengine.github.io/gale/),
   [source](https://github.com/pulseengine/gale/tree/main/os/gust/browser)).
-- **Linux and macOS, today with stand-ins.** The POSIX port runs gust inside
-  one host process. Its two-tenant containment pair runs in CI on Linux
-  (x86-64 and aarch64) and macOS (arm64), with native stand-in tenants. Next:
+- **Linux and macOS, today with stand-ins.** The POSIX port is built to host
+  gust as one host process. Today it runs the two-tenant containment pair:
+  gale's verified partition switch drives `mprotect`, with native stand-in
+  tenants, in CI on Linux (x86-64 and aarch64) and macOS (arm64). Next:
   the real dissolved object, and [zwinger](https://github.com/pulseengine/zwinger)
-  running its decision core as a tenant of gale's POSIX port (decided in
+  running its decision core as a tenant of the POSIX port, in a host process
+  gale ships (decided in
   [gale#579](https://github.com/pulseengine/gale/issues/579)).
 
 ## Where gale is today
@@ -96,8 +101,8 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
   [v0.9.0](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md),
   without CI.
 - **A typed OS interface.** `gust:os` is a single capability world that apps
-  import (time, log, task spawn and channels), at rivet status `verified`
-  and tested end to end on QEMU (`REQ-OS-SYSCALL-001`).
+  import (time, log, task spawn and channels), at rivet status `verified`;
+  time, log and spawn are tested end to end on QEMU (`REQ-OS-SYSCALL-001`).
 
 ### Next
 
@@ -119,10 +124,11 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
 
 ## Three things to remember
 
-1. **Drivers are verified WebAssembly dissolved to native code.** Their
-   decision logic is Kani-checked on the source. The hand-written native seam
-   is a few atoms; the generated native code is tested against the source,
-   not proven.
+1. **Drivers are Rust components, Kani-checked on the source and dissolved
+   to native code.** Each driver's hand-written native seam is two or three
+   atoms. The native code is tested (register effects on Renode and silicon),
+   not proven equivalent, and the meld, loom and synth chain is trusted, not
+   verified.
 2. **It runs on real silicon today, measured.** Cycle counts, watchdog resets
    and privilege faults come from physical STM32 boards, not only emulators.
 3. **The checks are built to fail.** gale's key gates carry planted bad
@@ -130,8 +136,8 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
    and what is tested.
 
 Proofs are on the source and on abstract models, within a named trusted
-base; the dissolved native code is differentially tested, not proven
-equivalent; Renode results are evidence about the model, not silicon. What is
+base; the dissolved native code is tested (differential runs and
+register-effect gates), not proven equivalent; Renode results are evidence about the model, not silicon. What is
 proven and what is tested:
 [docs/safety/verification-honesty.md](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md).
 
@@ -150,9 +156,10 @@ proven and what is tested:
   and Lean proof jobs, an axiom audit of the compiled proof objects, a check
   that the claims ledger matches the measured trusted base, and the Renode and
   QEMU containment probes.
-- **Model.** Board facts live in a spar (AADL) target model. A CI gate stops
-  new peripheral addresses that bypass the model, the existing ones sit in a
-  ledger that can only shrink, and the watchdog firmware already takes its
+- **Model.** Board facts live in a spar (AADL) target model. A CI gate fails
+  any peripheral address outside the blocks the model defines; hand-written
+  addresses inside those blocks are still allowed, and removing them is
+  planned (`REQ-TARGET-MODEL-002`). The watchdog firmware already takes its
   addresses from the generated constants.
 - **Release.** v0.10.0 carries checksums signed keyless with cosign, a
   CycloneDX SBOM and a compliance report.

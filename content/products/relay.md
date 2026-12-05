@@ -31,11 +31,12 @@ flight stack. Its cascade runs an Invariant-EKF estimator, geometric SE(3)
 attitude control, an ADRC inner loop and a mixer.
 
 relay is the base the other systems stand on. falcon, the drone stack, is
-built from its components. [wohl](/products/wohl/)'s six monitors are relay
-stream transformers. [warte](https://github.com/pulseengine/warte), the
-factory's own control tower, frames and seals its telemetry with
-`relay-ccsds` and `relay-sec`. Underneath, relay's components are meant to
-run on [gale](/products/gale/)'s kernel primitives.
+part of relay. [wohl](@/products/wohl.md)'s hub schedules, health-checks and
+stores through relay's cFS services and reads sensor data in relay's CCSDS
+format. [warte](https://github.com/pulseengine/warte), the factory's own
+control tower, frames its telemetry with `relay-ccsds` and, on its newer QUIC
+transport, seals it with `relay-sec`. Underneath, relay's components are
+designed to run on [gale](@/products/gale.md)'s kernel primitives.
 
 ## What it does today
 
