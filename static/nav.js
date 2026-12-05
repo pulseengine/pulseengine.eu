@@ -1,8 +1,8 @@
 'use strict';
 // Collapsing main navigation.
 //
-// Twelve nav items do not fit one row below 1062px (measured); the breakpoint
-// is 1150px to leave room for a client that falls back to a wider font. The header is a fixed
+// Six nav items do not fit one row below about 700px; the breakpoint is 860px
+// to leave room for a client that falls back to a wider font. The header is a fixed
 // height, so wrapping pushed a row outside it; below the breakpoint the links
 // live in a panel behind a button instead.
 //
@@ -43,7 +43,7 @@
   // Returning to a width where the links fit must not leave the panel latched
   // open, or the class would show it as a dropdown over a nav that is already
   // visible.
-  matchMedia('(max-width: 1150px)').addEventListener('change', e => {
+  matchMedia('(max-width: 860px)').addEventListener('change', e => {
     if (!e.matches) close();
   });
 })();

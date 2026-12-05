@@ -267,7 +267,7 @@ chips, with a path to a multi-tenant one that never grows what you trust.
 
 ---
 
-*Where this sits in the wider toolchain: [how it works](@/how-it-works.md).*
+*Where this sits in the wider toolchain: [how it works](@/tools.md).*
 
 *Corrected on 28 October 2026: the dissolve path was called "the certified hot path". Nothing in it is certified; it is the hot path that synth transcodes ahead of time into a static native image.*
 

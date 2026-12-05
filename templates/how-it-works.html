@@ -1,168 +1,184 @@
 {% extends "base.html" %}
+{#
+  How it works: the method, then the live numbers. Every figure on this page is
+  read here from a data file at build time; none is typed into this template or
+  into content/how-it-works.md. claims.yaml carries
+  SITE-HERO-PANEL-NO-TYPED-FIGURES, which fails the build on the first digit in
+  either file, so a number cannot be "fixed" by hand. Styles live in
+  sass/_how.scss for the same reason.
+
+  A source that is missing renders "unavailable"; an objective without a script
+  renders "not measured yet", never zero.
+#}
 
 {% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ page.description }}{% endblock %}
 
 {% block content %}
+{% set ns = load_data(path="data/north-star.toml") %}
+{% set ledger = load_data(path="docs/incidents/run.json", required=false) %}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+{% set reports = load_data(path="static/reports/index.json", required=false) %}
+{% set repo = "https://github.com/pulseengine/pulseengine.eu/blob/main/" %}
+
+{% set content = page.content | safe %}
+{% set a = content | split(pat="<!-- how:loop -->") %}
+{% set b = a | last | split(pat="<!-- how:measured -->") %}
+{% set c = b | last | split(pat="<!-- how:unmeasured -->") %}
+
 <div class="container">
-  <article class="blog-post">
+  <article class="blog-post how">
     <header class="blog-post__header">
       <h1 class="blog-post__title">{{ page.title }}</h1>
-      {% if page.description %}
-      <p class="blog-post__lede">{{ page.description }}</p>
-      {% endif %}
+      <p class="how__lede">{{ page.description }}</p>
     </header>
     <div class="blog-post__content">
-      {% set content = page.content | safe %}
-      {% if "<!-- factory-views-component -->" in content %}
-        {% set parts = content | split(pat="<!-- factory-views-component -->") %}
-        {{ parts[0] | safe }}
-        {% <factory_views> %}{% </factory_views> %}
-        {{ parts[1] | safe }}
-      {% else %}
-        {{ content }}
-      {% endif %}
+      {{ a | first | safe }}
+
+      <ol class="how-loop" aria-label="The loop, step by step">
+        <li class="how-loop__step how-loop__step--decide">
+          <span class="how-loop__name">Decide</span>
+          <span class="how-loop__does">The maintainer decides what should exist: scope, trade-offs, and anything that cannot be undone.</span>
+        </li>
+        <li class="how-loop__step how-loop__step--write">
+          <span class="how-loop__name">Write</span>
+          <span class="how-loop__does">An agent session writes the code, the tests and the pull request, in one repository.</span>
+        </li>
+        <li class="how-loop__step how-loop__step--check">
+          <span class="how-loop__name">Check</span>
+          <span class="how-loop__does">Required checks run: build, tests, <code>rivet validate</code>, and proofs where the repository has them.</span>
+        </li>
+        <li class="how-loop__step how-loop__step--merge">
+          <span class="how-loop__name">Merge or return</span>
+          <span class="how-loop__does">Green merges. Red goes back to the agent session, with the failing output.</span>
+        </li>
+        <li class="how-loop__step how-loop__step--release">
+          <span class="how-loop__name">Release</span>
+          <span class="how-loop__does">A release is signed and lands in a dated varve layer that names its exact binaries.</span>
+        </li>
+        <li class="how-loop__step how-loop__step--measure">
+          <span class="how-loop__name">Measure</span>
+          <span class="how-loop__does">Scripts measure the results and the misses. A miss becomes a new gate, and the loop starts again.</span>
+        </li>
+      </ol>
+
+      {{ b | first | safe }}
+
+      <div class="how-live" id="live">
+        {% include "partials/evidence-panel.html" %}
+
+        <section class="how-block" aria-labelledby="how-objectives">
+          <h3 class="how-block__h" id="how-objectives">North Star objectives</h3>
+          <p class="how-star">{{ ns.north_star }}</p>
+          <ul class="how-obj">
+            {% for o in ns.objectives %}
+            {% if o.state == "measured" %}{% set m = load_data(path="data/north-star/" ~ o.id ~ ".json", required=false) %}{% else %}{% set m = false %}{% endif %}
+            <li class="how-obj__item how-obj__item--{% if m %}measured{% else %}unmeasured{% endif %}">
+              <div class="how-obj__top">
+                <a class="how-obj__id" href="{{ get_url(path='@/evidence.md') }}#{{ o.id | lower }}">{{ o.id }}</a>
+                <span class="how-obj__title">{{ o.title }}</span>
+              </div>
+              {% if m %}
+              <span class="how-obj__value">{{ m.value }} of {{ m.of }}</span>
+              {% elif o.state == "measured" %}
+              <span class="how-obj__value how-obj__value--none">unavailable</span>
+              {% else %}
+              <span class="how-obj__value how-obj__value--none">not measured yet</span>
+              {% endif %}
+              <span class="how-obj__what">{{ o.summary }}</span>
+              {% if m %}
+              <span class="how-obj__meta">measured {{ m.measured_at }} with {{ m.verifier }}</span>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="how-src">Source <a href="{{ repo }}data/north-star.toml" rel="noopener"><code>data/north-star.toml</code></a> and <code>data/north-star/</code> · indicators, guards and commitments on the <a href="{{ get_url(path='@/evidence.md') }}#north-star">evidence page</a></p>
+        </section>
+
+        <section class="how-block" aria-labelledby="how-ledger">
+          <h3 class="how-block__h" id="how-ledger">Escapes and catches</h3>
+          {% if ledger and ledger.headline %}
+          {% set h = ledger.headline %}
+          {% set closed = (ledger.ledger | length) - (ledger.open_entries | length) %}
+          <dl class="how-figs">
+            <div class="how-fig">
+              <dt>merges in the window</dt>
+              <dd>{{ h.merges }}</dd>
+            </div>
+            <div class="how-fig">
+              <dt>merges with a defect signal after merge (escapes)</dt>
+              <dd>{{ h.escape.k }} <span>of {{ h.escape.n }}</span></dd>
+            </div>
+            <div class="how-fig">
+              <dt>defect signals caught before merge</dt>
+              <dd>{{ h.catch_share.k }} <span>of {{ h.catch_share.n }}</span></dd>
+            </div>
+            <div class="how-fig">
+              <dt>ledger entries closed by a new gate shown to go red</dt>
+              <dd>{{ closed }} <span>of {{ ledger.ledger | length }}</span></dd>
+            </div>
+          </dl>
+          <p class="how-src">window {{ ledger.window.since }} to {{ ledger.window.until }} · measured {{ ledger.generated }} · source <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/</code></a>, where the method and every signal are listed</p>
+          {% else %}
+          <p class="how-src">unavailable: <code>docs/incidents/run.json</code> was not readable at this build</p>
+          {% endif %}
+        </section>
+
+        <section class="how-block" aria-labelledby="how-layer">
+          <h3 class="how-block__h" id="how-layer">Tool layer and reports</h3>
+          <dl class="how-figs">
+            {% if layers and layers.realms and layers.realms.pulseengine %}
+            {% set realm = layers.realms.pulseengine %}
+            {% set cur = realm.order | first %}
+            {% set layer = realm.layers[cur] %}
+            <div class="how-fig">
+              <dt>current varve layer, issued {{ layer.issued | date(format="%Y-%m-%d") }}</dt>
+              <dd>{{ cur }}</dd>
+            </div>
+            <div class="how-fig">
+              <dt>tools pinned in it, each with a signed checksum file</dt>
+              <dd>{{ layer.tools | length }}</dd>
+            </div>
+            <div class="how-fig">
+              <dt>supported until</dt>
+              <dd>{{ layer.support_until }}</dd>
+            </div>
+            {% else %}
+            <div class="how-fig"><dt>current varve layer</dt><dd class="how-fig__na">unavailable</dd></div>
+            {% endif %}
+            <div class="how-fig">
+              <dt>projects publishing verification reports</dt>
+              {% if reports and reports.projects %}
+              <dd>{{ reports.projects | length }}</dd>
+              {% else %}
+              <dd class="how-fig__na">none at this build</dd>
+              {% endif %}
+            </div>
+          </dl>
+          <p class="how-src">{% if layers %}layer index fetched {{ layers.generated_utc }} · {% endif %}the <a href="{{ get_url(path='@/layers/_index.md') }}">layers</a> and <a href="{{ get_url(path='@/reports/_index.md') }}">reports</a> pages list each one; both indexes are fetched at deploy, so a pull-request build can show them old or empty</p>
+        </section>
+      </div>
+
+      {{ c | first | safe }}
+
+      <ul class="how-gaps">
+        {% for o in ns.objectives %}
+        {% if o.state != "measured" %}
+        <li><strong>{{ o.id }} · {{ o.title }}</strong>: not measured yet. Once a script exists it will count: {{ o.indicator }}</li>
+        {% endif %}
+        {% endfor %}
+        {% for o in ns.objectives %}
+        {% if o.state == "measured" %}
+        {% set m = load_data(path="data/north-star/" ~ o.id ~ ".json", required=false) %}
+        {% if m and m.blind_spot %}
+        <li><strong>{{ o.id }} · {{ o.title }}</strong>, partly: {{ m.blind_spot }}.</li>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+      </ul>
+
+      {{ c | last | safe }}
     </div>
   </article>
 </div>
-
-{% include "partials/content-scripts.html" %}
-<script src="{{ get_url(path='factory-views.js', cachebust=true) }}"></script>
-{% endblock %}
-
-{% block head_extra %}
-<style>
-  .blog-post__lede {
-    color: var(--text-dim);
-    font-size: 1.05rem;
-    line-height: 1.6;
-    margin-top: 0.75rem;
-    max-width: 46rem;
-  }
-  /* Stage jump links above the stage sections */
-  .stage-key { display:flex; flex-wrap:wrap; gap:0.4rem; margin:1rem 0 0; }
-  .stage-key a {
-    font-size:0.8rem; color:var(--text-faint); text-decoration:none;
-    border:1px solid var(--border-subtle); border-radius:4px;
-    padding:0.2rem 0.6rem;
-  }
-  .stage-key a:hover { color:var(--text); border-color:var(--accent); }
-
-  /* Tool cards: one per tool, under each stage. The left border carries the
-     stage colour; products and supporting projects use their own. */
-  .tools {
-    --stage: var(--accent);
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-    gap: 0.9rem;
-    margin: 1.25rem 0 2rem;
-  }
-  .tools--design  { --stage: var(--accent); }
-  .tools--trace   { --stage: var(--amber); }
-  .tools--build   { --stage: var(--cyan); }
-  .tools--verify  { --stage: var(--green); }
-  .tools--ship    { --stage: var(--purple); }
-  .tools--gate    { --stage: var(--amber); }
-  .tools--run     { --stage: var(--red); }
-  .tools--built   { --stage: var(--red); }
-  .tools--support { --stage: var(--border); }
-  .tool {
-    min-width: 0;
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
-    border-left: 3px solid var(--stage);
-    border-radius: 10px;
-    padding: 0.95rem 1.1rem;
-  }
-  .blog-post__content .tool p { margin: 0; }
-  .tool__name {
-    display: inline-block;
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: var(--text);
-    margin-bottom: 0.35rem;
-    overflow-wrap: anywhere;
-  }
-  a.tool__name { text-decoration: none; }
-  a.tool__name:hover { color: var(--accent); }
-  .tool__domain {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--stage);
-    margin-bottom: 0.45rem !important;
-  }
-  .tool__does {
-    font-size: 0.875rem;
-    line-height: 1.55;
-    color: var(--text-dim);
-  }
-  .tool__maturity {
-    font-size: 0.8rem;
-    line-height: 1.5;
-    color: var(--text-faint);
-    margin-top: 0.55rem !important;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  /* Keep diagrams and wide content inside the viewport on phones. Mermaid and
-     the hand-SVG pipeline can otherwise blow past the screen edge. */
-  .blog-post__content svg { max-width: 100%; height: auto; }
-  .blog-post__content .mermaid { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .blog-post__content .mermaid svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-  @media (max-width: 640px) {
-    .blog-post__lede { font-size: 1rem; }
-    .blog-post__content { overflow-wrap: anywhere; }
-    .blog-post__content pre { overflow-x: auto; }
-    .blog-post__content table { display: block; overflow-x: auto; }
-  }
-
-  /* ── Stacked factory views (#194) ──────────────────────────────
-     A row of buttons over same-size panels. The panels are same-size SVGs with identical box
-     coordinates, so switching does not reflow the page. */
-  .fviews { margin: 2rem 0; }
-
-  .fviews__nav {
-    display: flex;
-    gap: .5rem;
-    flex-wrap: wrap;
-    margin-bottom: 1rem;
-  }
-
-  .fviews__btn {
-    font-family: var(--font-mono);
-    font-size: .78rem;
-    color: var(--text-faint);
-    background: var(--surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: 8px;
-    padding: .45rem .8rem;
-    cursor: pointer;
-    transition: color .15s, border-color .15s;
-  }
-
-  .fviews__btn:hover { color: var(--text); }
-
-  .fviews__btn--on {
-    color: var(--text);
-    border-color: var(--accent);
-  }
-
-  /* Enforce the hidden attribute. The UA rule `[hidden]{display:none}` is a
-     zero-specificity default and loses to any rule that sets display on the
-     element; relying on it left all three panels rendering at once. Keeping
-     the attribute for semantics and no-JS, and making it stick here. */
-  .fviews__svg[hidden] { display: none !important; }
-
-  .fviews__svg {
-    width: 100%;
-    height: auto;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-subtle);
-    border-radius: 12px;
-    padding: .5rem;
-  }
-</style>
 {% endblock %}
