@@ -18,25 +18,27 @@ status_short = "Pre-1.0 · ASIL D targeted, not certified"
 gale rewrites the Zephyr RTOS kernel primitives in Rust, across the kernel
 surface: semaphores, mutexes, condition variables, message queues, pipes,
 timers, memory slabs and the scheduler. They build into Zephyr in place
-of the C originals. The same primitives also compile to WebAssembly. meld, loom
-and synth fuse, optimise and transcode that WebAssembly into native ARM code
-("dissolving" it), so no runtime ships. That line is **gust**, gale's smallest
+of the C originals. The same primitives also compile to WebAssembly. meld fuses,
+loom optimizes and synth transcodes that WebAssembly into native ARM code
+("dissolving" it), so no runtime ships. The result is **gust**, gale's smallest
 operating system: a tiny native shim that owns memory-mapped I/O, interrupts
 and the partition switch, with the rest built from WebAssembly.
 
 ## What it does today
 
 **Zephyr's own tests.** With gale replacing the C code, the upstream Zephyr
-kernel test suites run on QEMU (Cortex-M3, and MPS2/AN385 with an MPU). Its
-semaphore tests run in Renode on three boards: Cortex-M4F, Cortex-M33 and
+kernel test suites run on QEMU (Cortex-M3, and MPS2/AN385 with an MPU). gale's
+semaphore tests also run in Renode on three boards: Cortex-M4F, Cortex-M33 and
 Cortex-R5.
 
 **The smallest end-to-end system: two tenants, one kernel.** On a Renode 1.17.0
 Cortex-M3 model, gust runs a two-tenant WebAssembly module that synth has
 transcoded to native code. Tenant A drops to unprivileged mode and issues a write aimed at tenant B's
 memory, behind MPU regions that gale's partition switch programs. The switch
-carries Verus contracts. With
-the regions programmed, the write takes a MemManage fault and the image
+carries Verus contracts. Its hardware-facing wrappers are `external_body`,
+so their contracts are trusted, not checked, and the result also trusts the
+pinned synth not to emit an instruction that leaves unprivileged mode. With
+the regions programmed, the write faults and the image
 reports `0x600D1145`. The negative control is the same image built without
 regions. There the write lands in B, and the image reports `0xBADD1145`. CI
 builds both arms and holds them to these recorded words on every code change.
@@ -58,16 +60,17 @@ its regions, but it can still make every request the port exposes to it.
 - The POSIX port runs the same containment pair on Linux (x86-64 and aarch64)
   and macOS (arm64). It uses page protection and native stand-in tenants, not
   the dissolved object.
-- On silicon, dissolved code already runs on two boards, an STM32F100 and a
-  NUCLEO-G474RE, and the MPU fault probe has run on the G474RE. The two-tenant
-  containment demo has not run on silicon yet.
+- On silicon, the two-tenant pair has run once, on a NUCLEO-WB55RG bench
+  board for v0.9.0: with regions programmed the write faulted, and without
+  them it landed in B. That was a demonstrator on one part, with hand-written
+  trampolines and an older toolchain, and no CI covers it. Dissolved code also
+  runs on STM32F100, WL55 and G474RE boards.
 
 **In a browser.** gale's components and the gust scheduler also
 [run in a browser tab](https://pulseengine.github.io/gale/), as WebAssembly.
 
-**Coming:** a tenant printing over UART on Renode, a `run-minimal.sh` demo
-script, the POSIX port running the real dissolved object, and
-containment on silicon.
+**Coming, without dates:** the POSIX port running the real dissolved object,
+and two-tenant containment re-run on silicon from the current toolchain.
 
 ## What the proofs cover, and what they do not
 
@@ -75,25 +78,27 @@ The proofs are on the **source**. gale's
 [claims ledger](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md)
 sets out the full scope. In short:
 
-- **Verus (SMT)** checks contracts on the Rust source of 39 modules. Verus
-  trusts the contract of a function marked `external_body` without checking
-  its body. There are 135 `external_body` functions and 2 `assume_specification`
-  items in its trusted base. Five more modules (ipc, net_buf, pm, mmu and usage) are entirely
-  `external_body`, so nothing in them is checked. The job does not run
-  with `--no-cheating`.
+- **Verus (SMT)** checks contracts on the Rust source; gale counts 39
+  modules. Verus trusts the contract of a function marked `external_body`
+  without checking its body. There are
+  135 `external_body` functions and 2 `assume_specification` items in its
+  trusted base. Five modules (ipc, net_buf, pm, mmu and usage) are entirely
+  `external_body`, so nothing in them is checked. The job does not pass
+  `--no-cheating`, the flag that would reject these trusted items.
 - **Rocq** proves invariants of 10 hand-written abstract models with no
   admitted steps. These models are not connected to the Rust code. Three
   further files (scheduler, poll and thread lifecycle) hold 64 `Admitted`
-  statements.
+  statements, proof steps assumed rather than proven.
 - **Lean** covers scheduling theory: the rate-monotonic bound, the priority
   ceiling protocol and priority-queue ordering, and models of MPU regions,
   ring buffers and atomics. It does not prove the
   implementation.
 - **Kani** model-checks bounded harnesses. Most kernel harnesses hold only up
   to the bound they assume.
-- **One property on three tracks.** The gust executor never loses a wakeup.
-  This is proven by Verus on the source and by Rocq on a model, and
-  checked by bounded Kani harnesses on the executable loop.
+- **One property on two proof tracks.** The gust executor never loses a
+  wakeup. Verus proves this on the source and Rocq on a model. Bounded Kani
+  harnesses on the Rust executor loop check other properties, such as a poll
+  round draining every ready task.
 - **The shipped native code is tested, not proven.** Code dissolved by
   meld, loom and synth is checked against a reference WebAssembly semantics by
   differential tests over sampled or finite input ranges. No proof shows that dissolving preserves the source's
@@ -109,7 +114,8 @@ sets out the full scope. In short:
   [rivet](https://github.com/pulseengine/rivet), with a V-closure check in CI.
 - **Gates.** 31 required checks on `main`. They include the Verus, Kani, Rocq
   and Lean proof jobs and an axiom audit that reads the compiled proof objects.
-  One check fails when a Rocq proof is merely stated, and another when the
+  One check pins the 64 admitted Rocq statements to a ledger and fails if
+  any file gains an admit or a new file is admitted. Another fails when the
   claims ledger stops matching the measured trusted base. Others run the
   Renode and QEMU containment arms above.
 - **Model.** A CI job checks that every committed AADL model parses with the pinned

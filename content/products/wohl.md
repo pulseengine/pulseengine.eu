@@ -1,12 +1,12 @@
 +++
 title = "wohl"
-description = "Home supervision built from six small monitor components, each checked with Kani, for people who want a home system whose evidence they can inspect. Since v0.7.0, each release ships an evidence bundle that verifies offline."
+description = "Home supervision built from six small monitor components, each checked with Kani, for people who want a home system whose evidence they can inspect. Since v0.7.0, each release ships an evidence bundle whose signatures and contents check offline."
 weight = 3
 
 [extra]
 kind = "home supervision"
 art = "wohl"
-card = "A home-supervision hub: six monitor components for leaks, temperature, air, doors, power and alerts, each Kani-checked. Since v0.7.0 its releases ship an evidence bundle that verifies offline."
+card = "A home-supervision hub: six monitor components for leaks, temperature, air, doors, power and alerts, each Kani-checked. Since v0.7.0 its releases ship an evidence bundle whose signatures and contents check offline."
 status = "Pre-1.0 (v0.7.0). The hub runs on Linux and macOS; sensor-node firmware is not released yet."
 status_short = "Pre-1.0 · hub released, sensor nodes not yet"
 +++
@@ -39,16 +39,16 @@ clusters and attributes; live publication is still to come. The release ships
 the Matter protocol core, with its transport, as a composed WebAssembly
 component.
 
-**An evidence bundle that verifies offline.** v0.7.0 (13 November 2026) ships an evidence
+**An evidence bundle that checks offline.** v0.7.0 (13 November 2026) ships an evidence
 bundle with the rivet trace, the witness MC/DC report and the sigil
-attestation. One command verifies it offline, with the `wsc` binary from a
+attestation. One command checks its signatures and contents offline, with the `wsc` binary from a
 sigil release. The release notes also state
 what would prove the release wrong: the bundle failing its own check, a control that
 should fail passing, or a Kani harness that proves its property only under an
 undocumented narrowing assumption.
 
 **Not yet.** The architecture includes sensor-node firmware for ESP32-C3 and
-STM32G0 boards. None of it is released. The draft v0.8.0 plan adds the first
+STM32G0 boards. No sensor-node firmware is released. The draft v0.8.0 plan adds the first
 microcontroller image, for a door sensor, and runs it on an emulated target in
 Renode. The plan states that an emulated run is not hardware evidence.
 
@@ -56,18 +56,18 @@ Renode. The plan states that an emulated run is not hardware evidence.
 
 - **Kani on every monitor.** Each of the seven engines has its own required
   Kani check: the six monitors plus the update (OTA) engine.
-- **Verus where it matters most.** The alert dispatcher's de-duplication and
-  rate-limit invariants are proven in Verus, and a conformance test ties the
-  proof to the engine code.
+- **Verus on a model.** The alert dispatcher's de-duplication and rate-limit
+  invariants are proven in Verus on a model of its state machine. A property
+  test checks, on random call sequences, that the engine and that model agree.
 - **Tests and fuzzing.** proptest suites, a cargo-fuzz smoke run on every
   change and a nightly fuzz job (advisory, not a required check).
 - **The Matter seam, checked twice.**
   [witness](https://github.com/pulseengine/witness) measures its MC/DC coverage,
   and [scry](https://github.com/pulseengine/scry) runs its static analysis on
   it.
-- **A ledger of assumptions.** A required check lists the input-narrowing
-  assumptions that a token scan finds in the harnesses and proofs, and fails if
-  one is added or the baseline goes stale.
+- **A ledger of assumptions.** A required check scans the harnesses and
+  proofs for assumptions that narrow their inputs, compares the result with a
+  committed list, and fails if an assumption is added or the list is stale.
 - **Traceability and models.** ASPICE artifacts validated by
   [rivet](https://github.com/pulseengine/rivet), a rivet-driven verification
   gate, and an AADL model of the firmware, the hardware nodes and the home
@@ -106,6 +106,7 @@ source:
 git clone https://github.com/pulseengine/wohl
 git clone https://github.com/pulseengine/relay    # path dependency, cloned next to wohl
 git clone https://github.com/pulseengine/rivet    # path dependency, cloned next to wohl
+# use the relay commit pinned as RELAY_REF in wohl's ci.yml
 cd wohl
 cargo test --workspace
 cargo kani -p wohl-leak                           # one monitor's proofs

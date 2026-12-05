@@ -28,36 +28,34 @@ attitude control, an ADRC inner loop and a mixer.
 `SWREQ-FALCON-ENDURANCE-P01` says that, commanded to hold a position on the
 reference Gazebo plant, falcon keeps the vehicle within 1.0 m horizontally
 and 0.5 m vertically of the setpoint for at least 3600 s. This has to hold for
-both the native binary and the WebAssembly component.
+both the native binary and the WebAssembly component. Today the nightly job
+enforces the vertical bound on the native path only.
 
-The scheduled soak job flies both paths in Gazebo Harmonic. It judges
-horizontal error on both paths, as final and peak error under 1.0 m. It judges
-vertical error on the native path only, as final and steady-state RMS error
-under 0.5 m. The job fails if either path's longest hold falls below 3600 s. A
-second check reports, without failing, when the schedule stops firing. In the
-run of 4 December 2026 both paths held for the full hour. The WebAssembly path
-ended its hour 0.020 m from its start point. Its peak over the run was 0.056 m,
-measured as horizontal distance from launch.
+The scheduled soak job flies both paths in Gazebo Harmonic. It fails a path
+if the horizontal error, final or peak, reaches 1.0 m, or if its longest hold
+is under 3600 s. It checks vertical error, final and steady-state RMS under
+0.5 m, on the native path only. In the run of 4 December 2026 both paths held
+for the full hour. The WebAssembly path finished 0.020 m from its launch
+point, with a peak of 0.056 m over the run.
 
 **Missions in simulation.** falcon flies autonomous waypoint missions in
 Gazebo Harmonic software-in-the-loop. The same `no_std` code sits behind a
 hardware-abstraction seam (`FlightBackend`). The seam has three backends: a simulator, sensor
-drivers on standard embedded-hal traits tested off-hardware, and a
-hardware-in-the-loop link tested in loopback. The code also builds for an
-emulated Cortex-M (STM32H743). The current work hardens it against
-physics that a clean simulation hides: wind, drag, IMU bias drift, noisy or
-intermittent GNSS, barometer fusion and battery drain. Each of these has its
-own CI-gated test.
+drivers on standard embedded-hal async traits (ESC and battery on relay's own
+HAL traits), tested off-hardware, and a hardware-in-the-loop link tested in
+loopback. The code also builds for an emulated Cortex-M (STM32H743). It has
+been hardened against effects a clean simulation hides: wind, drag, IMU bias
+drift, noisy or intermittent GNSS, barometer fusion and battery drain, each
+with its own CI-gated test.
 
 **The latest release**, falcon-v1.143.0 (27 November 2026), is a cleanup
-release. All 22 artifacts scoped to it reached rivet status `verified`: the executed
-steps of their verifiers passed. The release notes list the gaps. Among the 22: relay-sec
-authenticates each frame with Ascon-AEAD128 and derives session keys with
-X25519, and MAVLink2 frames with an incompatibility flag are rejected until
-signing exists.
+release. All 22 artifacts scoped to it reached rivet status `verified`,
+meaning the executed steps of their verifiers passed. The release notes list
+the gaps. The release includes relay-sec, which authenticates each frame with
+Ascon-AEAD128 and derives session keys with X25519. MAVLink2 frames that set
+an incompatibility flag are rejected until signing exists.
 
-**What it does not do yet.** It has not flown on hardware, and falcon's v1.x
-tags count releases, not readiness. The control gains
+**What it does not do yet.** It has not flown on hardware. The control gains
 are tuned in simulation. The math library behind `relay-math` is not
 qualified. The worst-case timing proof composes declared per-stage budgets,
 not cycle counts measured on a Cortex-M7. MC/DC on the shipped flight component is not measured yet
@@ -84,11 +82,12 @@ not proven.
   artifacts only, and some verifiers, including the cFS ports, have no runnable
   steps yet.
 - **Proofs on specific properties.** Verus contracts on the cFS mission-layer
-  crates. The Verus proofs are on the Verus source. The shipped crates are
-  stripped mirrors, held to it by a strip check. Kani bounded model checking on their engines. Rocq models of the
-  scheduler, stored-command, limit-checker, health-and-safety and CFDP engines
-  and of the sine and cosine approximations. Lean for the Lyapunov stability
-  algebra and the composition of worst-case timing.
+  crates. The proofs are on the Verus source; the shipped crates are stripped
+  copies, and a strip check keeps them in step with that source. Kani bounded
+  model checking covers their engines. Rocq models cover the scheduler,
+  stored-command, limit-checker, health-and-safety and CFDP engines, and the
+  sine and cosine approximations. Lean covers the Lyapunov stability algebra
+  and the composition of worst-case timing.
 - **Gates.** `main` merges through a merge queue. Its 13 required checks
   include tests on Linux, macOS and Windows, the Kani and Verus gates, a
   Gazebo software-in-the-loop run, closed-loop Monte-Carlo campaigns and the
@@ -140,5 +139,7 @@ Prebuilt binaries for Linux, macOS and Windows, and the flight stack as a
 
 ## Status
 
-Pre-1.0 and work in progress. The workspace crates are at version 0.1.0.
-Everything above holds in simulation, emulation, host tests and proof.
+Pre-1.0 and work in progress. The workspace crates are at version 0.1.0 and
+the latest release is falcon-v1.143.0. The evidence above comes from
+simulation, emulation, host tests, and proofs on source code and abstract
+models. Nothing has run on flight hardware.
