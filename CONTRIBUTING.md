@@ -344,6 +344,21 @@ from `tools/og/og-image-generator.html` (kept outside `static/`, so it is not de
 editing the generator, regenerate it with `scripts/render-og-image.sh` (needs Google Chrome or
 Chromium; the font is read from `static/fonts`), then commit both files.
 
+### Page weight
+
+The first view of a page, meaning every request up to the `load` event, stays
+within **170 KB**. Text files (HTML, CSS, JS, SVG) count at their gzip size;
+fonts and images count at their file size. The three self-hosted Atkinson
+fonts make up about 87 KiB of that on every page. Anything heavier loads
+after first paint and only when it is needed: the home page's three.js world
+(about 192 KiB) loads after `load`, only while the hero is on screen, and
+never with `prefers-reduced-motion`; until then the page shows a poster image
+rendered by `scripts/render-home-poster.sh`.
+
+Measured for the home page on 2026-12-05 (headless Chrome): 149.4 KiB at
+375 px and 160.4 KiB at 1440 px. Re-measure when you add anything to a first
+view, and say the figure in the pull request.
+
 ## Git workflow
 
 ### Branch protection

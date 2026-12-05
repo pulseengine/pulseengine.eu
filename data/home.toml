@@ -148,10 +148,3 @@ lines = [
   { kind = "bad", text = "FAIL  todo-left  [no TODOs]: FAIL-OPEN: planted run exited 0, the check did not notice the plant" },
 ]
 
-[maker]
-name = "Ralf Anton Beier"
-href = "https://www.linkedin.com/in/ralfantonbeier"
-text = "22 years of automotive software architecture."
-patents = "8 patents"
-patents_href = "https://worldwide.espacenet.com/patent/search?q=in%3D%22BEIER%20RALF%20ANTON%22"
-role = "Distinguished engineer."

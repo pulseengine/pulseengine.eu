@@ -24,7 +24,7 @@
 
   <section class="home-hero" aria-labelledby="home-title">
     <div class="home-hero__text">
-      <h1 class="home-hero__title" id="home-title">AI writes the code. <span>Automated gates decide what merges.</span></h1>
+      <h1 class="home-hero__title" id="home-title">AI writes the code. <span>Who proves it&rsquo;s safe?</span></h1>
       <p class="home-hero__lede">PulseEngine is a WebAssembly Component Model engine for safety-critical systems. Open tools build it and the products that run on it, and they keep the evidence for review as they work. The gates decide in the repositories that set required checks. Everything here is work in progress.</p>
       <div class="home-hero__ctas">
         <a class="home-btn home-btn--primary" href="#start">Start by goal</a>
@@ -211,7 +211,6 @@
         {% endfor %}
       </div>
       <p class="home-more"><a href="{{ get_url(path='@/writing.md') }}">Everything written down</a></p>
-      <p class="home-maker">Built by <a href="{{ home.maker.href }}" rel="noopener">{{ home.maker.name }}</a>: {{ home.maker.text }} <a href="{{ home.maker.patents_href }}" rel="noopener">{{ home.maker.patents }}</a>. {{ home.maker.role }}</p>
     </div>
   </section>
   {% endif %}

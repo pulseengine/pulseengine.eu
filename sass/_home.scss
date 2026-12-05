@@ -621,12 +621,6 @@ a.home-card:focus-visible { border-color: var(--area); color: $text; }
   .t-note { color: #8b90a0; }
 }
 
-.home-maker {
-  margin: 2.5rem 0 0;
-  font-size: 0.85rem;
-  color: $text-faint;
-}
-
 // ─── Narrow screens ───────────────────────────────────────────────────
 @media (max-width: 900px) {
   .home-cards, .home-goals { grid-template-columns: minmax(0, 1fr); }
