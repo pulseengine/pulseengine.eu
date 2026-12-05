@@ -4,17 +4,16 @@ description = "Every PulseEngine tool is open source and runs on its own. Pick a
 template = "adopt.html"
 +++
 
-Pick the goal closest to your problem. The rivet path below takes about
-fifteen minutes from download to a checked trace.
+Three starting points, by goal. The rivet one runs end to end in about
+fifteen minutes: download a signed release, verify it, link a requirement to a
+test record, and watch validation fail when you break the link.
 
 <!-- adopt:paths -->
 
 ## Fifteen minutes with rivet {#rivet-path}
 
-This path downloads a signed rivet release, verifies it, creates a project,
-links a requirement to a test, and shows the link checked, then broken on
-purpose. You need `curl`, `tar` and [cosign](https://github.com/sigstore/cosign)
-(`shasum` on macOS, `sha256sum` on Linux).
+You need `curl`, `tar` and [cosign](https://github.com/sigstore/cosign), plus
+`shasum` on macOS or `sha256sum` on Linux.
 
 <!-- rivet-path:begin
      From rivet v0.43.4, re-checked 2026-12-05 on macOS arm64 with cosign
@@ -81,7 +80,7 @@ Initialized rivet project 'demo' in …/demo (preset: dev)
 `rivet init` writes a starter requirement `REQ-001` and a feature `FEAT-001`
 that satisfies it.
 
-**4. Add one requirement and one test, and link them.**
+**4. Add one requirement and one verification (the record of a test), and link them.**
 
 ```sh
 rivet add -t requirement --title "A write returns an acknowledgement"
@@ -142,21 +141,20 @@ Result: FAIL (1 errors, 1 warnings, 0 broken cross-refs)
 ```
 
 Restore it with `mv artifacts/verifications.yaml.bak artifacts/verifications.yaml`,
-and `rivet validate` passes again. In CI, that exit code is what stops a broken
-trace from merging. `rivet quickstart` prints a longer walk-through: ten steps,
-each with a check that proves it worked.
+and `rivet validate` passes again. In CI, that exit code stops a dangling link
+from merging; coverage gaps are reported, not failed. `rivet quickstart` prints
+a longer walk-through in ten steps; each step that changes something comes with
+a check that proves it worked.
 
 <!-- rivet-path:end -->
 
 ## Every tool, with its status {#status}
 
 Each link goes to the repository's README, which holds the quick start. The
-status column is read from the current varve layer when the site is built.
+status column is read from the current varve layer when the site is built; the
+[tool directory](@/tools.md) lists the tools not in this table.
 
 <!-- adopt:status -->
-
-The [tool directory](@/tools.md) lists every tool, including the ones not in
-this table.
 
 ## Pin the toolchain
 
@@ -164,27 +162,23 @@ this table.
 signed, dated, digest-pinned layer. A committed `varve.toml` decides which
 binaries a project runs; outside a pinned project the shims refuse rather than
 fall back to whatever is on `PATH`, unless you opt in per tool. The
-[layers](@/layers/_index.md) page shows what each layer carries.
+[layers](@/layers/_index.md) page shows what each layer carries. The method
+that drives the tools ships as
+[pulseengine-claude](https://github.com/pulseengine/pulseengine.eu/tree/main/claude-tooling),
+a Claude Code plugin; [How it works](@/how-it-works.md) explains its loop.
 
-## Use the method
+## What a pre-1.0 tool promises {#promises}
 
-[pulseengine-claude](https://github.com/pulseengine/pulseengine.eu/tree/main/claude-tooling)
-is the Claude Code plugin that drives this work: the procedural skills, the
-methodology memory and the session hooks. [How it works](@/how-it-works.md)
-explains the loop it implements.
-
-## What a pre-1.0 tool promises {#pre-1-0}
-
-Most tools have a version that starts with 0. Each release says what it does
-in its README and release notes, and a release that varve delivers carries a
-signed checksum file, so you can check you have the bytes that were released.
-What a pre-1.0 release does not promise yet:
+Treat every tool here as pre-1.0, whatever its version number: loom's 1.x and
+relay's falcon-v1 tags are not a stability promise. A release that varve
+delivers carries a signed checksum file, so you can check you have the bytes
+that were released. A pre-1.0 release does not promise:
 
 - **Stable interfaces.** Commands, flags and file formats can change between
   releases. Pin exact versions, either per tool or through a varve layer.
-- **Qualification.** No tool has been through tool qualification, and no
-  assessor has audited any part of this. The schemas for safety standards are
-  schemas, not certification.
+- **Qualification.** No tool is qualified under a safety standard, and no
+  external assessor has audited any of them. The schemas for safety standards
+  are schemas, not certification.
 - **A final trust root.** varve layers are signed with a provisional rolling
   key. The trust root of a qualified channel waits for a v1.0 ceremony that has
   not happened, and key rotation and revocation do not exist yet.

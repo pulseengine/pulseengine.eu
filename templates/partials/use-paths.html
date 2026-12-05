@@ -1,6 +1,6 @@
 {#
-  How to use: three entry points by goal, shared by the homepage and
-  /adopt/. Each says what you get, where to start and the tool's status. The
+  How to use: three entry points by goal, included only by
+  templates/adopt.html. Each says what you get, where to start and the tool's status. The
   status badges come from static/layers.json through components/tstat.html,
   so this partial holds no digit (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES).
 #}
@@ -20,7 +20,7 @@
     </article>
     <article class="use__path use__path--wasm">
       <h3 class="use__goal">Fuse, optimize and sign WebAssembly components</h3>
-      <p class="use__get">Many components fused into one module, an optimizer that keeps a changed function only when it is proven equivalent within its model or listed in its trust ledger, and a signature with provenance on the result.</p>
+      <p class="use__get">Many components fused into one module, an optimizer that keeps a changed function only when it is proven equivalent within its model or kept for a reason its trust ledger lists, and a signature with provenance on the result.</p>
       <p class="use__start"><a href="{{ gh }}meld#quick-start" rel="noopener">Start with meld's quick start &rarr;</a></p>
       <ul class="use__tools">
         <li><a href="{{ gh }}meld" rel="noopener">meld</a> {% <tstat key="meld"> %}{% </tstat> %}</li>

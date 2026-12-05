@@ -29,12 +29,12 @@
       <table>
         <thead><tr><th>Tool</th><th>If you want to</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><a href="{{ gh }}rivet#readme" rel="noopener">rivet</a></td><td>keep requirements, design, code and tests linked, with schemas for safety standards (schemas, not certification)</td><td>{% <tstat key="rivet"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}rivet#readme" rel="noopener">rivet</a></td><td>keep requirements, design, code and tests linked, with schemas for safety standards</td><td>{% <tstat key="rivet"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}spar#readme" rel="noopener">spar</a></td><td>model a system in AADL or SysML v2 and generate WIT, Rust skeletons and rivet artifacts</td><td>{% <tstat key="spar"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}meld#readme" rel="noopener">meld</a></td><td>fuse several WebAssembly components into one module</td><td>{% <tstat key="meld"> %}{% </tstat> %}</td></tr>
-          <tr><td><a href="{{ gh }}loom#readme" rel="noopener">loom</a></td><td>optimize a module, keeping a changed function only when Z3 proves it equivalent within loom's model or loom's trust ledger lists the reason</td><td>{% <tstat key="loom"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}loom#readme" rel="noopener">loom</a></td><td>optimize a module, keeping a changed function only when it is proven equivalent within loom's model, or for a reason loom's trust ledger lists</td><td>{% <tstat key="loom"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}synth#readme" rel="noopener">synth</a></td><td>transcode WebAssembly toward native ARM or RISC-V</td><td>{% <tstat key="synth"> %}{% </tstat> %}</td></tr>
-          <tr><td><a href="{{ gh }}kiln#readme" rel="noopener">kiln</a></td><td>run Component Model WebAssembly in an interpreter and runtime</td><td>{% <tstat key="kilnd"> %}{% </tstat> %}</td></tr>
+          <tr><td><a href="{{ gh }}kiln#readme" rel="noopener">kiln</a></td><td>run Component Model WebAssembly in an interpreter and runtime</td><td>{% <tstat key="kiln" alt="kilnd"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}witness#readme" rel="noopener">witness</a></td><td>measure MC/DC-style coverage on compiled WebAssembly</td><td>{% <tstat key="witness"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}sigil#readme" rel="noopener">sigil</a></td><td>sign components and attach provenance</td><td>{% <tstat key="wsc"> %}{% </tstat> %}</td></tr>
           <tr><td><a href="{{ gh }}ordeal#readme" rel="noopener">ordeal</a></td><td>solve bit-vector SMT problems, with each UNSAT answer checked by certificate</td><td>{% <tstat key="ordeal"> %}{% </tstat> %}</td></tr>
@@ -45,7 +45,7 @@
         </tbody>
       </table>
       </div>
-      <p class="tstat-src">Status is read at build time from the varve layer index{% if layers %}, fetched {{ layers.generated_utc }}{% endif %}; a version in the layer can trail the newest release on GitHub. Every layer is signed with the provisional rolling key described below.</p>
+      <p class="tstat-src">Status is read at build time from the varve layer index{% if layers %}, fetched {{ layers.generated_utc }}{% endif %}. The tutorial above uses the newest rivet release on GitHub; the layer can pin an older one.</p>
       {{ b | last | safe }}
     </div>
   </article>
