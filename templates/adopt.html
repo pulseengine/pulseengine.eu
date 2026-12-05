@@ -4,7 +4,7 @@
   template adds what is drawn from data: the three entry points and the
   per-tool status table, both with status read from static/layers.json through
   components/tstat.html. No digit here (claims.yaml,
-  SITE-HERO-PANEL-NO-TYPED-FIGURES); styles live in sass/_why.scss.
+  SITE-HERO-PANEL-NO-TYPED-FIGURES); styles live in sass/_adopt.scss.
 #}
 {% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ page.description }}{% endblock %}
@@ -45,7 +45,7 @@
         </tbody>
       </table>
       </div>
-      <p class="tstat-src">Status is read at build time from the varve layer index{% if layers %}, fetched {{ layers.generated_utc }}{% endif %}. The tutorial above uses the newest rivet release on GitHub; the layer can pin an older one.</p>
+      <p class="tstat-src">Status is read at build time from the varve layer index{% if layers %}, fetched {{ layers.generated_utc }}{% endif %}. The tutorial names the rivet version it was checked with; the layer can carry a different one.</p>
       {{ b | last | safe }}
     </div>
   </article>

@@ -57,7 +57,7 @@
       <dl class="ev-fig__dl">
         <dt>Counts</dt><dd>The newest signed layer of the pulseengine realm: the exact tool and package releases it pins, each with its digest.</dd>
         <dt>Does not count</dt><dd>Whether those tools are correct; a signature binds bytes, not behaviour. The signing key is provisional: see <a href="{{ get_url(path='@/adopt.md') }}#promises">what an early release promises</a>.</dd>
-        <dt>So</dt><dd>A build pinned to this layer can name every binary it ran, and a layer older than one already accepted on the same line is rejected, offline.</dd>
+        <dt>So</dt><dd>A build pinned to this layer can name every binary it ran, and a layer older than one already accepted on the same line is rejected, offline, once a layer on that line has been installed.</dd>
       </dl>
     </section>
     {% endif %}
@@ -70,9 +70,9 @@
       <dl class="ev-fig__dl">
         <dt>Counts</dt><dd>Merges followed by a red main branch, a revert, a later fix that references the change, a merge-guard issue or a ledger entry of kind escape. Without the weakest signal (a later fix that only references the change), {{ h.strict.k }} remain. {{ h.caught.k }} merges had a failure caught before merge; one merge can carry both kinds of signal.</dd>
         <dt>Does not count</dt><dd>Confirmed defects. These are heuristic signals; a defect that triggers none of them is not seen.</dd>
-        <dt>So</dt><dd>{% if entries_doc and entries_doc.entries %}{% set by_status = entries_doc.entries | group_by(attribute="status") %}{% set closed = by_status.closed | default(value=[]) %}{% set gated_map = closed | group_by(attribute="countermeasure.merged") %}Selected signals become entries in the <a href="{{ repo }}docs/incidents/ledger.yaml" rel="noopener">incident ledger</a>: {{ entries_doc.entries | length }} so far. {{ closed | length }} are closed, and {% set_global gated_n = "none" %}{% for gk, gv in gated_map %}{% if gk == true %}{% set_global gated_n = gv | length %}{% endif %}{% endfor %}{{ gated_n }} of those have a merged new gate with evidence of it going red on the old bug. Most signals have no ledger entry.{% else %}The incident ledger was not readable at this build.{% endif %}</dd>
+        <dt>So</dt><dd>{% if entries_doc and entries_doc.entries %}{% set by_status = entries_doc.entries | group_by(attribute="status") %}{% set closed = by_status.closed | default(value=[]) %}{% set gated_map = closed | group_by(attribute="countermeasure.merged") %}The incident ledger holds {{ entries_doc.entries | length }} curated entries so far (escapes, near-misses and catches), some found by these signals and some by hand. {{ closed | length }} are closed, and {% set_global gated_n = "none" %}{% for gk, gv in gated_map %}{% if gk == true %}{% set_global gated_n = gv | length %}{% endif %}{% endfor %}{{ gated_n }} of those have a merged new gate with evidence of it going red on the old bug. Most signals have no ledger entry.{% else %}The incident ledger was not readable at this build.{% endif %}</dd>
       </dl>
-      <p class="ev-fig__src">{% if trend %}From the monthly ledger run{% else %}From the first ledger run, made by hand; the monthly workflow has not completed a run yet{% endif %}, generated {{ ledger.generated }}. Method and every signal: <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/report.md</code></a>.</p>
+      <p class="ev-fig__src">{% if trend %}From the monthly ledger run{% else %}From the first ledger run, made by hand; the monthly workflow has not yet finished a successful run{% endif %}, generated {{ ledger.generated }}. Method and every signal: <a href="{{ repo }}docs/incidents/report.md" rel="noopener"><code>docs/incidents/report.md</code></a>.</p>
     </section>
     {% endif %}
 
@@ -83,7 +83,7 @@
       <p class="ev-fig__value"><strong>{{ m.value }} of {{ m.of }}</strong> · <a href="#{{ o.id | lower }}">{{ o.id }}</a> {{ o.title }}</p>
       <dl class="ev-fig__dl">
         <dt>Indicator</dt><dd>{{ o.indicator }}</dd>
-        <dt>Not measured or not checked</dt><dd>{{ m.blind_spot }}.{% if m.not_counted %} Not counted: {% for n in m.not_counted %}{{ n.product }} ({{ n.reason }}){% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}</dd>
+        <dt>Scope and blind spot</dt><dd>{{ m.blind_spot }}.{% if m.not_counted %} Not counted: {% for n in m.not_counted %}{{ n.product }} ({{ n.reason }}){% if not loop.last %}; {% endif %}{% endfor %}.{% endif %}</dd>
         <dt>So</dt><dd>{% set_global next = false %}{% for p in ns.periods %}{% for c in p.commitments %}{% if c.objective == o.id and not next %}{% set_global next = true %}Next, {{ c.kind }} for {{ p.id }}: {{ c.target }}{% endif %}{% endfor %}{% endfor %}{% if not next %}No commitment is set for it yet; the guard is: {{ o.guard }}{% endif %}</dd>
       </dl>
       <p class="ev-fig__src">measured {{ m.measured_at }} with {{ m.verifier }}</p>
@@ -112,7 +112,7 @@
     </a>
     <a class="ev-card" href="{{ repo }}docs/incidents/report.md" rel="noopener">
       <span class="ev-card__name">Incident ledger</span>
-      <span class="ev-card__does">Merges with a defect signal after merge and the ones caught before merge, plus the curated entries; a closed entry links the gate it produced. <a href="#read-escapes">See what the numbers say</a>.</span>
+      <span class="ev-card__does">Merges with a defect signal after merge and the ones caught before merge, plus the curated entries; a closed entry links the gate it produced.</span>
     </a>
     <a class="ev-card" href="{{ get_url(path='@/timeline.md') }}">
       <span class="ev-card__name">Timeline</span>

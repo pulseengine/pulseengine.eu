@@ -1812,10 +1812,10 @@ claims:
         pattern: '\{\{ (h\.escape\.k|h\.merges|h\.strict\.k|h\.caught\.k|entries_doc\.entries \| length|closed \| length|gated_n|m\.value|m\.of) \}\}'
         glob: ['templates/evidence.html']
         min: 9
-      # The North Star figures label that row "Not measured or not checked",
-      # because an indicator can name a part its blind spot does not measure.
+      # The North Star figures label that row "Scope and blind spot",
+      # because a blind spot can name both what is checked and what is not.
       - kind: count-min
-        pattern: '<dt>(?:Does not count|Not measured or not checked)</dt>'
+        pattern: '<dt>(?:Does not count|Scope and blind spot)</dt>'
         glob: ['templates/evidence.html']
         min: 5
       # And to /adopt/: the how-to-use entry points and the per-tool status

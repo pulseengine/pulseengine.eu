@@ -141,10 +141,11 @@ Result: FAIL (1 errors, 1 warnings, 0 broken cross-refs)
 ```
 
 Restore it with `mv artifacts/verifications.yaml.bak artifacts/verifications.yaml`,
-and `rivet validate` passes again. In CI, that exit code stops a dangling link
-from merging; coverage gaps are reported, not failed. `rivet quickstart` prints
-a longer walk-through in ten steps; each step that changes something comes with
-a check that proves it worked.
+and `rivet validate` passes again. When `rivet validate` is a required check,
+that exit code stops a dangling link from merging; coverage gaps are reported by
+default, and `rivet coverage --fail-under` turns them into a failure.
+`rivet quickstart` prints a longer walk-through in ten steps; each step that
+changes something comes with a check that confirms it worked.
 
 <!-- rivet-path:end -->
 
@@ -160,8 +161,10 @@ status column is read from the current varve layer when the site is built; the
 
 [varve](https://github.com/pulseengine/varve#readme) delivers the tools as one
 signed, dated, digest-pinned layer. A committed `varve.toml` decides which
-binaries a project runs; outside a pinned project the shims refuse rather than
-fall back to whatever is on `PATH`, unless you opt in per tool. The
+binaries a project runs. Inside a pinned project a shim refuses any tool the
+layer does not carry unless you opt in per tool from a user-level file; outside
+one it refuses outright. It never silently falls back to whatever is on `PATH`.
+The
 [layers](@/layers/_index.md) page shows what each layer carries. The method
 that drives the tools ships as
 [pulseengine-claude](https://github.com/pulseengine/pulseengine.eu/tree/main/claude-tooling),

@@ -214,8 +214,8 @@ primitives, as the *supply chain* the OS composes from.
 ## Built on the base — relay · wohl · jess {#built}
 
 These are products built with PulseEngine, outside the pipeline. Each is where
-the methodology meets a real domain. gale, in the Run stage above, is the kernel
-relay and jess build toward.
+the methodology meets a real domain. gale, in the Run stage above, provides the
+Zephyr kernel primitives that relay and jess build on.
 
 <div class="tools tools--built">
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/relay" rel="noopener">relay</a><p class="tool__domain">flight software</p><p class="tool__does">Flight-software components for WebAssembly, inspired by NASA's cFS and reimagined as generic components, with formal proofs of specific safety properties.</p><p class="tool__maturity">Status: work in progress. falcon flies autonomous waypoint missions in Gazebo simulation and runs on an emulated Cortex-M; real hardware is next. <a href="https://github.com/pulseengine/relay#readme" rel="noopener">README</a></p></div>
