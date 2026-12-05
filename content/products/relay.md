@@ -18,7 +18,7 @@ typed `stream<T>` inputs and outputs, declared in WIT, and the components are
 wired together at build time rather than looked up by topic name at run time.
 It has two layers. The mission layer ports NASA's cFS apps and core services
 to Rust: scheduler, stored commands, limit checker, health and safety, file
-transfer (CFDP) and more. The control layer is **falcon**, a multicopter
+transfer (CFDP). The control layer is **falcon**, a multicopter
 flight stack. Its cascade runs an Invariant-EKF estimator, geometric SE(3)
 attitude control, an ADRC inner loop and a mixer.
 
@@ -28,52 +28,64 @@ attitude control, an ADRC inner loop and a mixer.
 `SWREQ-FALCON-ENDURANCE-P01` says that, commanded to hold a position on the
 reference Gazebo plant, falcon keeps the vehicle within 1.0 m horizontally
 and 0.5 m vertically of the setpoint for at least 3600 s. This has to hold for
-both the native binary and the WebAssembly component. The scheduled soak job
-flies both paths in Gazebo Harmonic. The job fails if either path's longest
-hold falls below 3600 s. A second check fails if the schedule stops firing. In
-the run of 4 December 2026 both paths held for the full hour. The
-WebAssembly path ended its hour 0.020 m from its start point, with a peak of
-0.056 m.
+both the native binary and the WebAssembly component.
+
+The scheduled soak job flies both paths in Gazebo Harmonic. It judges
+horizontal error on both paths, as final and peak error under 1.0 m. It judges
+vertical error on the native path only, as final and steady-state RMS error
+under 0.5 m. The job fails if either path's longest hold falls below 3600 s. A
+second check reports, without failing, when the schedule stops firing. In the
+run of 4 December 2026 both paths held for the full hour. The WebAssembly path
+ended its hour 0.020 m from its start point. Its peak over the run was 0.056 m,
+measured as horizontal distance from launch.
 
 **Missions in simulation.** falcon flies autonomous waypoint missions in
 Gazebo Harmonic software-in-the-loop. The same `no_std` code sits behind a
-hardware-abstraction seam (`FlightBackend`). It runs against a simulator,
-against real sensor drivers or over a hardware-in-the-loop link, and it builds
-for an emulated Cortex-M (STM32H743). The current work hardens it against
+hardware-abstraction seam (`FlightBackend`). The seam has three backends: a simulator, sensor
+drivers on standard embedded-hal traits tested off-hardware, and a
+hardware-in-the-loop link tested in loopback. The code also builds for an
+emulated Cortex-M (STM32H743). The current work hardens it against
 physics that a clean simulation hides: wind, drag, IMU bias drift, noisy or
 intermittent GNSS, barometer fusion and battery drain. Each of these has its
 own CI-gated test.
 
 **The latest release**, falcon-v1.143.0 (27 November 2026), is a cleanup
-release. All 22 artifacts scoped to it are at `verified`. Among them: relay-sec
+release. All 22 artifacts scoped to it reached rivet status `verified`: the executed
+steps of their verifiers passed. The release notes list the gaps. Among the 22: relay-sec
 authenticates each frame with Ascon-AEAD128 and derives session keys with
 X25519, and MAVLink2 frames with an incompatibility flag are rejected until
 signing exists.
 
-**What it does not do yet.** It has not flown on hardware. The control gains
+**What it does not do yet.** It has not flown on hardware, and falcon's v1.x
+tags count releases, not readiness. The control gains
 are tuned in simulation. The math library behind `relay-math` is not
 qualified. The worst-case timing proof composes declared per-stage budgets,
-not cycle counts measured on a Cortex-M7. MC/DC coverage of the composed
-pipeline is 0 of 2713 conditions, because witness cannot yet drive the stream
-exports ([relay#202](https://github.com/pulseengine/relay/issues/202)). The
+not cycle counts measured on a Cortex-M7. MC/DC on the shipped flight component is not measured yet
+([relay#145](https://github.com/pulseengine/relay/issues/145)). witness, the
+MC/DC coverage tool, cannot yet drive async stream exports
+([witness#107](https://github.com/pulseengine/witness/issues/107)). The
 control cascade has no Verus target, and the estimator is property-tested,
 not proven.
 
 ## How it is built with PulseEngine
 
-- **Composition.** The components are fused at build time by
-  [meld](https://github.com/pulseengine/meld), and relay's Bazel CI runs that
-  composition: during v1.143, meld rejected the composed component and the
-  Bazel build stayed red until the exports were fixed. The release ships the flight stack as
-  a WebAssembly component. The route to a microcontroller, through
-  [synth](https://github.com/pulseengine/synth) (which transcodes WebAssembly
-  to ARM) and onto [gale](/products/gale/), is the one jess is building.
+- **Composition.** [meld](https://github.com/pulseengine/meld) composes the
+  components at build time, and relay's Bazel CI runs that step. During v1.143,
+  meld rejected the composed component and the Bazel build stayed red until the
+  exports were fixed. Fusing the stream pipeline into one module waits on meld
+  supporting stream built-ins, so the release ships the composed component. The
+  route to a microcontroller is what jess is building:
+  [synth](https://github.com/pulseengine/synth) transcodes WebAssembly to ARM,
+  and [gale](/products/gale/) runs it.
 - **Traceability.** Requirements, architecture, detailed design and
   verification artifacts live in `artifacts/` and are validated by
-  [rivet](https://github.com/pulseengine/rivet). Each verification artifact
-  carries steps that the verification gate executes.
+  [rivet](https://github.com/pulseengine/rivet). Verification artifacts
+  carry steps that the verification gate executes. The gate runs falcon-tagged
+  artifacts only, and some verifiers, including the cFS ports, have no runnable
+  steps yet.
 - **Proofs on specific properties.** Verus contracts on the cFS mission-layer
-  crates. Kani bounded model checking on their engines. Rocq models of the
+  crates. The Verus proofs are on the Verus source. The shipped crates are
+  stripped mirrors, held to it by a strip check. Kani bounded model checking on their engines. Rocq models of the
   scheduler, stored-command, limit-checker, health-and-safety and CFDP engines
   and of the sine and cosine approximations. Lean for the Lyapunov stability
   algebra and the composition of worst-case timing.
@@ -128,6 +140,5 @@ Prebuilt binaries for Linux, macOS and Windows, and the flight stack as a
 
 ## Status
 
-Pre-1.0 and work in progress. The workspace crates are at version 0.1.0, and
-falcon's v1.x tags count releases, not readiness. Everything above holds in
-simulation, emulation and proof. Nothing has flown on hardware.
+Pre-1.0 and work in progress. The workspace crates are at version 0.1.0.
+Everything above holds in simulation, emulation, host tests and proof.

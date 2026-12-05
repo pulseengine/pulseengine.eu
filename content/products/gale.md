@@ -8,20 +8,21 @@ kind = "RTOS kernel"
 art = "gale"
 figure = "gale-containment"
 figure_caption = "Renode model, not silicon. The same two-tenant image is built twice. With MPU regions programmed, tenant A's write into tenant B faults. In the control built without regions, the same write lands."
-card = "Zephyr kernel primitives rewritten in Rust, with Verus contracts on the source. gust, its smallest OS, keeps two unprivileged tenants apart on a Renode Cortex-M model."
+card = "Zephyr kernel primitives rewritten in Rust, with Verus contracts on the source. gust, its smallest OS, stops one tenant's write into another on a Renode Cortex-M model."
 status = "Pre-1.0 (v0.10.0). Aimed at ASIL D, not certified."
 status_short = "Pre-1.0 · ASIL D targeted, not certified"
 +++
 
 ## What it is
 
-gale rewrites the Zephyr RTOS kernel primitives in Rust: semaphores, mutexes,
-condition variables, message queues, pipes, timers, memory slabs, the
-scheduler and more, in 39 modules. They build into Zephyr in place of the C
-originals. The same primitives also compile to WebAssembly and are then
-dissolved to native code, so no runtime ships. That line is **gust**, gale's
-smallest operating system: a tiny native shim that owns memory-mapped I/O and
-interrupts, with everything else built from WebAssembly.
+gale rewrites the Zephyr RTOS kernel primitives in Rust, across the kernel
+surface: semaphores, mutexes, condition variables, message queues, pipes,
+timers, memory slabs and the scheduler. They build into Zephyr in place
+of the C originals. The same primitives also compile to WebAssembly. meld, loom
+and synth fuse, optimise and transcode that WebAssembly into native ARM code
+("dissolving" it), so no runtime ships. That line is **gust**, gale's smallest
+operating system: a tiny native shim that owns memory-mapped I/O, interrupts
+and the partition switch, with the rest built from WebAssembly.
 
 ## What it does today
 
@@ -32,20 +33,20 @@ Cortex-R5.
 
 **The smallest end-to-end system: two tenants, one kernel.** On a Renode 1.17.0
 Cortex-M3 model, gust runs a two-tenant WebAssembly module that synth has
-transcoded to native code. Both tenants run unprivileged, behind MPU regions
-that gale's partition switch programs; the switch's decision logic carries
-Verus contracts. Tenant A then issues a write aimed at tenant B's memory. With
+transcoded to native code. Tenant A drops to unprivileged mode and issues a write aimed at tenant B's
+memory, behind MPU regions that gale's partition switch programs. The switch
+carries Verus contracts. With
 the regions programmed, the write takes a MemManage fault and the image
 reports `0x600D1145`. The negative control is the same image built without
 regions. There the write lands in B, and the image reports `0xBADD1145`. CI
-builds both arms and holds them to these recorded words on every run.
+builds both arms and holds them to these recorded words on every code change.
 
 <!-- product:figure -->
 
 **What that run is evidence of.** Renode is evidence about the model, not
 about silicon. gale records where the model differs: Renode enforces the MPU
 for unprivileged accesses but ignores the bit that governs privileged ones,
-which is one reason the tenants drop privilege first. The bare-metal port declares
+which is one reason tenant A drops privilege before the write. The bare-metal port declares
 fault containment, not authority containment. A tenant cannot write outside
 its regions, but it can still make every request the port exposes to it.
 
@@ -64,8 +65,8 @@ its regions, but it can still make every request the port exposes to it.
 **In a browser.** gale's components and the gust scheduler also
 [run in a browser tab](https://pulseengine.github.io/gale/), as WebAssembly.
 
-**Coming:** a tenant printing over UART on Renode, a one-command script that
-runs the minimal system, the POSIX port running the real dissolved object, and
+**Coming:** a tenant printing over UART on Renode, a `run-minimal.sh` demo
+script, the POSIX port running the real dissolved object, and
 containment on silicon.
 
 ## What the proofs cover, and what they do not
@@ -77,27 +78,26 @@ sets out the full scope. In short:
 - **Verus (SMT)** checks contracts on the Rust source of 39 modules. Verus
   trusts the contract of a function marked `external_body` without checking
   its body. There are 135 `external_body` functions and 2 `assume_specification`
-  items in its trusted base. Five modules (ipc, net_buf, pm, mmu and usage) are
-  entirely `external_body`, so nothing in them is checked. The job does not run
+  items in its trusted base. Five more modules (ipc, net_buf, pm, mmu and usage) are entirely
+  `external_body`, so nothing in them is checked. The job does not run
   with `--no-cheating`.
 - **Rocq** proves invariants of 10 hand-written abstract models with no
   admitted steps. These models are not connected to the Rust code. Three
   further files (scheduler, poll and thread lifecycle) hold 64 `Admitted`
   statements.
 - **Lean** covers scheduling theory: the rate-monotonic bound, the priority
-  ceiling protocol and priority-queue ordering. It does not prove the
+  ceiling protocol and priority-queue ordering, and models of MPU regions,
+  ring buffers and atomics. It does not prove the
   implementation.
 - **Kani** model-checks bounded harnesses. Most kernel harnesses hold only up
   to the bound they assume.
 - **One property on three tracks.** The gust executor never loses a wakeup.
   This is proven by Verus on the source and by Rocq on a model, and
-  model-checked by Kani on the executable loop.
+  checked by bounded Kani harnesses on the executable loop.
 - **The shipped native code is tested, not proven.** Code dissolved by
   meld, loom and synth is checked against a reference WebAssembly semantics by
-  differential tests. No proof shows that dissolving preserves the source's
+  differential tests over sampled or finite input ranges. No proof shows that dissolving preserves the source's
   semantics.
-
-gale is aimed at ASIL D. It is not certified.
 
 ## How it is built with PulseEngine
 
@@ -112,7 +112,7 @@ gale is aimed at ASIL D. It is not certified.
   One check fails when a Rocq proof is merely stated, and another when the
   claims ledger stops matching the measured trusted base. Others run the
   Renode and QEMU containment arms above.
-- **Model.** Every committed AADL model must parse with the pinned
+- **Model.** A CI job checks that every committed AADL model parses with the pinned
   [spar](https://github.com/pulseengine/spar).
 - **Release.** v0.10.0 carries checksums signed keyless with cosign, a
   CycloneDX SBOM and a compliance report.
