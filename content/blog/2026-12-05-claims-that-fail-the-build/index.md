@@ -18,7 +18,7 @@ script looks up in the source: a count, a pattern, a set of files. CI
 checks every entry on every pull request, so when the code moves and the
 sentence goes stale, the build goes red instead of a reader finding out. This
 site's repository has run one since 30 September 2026; on 5 December it held
-108 claims with 689 evidence checks.
+108 claims with 689 evidence predicates.
 {% </insight> %}
 
 ## A sentence is an assertion about the system
@@ -50,7 +50,8 @@ Two properties make this a gate. The evidence is looked up in the current
 source on every run. For most kinds of evidence the expected value lives in
 the ledger, so a deliberate change means editing the code, the sentence and
 the entry together; for two kinds, a set comparison and a count comparison,
-both sides come from the tree and nothing is typed. And the check runs where
+both sides come from the tree and nothing is typed, apart from an optional
+waive list, which the checker prints on every run. And the check runs where
 the code changes, in the same pull request, so the person who broke the
 sentence is the person who sees the red.
 
@@ -65,8 +66,8 @@ The drift takes a few recurring shapes, and this repository's ledger has an
 entry for each because each one happened here first:
 
 - **A renamed command.** Four skills in our Claude Code plugin told an agent
-  to "run sigil". Sigil is the name of a PulseEngine repository; the command
-  that exists is `wsc`.
+  to "run sigil". `sigil` is the name of a PulseEngine repository; the
+  command that exists is `wsc`.
 - **A changed interface.** A README documented a two-argument `marketplace
   add` command for months after Claude Code started rejecting it with "✘
   Invalid marketplace source format".
@@ -77,8 +78,8 @@ entry for each because each one happened here first:
   component that did not exist, so a post was written without the opening
   summary block every post here carries.
 
-In every case the per-file checks were green. The sentence and the code were
-each fine when read alone, and no check looked at the two together.
+In each case the sentence and the code were fine when read alone, and no
+check looked at the two together.
 
 ## How the claim ledger works
 
@@ -110,7 +111,7 @@ A worked example shows the whole loop. Our post on [the orchestrator's
 attention](@/blog/2026-10-30-the-scarce-resource-is-attention.md) tells
 readers what the plugin's notice skill does by default; the skill tells the
 owner when agent sessions need a decision and caps how many may ask at once.
-The ledger binds that to the skill's source (the entry is shown without two
+The ledger binds that to the skill's source (the entry is shown without three
 of its evidence items):
 
 ```yaml
@@ -124,11 +125,11 @@ of its evidence items):
       pattern: 'ATTENTION_DEFAULTS = \{"max_asking_flows": 3, "windows": \["08:30-09:00", "17:00-17:30"\]'
       glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
       min: 1
-    # … two further evidence items omitted
+    # … three further evidence items omitted
 ```
 
-To see it fail, we changed the default in `notice.py` from 3 to 4 and ran the
-checker. It exited 1:
+To see it fail, we changed the default in `notice.py` from 3 to 4 in a
+scratch copy of the repository and ran the checker. It exited 1:
 
 ```text
 ✗ FACTORY-NOTICE-ATTENTION-CAP-QUEUED-KEPT
@@ -139,9 +140,10 @@ checker. It exited 1:
 106/108 claims hold.
 ```
 
-Two claims failed. The first id is the skill's own documentation, which
-states the same default. A pull request making that change cannot merge until the post and the
-skill page say 4, or the code says 3 again.
+Two claims failed: the first is bound to the notice skill's documentation,
+which states the same default, the second to the post. A pull request making
+that change cannot merge until the code, both sentences and their two entries
+agree again.
 
 ## Real entries from this repository
 
@@ -210,8 +212,8 @@ partial and requires it to read the generated data file:
     # … the entry's remaining evidence items omitted
 ```
 
-Together the two predicates mean a number on the home page can only come from
-a measurement.
+Together the two predicates mean the evidence panel cannot carry a typed
+figure and renders what it reads from the generated data file.
 
 ## Adopting it
 
@@ -221,54 +223,62 @@ claim-verification skill. It now also exists as a Rust binary,
 the same exit codes, and no interpreter or YAML package to install. The port
 was checked against the script as its oracle: on 5 December, 16,133 of 16,133
 compared cases gave identical output on Python 3.14.10 with PyYAML 6.0.3
-(pulseengine.eu#452). The exceptions: where Python dies with a traceback the
-port prints a differently worded line on stderr, and 10 documented differences
-remain, mainly YAML 1.1 versus 1.2 scalar handling.
+(pulseengine.eu#452). The compared cases are 129 end-to-end runs of the
+command line and 16,004 library cases, mostly regex patterns run on sample texts. In 37 of them
+Python dies with a traceback and the port prints a differently worded line on
+stderr; stdout and the exit code are identical, so they count as identical
+after that one normalisation. Separately, 10 documented differences are pinned
+as still differing and are not among the 16,133: six of them YAML 1.1 versus
+1.2 scalars, plus a `!!str` tag, a C0 control character, the `\N{...}` escape
+and one regex corner case of captured group values.
+
+The tool is built from a checkout of this site's repository and is not
+published as a crate. This site's CI still gates merges on the Python script,
+inside the required build job, and runs the Rust port beside it in its own job
+with the equivalence test.
 
 Getting started takes four steps:
 
-1. **Build it.** From a checkout of this site's repository,
+1. **Build it.** From a checkout of this site's repository, run
    `cargo +1.100.0 build --locked --release --manifest-path tools/claim-check/Cargo.toml`
-   gives one binary (it fetches the `rivet-yaml` git dependency, so it needs
-   the network once); `claim-check claims.yaml` checks a ledger and exits 0 or 1.
+   to get one binary. It fetches the `rivet-yaml` git dependency, so it
+   needs the network once. Then `claim-check claims.yaml` checks a ledger
+   and exits 0 or 1.
 2. **Write the first entries from your history.** Start with sentences that
    were false at some point: a stale install command, a count in the README, a
-   table that lost a row. Those have already shown they drift.
+   table that lost a row. Those have already shown they drift. Pick the
+   predicate that fails when the claim stops being true, then break the
+   evidence on purpose once and see the checker go red before trusting the
+   entry.
 3. **Run it in CI on every pull request,** next to the build, so the person
    who moves the code sees the red.
 4. **Run `claim-check --self-test` in CI as well.** It runs the checker over
-   13 fixtures, 9 of which it must reject. Those fixtures exercise only the
-   `set-equal` and `count-equals` rules, but a gate that has only ever been
-   seen to pass cannot be told apart from one that cannot fail.
-
-Choose the predicate that fails when the claim stops being true: a presence
-claim needs `count-min`.
+   13 fixtures and requires 9 of them to be rejected, so a checker that
+   stopped failing turns CI red. The fixtures cover only `set-equal` and
+   `count-equals`; the other five kinds, `count-min` included (444 of the 689
+   predicates), have no fixture and are seen to fail only by breaking an entry
+   by hand, as in the example above.
 
 ## What it cannot catch
 
-The ledger checks what someone wrote down, against the evidence someone chose.
-
 **Unmarked sentences.** A new false sentence that nobody bound to evidence is
 invisible to it. The ledger covers the claims a reader would repeat, which is
-far fewer than every sentence, and someone has to decide which those are.
+far fewer than every sentence: the ledger holds 108 claims over 46 documents,
+and the rest of the prose in those documents is unbound. Someone has to decide
+which sentences count.
 
-**Behaviour.** The predicates read text and patterns in the source. The
-attention claim checks that `notice.py` declares a default of 3; it does not
-run the program to see that it behaves that way. For that you need a test,
-and the ledger can bind the claim to the test's existence but not stand in for
-it.
+**Behaviour and meaning.** Predicates match text in files, comments and dead
+code included, so a presence check shows the string is there, not that the
+code uses it. The attention claim shows that `notice.py` contains a default
+of 3; it does not run the program. For behaviour you need a test, which the
+ledger can require to exist but cannot replace.
 
 **A weak predicate.** The checker fails a predicate that matches no files and
 a set that comes back empty, but it cannot tell that you chose `count-max`
 where `count-min` was needed. For a claim such as "the README names version
-3.2.4", `count-max` stays green when the version is bumped, because zero
-matches is never more than the maximum, and it does so only while the file is
-still there. Each new entry should be seen to fail once, by breaking the
-evidence on purpose, before it is trusted.
-
-**Text, not meaning.** A pattern is matched anywhere in the file text,
-comments and dead code included. A presence check shows the string is there,
-not that the code uses it.
+3.2.4", a `count-max` on the manifest with a limit of 1 stays green after the
+version is bumped, because zero matches never exceeds the limit; only a
+missing file turns it red.
 
 **Deliberate changes.** Someone can edit the sentence and the claim in the
 same pull request. The ledger turns a silent drift into a visible diff in
@@ -276,12 +286,12 @@ review; it does not stop a change that people agree to.
 
 **Facts outside the repository.** A quotation, a citation or a measurement
 from somewhere else has no source in the tree to re-derive. Our posts go
-through a separate review by fresh reviewers for that, before publication,
-and it is a review, not a build check.
+through a separate review by fresh reviewers for that before publication;
+the ledger plays no part in it.
 
-**Rewording.** Because the text is pinned exactly, rephrasing a sentence for
-style fails the build. That is a false alarm by design, and it costs an edit
-to the ledger each time.
+**Rewording.** Because the text is pinned exactly, rephrasing or re-wrapping a
+quoted sentence fails the build, and clearing it takes an edit to the ledger
+entry. That is a false alarm by design.
 
 ## Takeaway
 
