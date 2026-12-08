@@ -158,6 +158,14 @@ export function createWorld(T, host, opts) {
     return bd > 2.2 ? 1.6 : best;
   };
 
+  // level the hex tiles under a building to one height, so it sits flush on a hilly district
+  function level(x, z, r) {
+    const sel = tiles.filter((t) => Math.hypot(t.position.x - x, t.position.z - z) <= r);
+    const h = sel.reduce((m, t) => Math.max(m, t.userData.h), 0) || top(x, z);
+    sel.forEach((t) => { t.scale.y = h; t.position.y = h / 2; t.userData.h = h; });
+    return h;
+  }
+
   // ---- Factory: conveyor through four gate arches, chimneys, sparks, towers ----
   const FAC = new T.Group();
   island.add(FAC);
@@ -253,9 +261,13 @@ export function createWorld(T, host, opts) {
   const PROD = new T.Group();
   island.add(PROD);
   const prodC = C(PAL.prod);
-  const af = { x: 3.0, z: -0.6 }, afH = top(af.x, af.z);
-  PROD.add(box(2.6, 0.06, 1.4, dark, af.x, afH, af.z));
-  for (let i = 0; i < 5; i++) PROD.add(box(0.3, 0.065, 0.06, mat('mark', 0xffffff), af.x - 1.0 + i * 0.5, afH, af.z));
+  const af = { x: 3.0, z: -0.6 }, afH = level(af.x, af.z, 1.9);
+  PROD.add(cyl(1.05, 1.05, 0.06, 32, dark, af.x, afH, af.z));
+  const padRing = new T.Mesh(new T.RingGeometry(0.82, 0.9, 40), mat('mark', 0xffffff));
+  padRing.rotation.x = -Math.PI / 2;
+  padRing.position.set(af.x, afH + 0.065, af.z);
+  PROD.add(padRing);
+  [[-0.22, 0, 0.08, 0.6], [0.22, 0, 0.08, 0.6], [0, 0, 0.44, 0.08]].forEach(([dx, dz, w, d]) => PROD.add(box(w, 0.012, d, mat('mark', 0xffffff), af.x + dx, afH + 0.06, af.z + dz)));
   const quad = new T.Group();
   const qm = mat('quad', C(0xe8ebf4).lerp(prodC, 0.35));
   const rotors = [];
@@ -270,7 +282,7 @@ export function createWorld(T, host, opts) {
   quad.position.set(af.x, afH + 1.4, af.z);
   quad.scale.setScalar(1.7);
   PROD.add(quad);
-  const gf = { x: 7.2, z: -1.4 }, gfH = top(gf.x, gf.z);
+  const gf = { x: 7.2, z: -1.4 }, gfH = level(gf.x, gf.z, 2.2);
   const galeM = mat('gale', C(PAL.warn).lerp(C(0x9a6bff), 0.6));
   [[0, -1.2, 2.6, 0.3], [0, 1.2, 2.6, 0.3], [-1.2, 0, 0.3, 2.6], [1.2, 0, 0.3, 2.6]].forEach(([dx, dz, w, d]) => PROD.add(box(w, 0.7, d, mat('fw', 0x8c93a8), gf.x + dx, gfH, gf.z + dz)));
   [[-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [1.25, 1.25]].forEach(([dx, dz]) => PROD.add(cyl(0.28, 0.32, 1.1, 6, mat('fw2', 0x9aa1b6), gf.x + dx, gfH, gf.z + dz)));
@@ -280,14 +292,21 @@ export function createWorld(T, host, opts) {
     return t;
   });
   PROD.add(box(1.8, 0.12, 0.6, mat('kern', C(0x9a6bff)), gf.x, gfH, gf.z + 0.75));
-  const wh = { x: 5.6, z: 4.0 }, whH = top(wh.x, wh.z);
+  const wh = { x: 5.6, z: 4.0 }, whH = level(wh.x, wh.z, 1.9);
   PROD.add(box(1.8, 1.0, 1.4, wall, wh.x, whH, wh.z));
-  const hr = new T.Mesh(new T.CylinderGeometry(0, 1.25, 0.8, 4), mat('roofW', C(PAL.warn).lerp(C(0x8a4b2a), 0.5)));
-  hr.position.set(wh.x, whH + 1.4, wh.z);
-  hr.rotation.y = Math.PI / 4;
-  hr.scale.z = 0.8;
+  const gable = new T.Shape();
+  gable.moveTo(-0.86, 0);
+  gable.lineTo(0.86, 0);
+  gable.lineTo(0, 0.7);
+  gable.closePath();
+  const roofGeo = new T.ExtrudeGeometry(gable, { depth: 2.1, bevelEnabled: false });
+  roofGeo.translate(0, 0, -1.05);
+  const hr = new T.Mesh(roofGeo, mat('roofW', C(PAL.warn).lerp(C(0x8a4b2a), 0.5)));
+  hr.rotation.y = Math.PI / 2;
+  hr.position.set(wh.x, whH + 1.0, wh.z);
   hr.castShadow = true;
   PROD.add(hr);
+  PROD.add(box(0.22, 0.5, 0.22, mat('chimW', 0x8a6a5a), wh.x + 0.5, whH + 1.2, wh.z - 0.3));
   const rooms = [[-0.45, 0.3], [0.45, 0.3], [-0.45, 0.72], [0.45, 0.72]].map(([dx, dy]) => {
     const m = new T.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb13b, emissiveIntensity: 0.6 });
     const w = new T.Mesh(new T.PlaneGeometry(0.36, 0.26), m);
@@ -297,8 +316,8 @@ export function createWorld(T, host, opts) {
   });
   const signal = [];
   for (let i = 0; i < 3; i++) {
-    const ring = new T.Mesh(new T.TorusGeometry(0.4 + i * 0.35, 0.025, 6, 32, Math.PI * 0.6), new T.MeshBasicMaterial({ color: prodC, transparent: true, opacity: 0.7 }));
-    ring.position.set(wh.x + 1.4, whH + 1.5, wh.z);
+    const ring = new T.Mesh(new T.TorusGeometry(0.25 + i * 0.22, 0.025, 6, 32, Math.PI * 0.6), new T.MeshBasicMaterial({ color: prodC, transparent: true, opacity: 0.7 }));
+    ring.position.set(wh.x - 0.6, whH + 1.75, wh.z);
     ring.rotation.set(0, Math.PI / 2, -Math.PI * 0.3);
     PROD.add(ring);
     signal.push(ring);
@@ -388,8 +407,8 @@ export function createWorld(T, host, opts) {
   const pkGeo = new T.BoxGeometry(0.32, 0.22, 0.32);
   const prodTargets = [
     [quad.position, PAL.prod],
-    [new T.Vector3(gf.x, gfH + 0.8, gf.z), PAL.warn],
-    [new T.Vector3(wh.x, whH + 1.2, wh.z), PAL.prod],
+    [new T.Vector3(gf.x, gfH + 1.45, gf.z), PAL.warn],
+    [new T.Vector3(wh.x, whH + 1.95, wh.z), PAL.prod],
   ];
   function spawn() {
     const m = new T.MeshStandardMaterial({ color: 0xe8ebf4, emissive: 0x000000, flatShading: true });
@@ -429,14 +448,14 @@ export function createWorld(T, host, opts) {
         p.t += dt * 0.9;
         const f = Math.min(1, p.t);
         p.o.position.lerpVectors(p.from, p.tgt[0], f);
-        p.o.position.y += Math.sin(f * Math.PI) * 2.2;
+        p.o.position.y += Math.sin(f * Math.PI) * 3.0;
         if (f >= 1) { p.state = 'evid'; p.from = p.o.position.clone(); p.t = 0; stats.ok++; paint(p, PAL.qual, 0.6); p.o.scale.setScalar(0.6); }
       } else if (p.state === 'evid') {
         p.t += dt * 0.7;
         const f = Math.min(1, p.t);
         tmpV.set(lt.x, ltH + 0.4 + ledger.length * 0.16, lt.z);
         p.o.position.lerpVectors(p.from, tmpV, f);
-        p.o.position.y += Math.sin(f * Math.PI) * 3.0;
+        p.o.position.y += Math.sin(f * Math.PI) * 4.0;
         if (f >= 1) { addLedger(C(p.tgt[1])); stats.ev++; p.state = 'gone'; }
       }
       if (p.state === 'gone') { scene.remove(p.o); p.m.dispose(); }
@@ -451,8 +470,8 @@ export function createWorld(T, host, opts) {
       g.gm.emissiveIntensity = 0.25 + g.flash * 0.9;
     });
     // relay's drone flies a figure-eight over the meadow and the water, banking into turns
-    const a = s * 0.32, px = 5.4 + Math.sin(a) * 4.2, pz = 1.2 + Math.sin(a * 2) * 2.6, py = afH + 2.6 + Math.sin(s * 1.3) * 0.25;
-    const nx = 5.4 + Math.sin(a + 0.05) * 4.2, nz = 1.2 + Math.sin((a + 0.05) * 2) * 2.6;
+    const a = s * 0.32, px = 5.2 + Math.sin(a) * 4.0, pz = 1.2 + Math.sin(a * 2) * 1.8, py = afH + 3.0 + Math.sin(s * 1.3) * 0.25;
+    const nx = 5.2 + Math.sin(a + 0.05) * 4.0, nz = 1.2 + Math.sin((a + 0.05) * 2) * 1.8;
     quad.position.set(px, py, pz);
     quad.rotation.y = Math.atan2(nx - px, nz - pz);
     quad.rotation.z = Math.cos(a) * 0.25;
