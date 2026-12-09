@@ -38,10 +38,12 @@ Prose about code drifts too and has no tests at all. "The cap defaults to 3",
 an assertion about the system, written once and then left alone while the
 system changes underneath it.
 
-Each entry in the ledger carries evidence. A checker looks that evidence up
-in the current tree and compares it with the sentence. If the evidence no
-longer supports the sentence, the check fails, and the pull request that moved
-the code cannot merge until someone updates the sentence or the code. The
+Each entry in the ledger carries evidence. A checker confirms that
+the quoted text is still in the document and re-derives every predicate of
+the evidence from the current tree. If a predicate no longer holds, the check
+fails, and the pull request that moved the code cannot merge until the code,
+the sentence or the entry changes. A change to the entry shows in review like
+any other diff. The
 evidence is looked up in the current source on every run, and the check runs
 in the same pull request as the code change, so the person who broke the
 sentence sees the red.
@@ -109,8 +111,8 @@ no differences.
 
 A worked example shows the whole loop. Our post on
 [the orchestrator's attention](@/blog/2026-10-30-the-scarce-resource-is-attention.md)
-says the plugin's notice skill allows at most 3 agent sessions to ask the
-owner for a decision at once. The ledger binds that sentence to the skill's
+says the plugin's notice skill lets at most 3 flows ask the owner for a
+decision at once by default. The ledger binds that sentence to the skill's
 source (three of the entry's evidence items are left out here):
 
 ```yaml
@@ -141,8 +143,8 @@ scratch copy of the repository and ran the checker. It exited 1:
 
 Two claims failed: the first is bound to the notice skill's documentation,
 which states the same default, the second to the post. A pull request making
-that change cannot merge until the code, both sentences and their two entries
-agree again.
+that change cannot merge until the code, the sentences or their two entries change,
+and an entry change shows in the diff.
 
 ## Real entries from this repository
 
@@ -238,8 +240,8 @@ Getting started takes four steps:
 
 1. **Build it.** From a checkout of this site's repository, run
    `cargo +1.100.0 build --locked --release --manifest-path tools/claim-check/Cargo.toml`
-   to get one binary. It fetches its dependencies, `rivet-yaml` from
-   git and two crates from crates.io, so it needs the network once. Then
+   to get one binary. It fetches its three direct dependencies,
+   `rivet-yaml` from git and two crates from crates.io, so it needs the network once. Then
    `tools/claim-check/target/release/claim-check claims.yaml` checks a ledger
    and exits 0 or 1.
 2. **Write the first entries from your history.** Start with sentences that
