@@ -2571,6 +2571,33 @@ claims:
         glob: ['scripts/check-py-floor.py']
         min: 1
 
+  # ── delegate-by-cost: what earns the top tier, and the lane rules ─────────
+  # REQ-DELEGATE-BY-COST-FABLE-ROUTING (2026-12-09 study, 399 runs).
+  - id: DELEGATE-BY-COST-FABLE-ROUTING
+    doc: claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md
+    text: "## When the top tier earns its price"
+    evidence:
+      - kind: verbatim
+        text: "| send to `fable` | because | cases |"
+      - kind: verbatim
+        text: "**A `fable` lane hands back its tails.**"
+      - kind: verbatim
+        text: "**A `fable` lane never waits.**"
+      - kind: verbatim
+        text: "**A `fable` lane commits as it goes.**"
+      - kind: verbatim
+        text: "**Author and reviewer are two agents.**"
+      - kind: verbatim
+        text: "| `fable` | 59 | $1,105.69 | $10.54 | 3,944 s |"
+      - kind: verbatim
+        text: "| `opus` | 177 | $960.97 | $2.97 | 648 s |"
+      - kind: verbatim
+        text: "The study cannot show that `fable` beat `opus` on the same task: no task ran on"
+      - kind: verbatim
+        text: "### Replays: a past `fable` lane, re-run on cheaper tiers"
+      - kind: verbatim
+        text: "| miscompiles found (of 2) | 2, both executed | 1 (`forward_global_shim`), by output inspection | 0 |"
+
   # ── delegate-by-cost names its trigger and says haiku, not one rung down ────
   # The 2026-10-29 transcript study (REQ-DELEGATE-BY-COST-TRIGGER) found the
   # skill invoked 0 times in 1,531 sessions: only its description steered, and

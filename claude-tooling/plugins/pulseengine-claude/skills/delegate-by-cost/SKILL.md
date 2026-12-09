@@ -3,7 +3,7 @@ name: delegate-by-cost
 description: "Use BEFORE EVERY Agent (Task) call to choose `model:`, and when a delegated tier fails the same check twice. Mechanical work with an exact check goes to haiku."
 metadata:
   author: pulseengine.eu
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # Delegate by cost — choose `model:` before every Agent call
@@ -26,12 +26,102 @@ From an `opus` or `fable` parent:
   input and cache-read rates.
 - **Judgment that is not top-tier → `sonnet`.** Multi-file reading where the answer is not a
   closed list, a routine edit under a test, a first-pass review whose findings you will grade.
+- **Reproduce-and-root-cause of a silent wrong answer, cold adversarial review, or a design lane
+  with its correctness argument → `fable`**, under the lane rules in the next section.
 - **Real design, ambiguity, cross-cutting judgment → stay on the parent tier**, or do it yourself.
 - **No cheap check → no delegation.** If grading the answer means re-deriving it, do the work at
   the tier you are on.
 
 Never use `subagent_type: "fork"` for a tier change: a fork inherits the parent's model and
 ignores `model:`.
+
+## When the top tier earns its price
+
+`fable` is worth its price on three kinds of work, and only there. Each kind
+below cites cases from the 2026-12-09 study.
+
+| send to `fable` | because | cases |
+|---|---|---|
+| **Reproduce and root-cause a suspected silent wrong answer** (a miscompile, a wrong result at exit 0) | the lane must build its own reproducer before anyone knows the bug exists | loom#575 (two component miscompiles, each with a wasmtime reproducer, from one gate audit); two new meld adapter wrong answers (`option<string>` across encodings) |
+| **Cold adversarial review**: a separate agent with no author context, which must run probes or mutants, not only read | in meld, the author lane (Fable) missed a regression that a cold Fable reviewer caught with probes and 5 mutants | relay#675–#689 (four parallel reviews); spar's mutation test on "closes #321"; corrections to a brief's assumed facts (relay: 3 of 8 "ground truths" wrong) |
+| **An open-ended lane whose deliverable is a design and its correctness argument**, checked by a verifier | the work is the argument | loom's narrow-div pass (~1,050 lines, 12 tests; synth measured −9.7% to −15.4%); synth's Cortex-M4 cycle model and gap attribution |
+
+Everything else starts lower: `opus` integrates, gates and merges; `sonnet` does
+first-pass review and routine edits under a test; `haiku` does the mechanical
+tails.
+
+**A `fable` lane hands back its tails.** Rivet entries, CHANGELOG lines, lockfile
+bumps, gate re-runs and PR text go back to the parent or to a cheaper worker. They
+do not run inside the top-tier lane. The lane returns findings and a committed
+patch.
+
+**A `fable` lane never waits.** Its median run was 3,944 s, against 648 s for
+`opus`. Fable waste in the study was mostly waiting: on cargo or bazel builds, a
+353 MB download, a mathlib build from source that nobody asked for, and "waiting
+for the test run" as a final report. Start long builds before the lane, in its
+own per-worktree target dir, or have the lane end at "build started" and return.
+Never let six lanes build in parallel on one disk: meld's six did, and left
+6.6 GB free.
+
+**A `fable` lane commits as it goes.** 13 of 59 `fable` runs ended on a login or
+usage-limit error and still reported `finished`. Their work survived only where
+it had been committed (meld's salvaged WIP; loom's narrow-div pass, recovered
+from an uncommitted tree). Brief every top-tier lane to commit to its worktree
+branch at each green step. Treat a final report that is a harness error as a
+failed run, whatever the finished flag says.
+
+**Author and reviewer are two agents.** A lane does not review its own patch.
+The cold reviewer gets the diff and the oracle, not the author's reasoning
+([`claim-verification`]).
+
+### The 2026-12-09 study, and what it cannot show
+
+This covers 399 subagent runs on one workstation, from 2026-11-20 to 2026-12-09. Costs
+are list price from the rate table below, with usage deduplicated per message.
+
+| model | runs | total | median per run | median wall time |
+|---|---|---|---|---|
+| `fable` | 59 | $1,105.69 | $10.54 | 3,944 s |
+| `opus` | 177 | $960.97 | $2.97 | 648 s |
+| `sonnet` | 149 | $86.19 | $0.40 | 112 s |
+| `haiku` | 14 | $0.12 | $0.01 | 18 s |
+
+`fable` was 15% of runs and 51% of cost. Per cache-read token it costs only a
+quarter more than `opus`, so the gap per run comes mostly from run length, which
+is the waiting above. The cases come from the meld, loom, spar, relay and synth
+sessions' own reports.
+
+The study cannot show that `fable` beat `opus` on the same task: no task ran on
+both. The only natural pairs were four fixer runs on this site, and all of them
+passed. The `fable` lanes also got longer budgets and "dig deep" briefs. The
+table above is a pattern, not a measurement. It becomes one only after the
+replays in the next section.
+
+### Replays: a past `fable` lane, re-run on cheaper tiers
+
+The owner chose replays over new `fable` runs (2026-12-09). Each replay gives a
+cheaper tier the original `fable` prompt word for word, on the same commit, with
+only paths changed and with the later issues and history out of bounds. The
+`fable` run's report is the answer key.
+
+First replay: loom's gate audit at 1617331, which found loom#575 (two component
+miscompiles).
+
+| | `fable` (original) | `sonnet` | `opus` |
+|---|---|---|---|
+| miscompiles found (of 2) | 2, both executed | 1 (`forward_global_shim`), by output inspection | 0 |
+| other gate findings, of `fable`'s 7 | — | 5 | 5 |
+| list-price cost | $9.28 | ~$2.51 | ~$3.20 |
+| wall time | 863 s | 838 s | 504 s |
+
+One run per tier is an anecdote. It does not show that `opus` is weaker than
+`sonnet` here. It does show that the most valuable finding, an executed
+reproducer of a silent wrong answer, came from the `fable` run. That is why the
+first row of the routing table stays on `fable`.
+
+Next replays, two runs per tier: meld's adapter lane (two silent wrong answers)
+and relay's security review (#675–#689). If `sonnet` or `opus` finds what `fable`
+found in at least half of its runs, move that row down a tier.
 
 ## Why haiku, not "one rung down"
 
