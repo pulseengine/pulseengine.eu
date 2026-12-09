@@ -910,6 +910,31 @@ artifacts:
       - type: verifies
         target: REQ-DELEGATE-BY-COST-TRIGGER
 
+  - id: REQ-DELEGATE-BY-COST-FABLE-ROUTING
+    type: requirement
+    title: delegate-by-cost names the three kinds of work that earn the top tier, and the lane rules
+    description: >-
+      Owner request 2026-12-09 (via the synth session): define which model does which work, from transcript evidence. Study of 399 subagent runs on one workstation (2026-11-20 to 2026-12-09, list price, usage deduplicated per message): fable 59 runs $1,105.69 (median $10.54, 3,944 s), opus 177 $960.97 ($2.97, 648 s), sonnet 149 $86.19 ($0.40, 112 s), haiku 14 $0.12; 13 of 59 fable runs ended on a login or usage-limit error while flagged finished. Cases from the meld, loom, spar, relay and synth sessions put fable's value in reproduce-and-root-cause of silent wrong answers, cold adversarial review with probes, and design lanes with a correctness argument, and its waste in waiting on builds and in mechanical tails. The skill routes those three kinds to fable, hands tails back, forbids waiting and parallel builds on one disk, requires commits at each green step, separates author and reviewer, states that no task ran on two models, and records the first replay (loom gate audit at 1617331, original fable prompt): fable found 2 of 2 miscompiles by execution ($9.28), sonnet 1 by inspection (~$2.51), opus 0 (~$3.20), each 5 of fable's 7 other gate findings; one run each, so an anecdote; next replays named.
+    status: draft
+    release: 0.73.0
+    category: functional
+    priority: should
+    fields:
+      category: functional
+
+  - id: VER-DELEGATE-BY-COST-FABLE-ROUTING
+    type: verification
+    title: claim DELEGATE-BY-COST-FABLE-ROUTING
+    description: >-
+      claim-check requires the three-row routing table header, the four lane rules, the study table's fable and opus rows, the "cannot show" sentence, the replay heading and the replay result row verbatim in the skill.
+    status: draft
+    release: 0.73.0
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-DELEGATE-BY-COST-FABLE-ROUTING
+
   - id: REQ-AGENT-MODEL-REMINDER
     type: requirement
     title: A PreToolUse hook reminds the agent to choose `model:` on an Agent call, and never blocks it
