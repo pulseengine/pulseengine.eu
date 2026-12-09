@@ -2,9 +2,7 @@
 title = "Claims that fail the build"
 description = "A claim ledger binds the load-bearing sentences of a website or README to evidence that CI looks up in the source on every pull request, so a sentence that loses its evidence turns the build red. Real entries from this site, and what the ledger cannot catch."
 date = 2026-12-05
-draft = true
-# Held for the owner's read after the publication-review panel.
-hold = true
+draft = false
 [taxonomies]
 tags = ["verification", "ci", "process"]
 +++
