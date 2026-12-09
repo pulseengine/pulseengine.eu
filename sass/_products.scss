@@ -1,0 +1,344 @@
+// ─── Products (templates/products.html, templates/product.html) ──────
+//
+// The products district: teal, as on the approved home mockup. `--area` is the
+// district colour; everything else on these pages reads it, so a later shared
+// district system can set `--area` once and these pages follow.
+//
+// The illustrations are static inline SVG (templates/partials/product-art-*.html)
+// with no colour of their own: every fill and stroke is a `pa-*` class below,
+// redefined for the light theme, so the art follows the theme toggle without JS.
+
+.prod {
+  --area:        #2dd4bf;
+  --area-soft:   rgba(45, 212, 191, 0.12);
+  --area-line:   rgba(45, 212, 191, 0.45);
+
+  // ground tiles
+  --pa-top:      #1f5a50;
+  --pa-l:        #133a34;
+  --pa-r:        #18483f;
+  --pa-edge:     rgba(0, 0, 0, 0.28);
+  // teal accent bodies (drone, tenants, sensors)
+  --pa-acc-top:  #2dd4bf;
+  --pa-acc-l:    #17857a;
+  --pa-acc-r:    #1fa595;
+  // walls
+  --pa-wtop:     #9aa1b6;
+  --pa-wl:       #5d6478;
+  --pa-wr:       #767d92;
+  // kernel slab
+  --pa-ktop:     #9a6bff;
+  --pa-kl:       #5b3db0;
+  --pa-kr:       #7651d8;
+  // house
+  --pa-htop:     #d9d3c5;
+  --pa-hl:       #a9a191;
+  --pa-hr:       #c4bcab;
+  --pa-roof:     #a0603d;
+  --pa-roof-r:   #7c472c;
+  --pa-win:      #fbbf24;
+  --pa-door:     #5b3a26;
+  // airfield
+  --pa-pad:      #2a3040;
+  --pa-mark:     #e1e4ed;
+  --pa-shadow:   rgba(0, 0, 0, 0.38);
+  --pa-tree:     #2f7d5a;
+  --pa-trunk:    #6b4a32;
+  // diagram
+  --pa-panel:    rgba(26, 29, 39, 0.72);
+  --pa-mem:      #242836;
+}
+
+@mixin prod-light {
+  --area:        #0f766e;
+  --area-soft:   rgba(15, 118, 110, 0.10);
+  --area-line:   rgba(15, 118, 110, 0.45);
+
+  --pa-top:      #93d4c6;
+  --pa-l:        #5aa596;
+  --pa-r:        #72bcad;
+  --pa-edge:     rgba(26, 34, 53, 0.22);
+  --pa-acc-top:  #14b8a6;
+  --pa-acc-l:    #0f766e;
+  --pa-acc-r:    #0d9488;
+  --pa-wtop:     #d3d6df;
+  --pa-wl:       #9aa0b0;
+  --pa-wr:       #b4b9c6;
+  --pa-ktop:     #a78bfa;
+  --pa-kl:       #6d4fd6;
+  --pa-kr:       #8b6cf0;
+  --pa-htop:     #f6f1e7;
+  --pa-hl:       #d4cab6;
+  --pa-hr:       #e6ddcc;
+  --pa-roof:     #b4693f;
+  --pa-roof-r:   #8e5030;
+  --pa-win:      #f59e0b;
+  --pa-door:     #6b4a32;
+  --pa-pad:      #c9ced9;
+  --pa-mark:     #1a2235;
+  --pa-shadow:   rgba(26, 34, 53, 0.16);
+  --pa-tree:     #2f855a;
+  --pa-trunk:    #7a5538;
+  --pa-panel:    rgba(251, 247, 238, 0.9);
+  --pa-mem:      #ebe5d6;
+}
+
+:root[data-theme="light"] .prod { @include prod-light; }
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .prod { @include prod-light; }
+}
+
+// ─── Page furniture ──────────────────────────────────────────────────
+
+.prod a { color: var(--area); }
+.prod a:hover { color: $text; }
+.prod a:focus-visible { outline: 2px solid var(--area); outline-offset: 2px; border-radius: 4px; }
+
+.prod__eyebrow {
+  display: inline-block;
+  font-family: $font-mono;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--area);
+}
+
+.prod__lede {
+  color: $text-dim;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin-top: 0.75rem;
+  max-width: 46rem;
+}
+
+.prod__status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--area-line);
+  border-radius: 10px;
+  background: var(--area-soft);
+  font-size: 0.85rem;
+  color: $text-dim;
+  max-width: 100%;
+
+  strong {
+    font-family: $font-mono;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--area);
+    white-space: nowrap;
+  }
+}
+
+// Hero: text beside the art on wide screens, stacked on narrow ones.
+.prod-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.prod-hero__art {
+  border: 1px solid $border-subtle;
+  border-radius: $glass-radius;
+  background: radial-gradient(120% 90% at 50% 25%, var(--area-soft), transparent 70%), $surface-glass;
+  padding: 0.5rem;
+}
+
+.prod .blog-post__content h2 {
+  border-left: 3px solid var(--area);
+  padding-left: 0.6rem;
+}
+
+.prod-figure {
+  margin: 1.5rem 0;
+  padding: 0.75rem;
+  border: 1px solid $border-subtle;
+  border-radius: $glass-radius;
+  background: $surface-glass;
+
+  figcaption {
+    font-size: 0.85rem;
+    color: $text-dim;
+    margin-top: 0.5rem;
+    text-align: center;
+  }
+}
+
+// ─── Index cards ─────────────────────────────────────────────────────
+
+.prod-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.prod-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0 1.1rem 1.1rem;
+  background: $surface-glass;
+  border: 1px solid $border-subtle;
+  border-top: 3px solid var(--area);
+  border-radius: $glass-radius;
+  color: inherit;
+  transition: border-color 0.2s, transform 0.2s;
+
+  &:hover { border-color: var(--area-line); border-top-color: var(--area); transform: translateY(-2px); color: inherit; }
+  &:focus-visible { outline: 2px solid var(--area); outline-offset: 2px; color: inherit; }
+}
+
+.prod .prod-card { color: inherit; }
+
+.prod-cards--small { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-top: -1rem; }
+.prod-card--small { padding-top: 0.9rem; border-top-width: 2px; }
+.prod-card--small .prod-card__name { font-size: 1.05rem; }
+
+.prod-card__art { margin: 0.6rem -0.6rem 0; }
+.prod-card__art svg.pa { height: 11rem; }
+
+.prod-card__kind {
+  font-family: $font-mono;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--area);
+}
+
+.prod-card__name { font-size: 1.25rem; font-weight: 700; color: $text; margin: 0; }
+.prod-card__does { font-size: 0.9rem; color: $text-dim; margin: 0; flex: 1; }
+.prod-card__status { font-size: 0.8rem; color: $text-faint; margin: 0.3rem 0 0; }
+.prod-card__more { font-size: 0.85rem; font-weight: 600; color: var(--area); }
+
+// The integrator (jess) is a smaller mention: the paragraph after the
+// `## The integrator {#integrator}` heading in content/products/_index.md.
+.prod .blog-post__content h2#integrator {
+  border-left: 0;
+  padding-left: 0;
+  font-family: $font-mono;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--area);
+  margin: 2rem 0 0.5rem;
+  border-bottom: 0;
+}
+
+.prod .blog-post__content h2#integrator + p {
+  padding: 0.8rem 1rem;
+  border: 1px dashed var(--area-line);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  color: $text-dim;
+}
+
+// ─── The art ─────────────────────────────────────────────────────────
+
+svg.pa { display: block; width: 100%; height: auto; }
+
+.pa .pa-top    { fill: var(--pa-top); stroke: var(--pa-edge); stroke-width: 1; }
+.pa .pa-l      { fill: var(--pa-l); stroke: var(--pa-edge); stroke-width: 1; }
+.pa .pa-r,
+.pa .pa-f      { fill: var(--pa-r); stroke: var(--pa-edge); stroke-width: 1; }
+.pa .pa-btop   { fill: var(--pa-wtop); }
+.pa .pa-bl     { fill: var(--pa-wl); }
+.pa .pa-br     { fill: var(--pa-wr); }
+.pa .pa-acc-top{ fill: var(--pa-acc-top); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-acc-l  { fill: var(--pa-acc-l); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-acc-r  { fill: var(--pa-acc-r); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-wtop   { fill: var(--pa-wtop); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-wl     { fill: var(--pa-wl); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-wr     { fill: var(--pa-wr); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-ktop   { fill: var(--pa-ktop); }
+.pa .pa-kl     { fill: var(--pa-kl); }
+.pa .pa-kr     { fill: var(--pa-kr); }
+.pa .pa-htop   { fill: var(--pa-htop); }
+.pa .pa-hl     { fill: var(--pa-hl); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-hr     { fill: var(--pa-hr); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-roof   { fill: var(--pa-roof); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-roof-r { fill: var(--pa-roof-r); stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-win    { fill: var(--pa-win); }
+.pa .pa-door   { fill: var(--pa-door); }
+.pa .pa-pad    { fill: var(--pa-pad); }
+.pa .pa-mark   { stroke: var(--pa-mark); stroke-width: 2.4; stroke-linecap: round; }
+.pa .pa-shadow { fill: var(--pa-shadow); }
+.pa .pa-tree   { fill: var(--pa-tree); }
+.pa .pa-trunk  { fill: var(--pa-trunk); }
+.pa .pa-arm    { stroke: var(--area); stroke-width: 3; stroke-linecap: round; }
+.pa .pa-rotor  { fill: var(--area-soft); stroke: var(--area); stroke-width: 1.4; }
+.pa .pa-hold   { fill: none; stroke: var(--green); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.pa .pa-guide  { stroke: $text-faint; stroke-width: 1; stroke-dasharray: 2 4; }
+.pa .pa-signal { fill: none; stroke: var(--area); stroke-width: 1.8; stroke-linecap: round; }
+
+.pa text { font-family: $font-mono; font-size: 12px; fill: $text-dim; }
+.pa .pa-txt--hold   { fill: var(--green); font-weight: 600; }
+.pa .pa-txt--tenant { font-size: 15px; font-weight: 700; fill: #0f1117; }
+.pa .pa-txt--kern   { fill: var(--purple); font-weight: 600; }
+.pa .pa-txt--title  { font-size: 14px; font-weight: 700; fill: $text; }
+.pa .pa-txt--mem    { font-size: 13px; font-weight: 600; fill: $text; }
+.pa .pa-txt--small  { font-size: 11px; fill: $text-faint; }
+.pa .pa-txt--ok     { fill: var(--green); font-weight: 600; }
+.pa .pa-txt--bad    { fill: var(--red); font-weight: 600; }
+.pa .pa-txt--code   { fill: $text; font-size: 13px; }
+
+.pa .pa-panel      { fill: var(--pa-panel); stroke: $border-subtle; stroke-width: 1; }
+.pa .pa-mem        { fill: var(--pa-mem); stroke: var(--area); stroke-width: 1.4; }
+.pa .pa-mpu        { fill: var(--pa-ktop); }
+.pa .pa-arrow      { stroke: var(--area); stroke-width: 3; }
+.pa .pa-arrowhead  { fill: var(--area); }
+.pa .pa-arrow--bad { stroke: var(--red); }
+.pa .pa-arrowhead--bad { fill: var(--red); }
+.pa .pa-burst      { fill: var(--amber); }
+.pa .pa-obj        { fill: var(--area-soft); stroke: var(--area); stroke-width: 2; }
+.pa .pa-seam       { fill: var(--pa-mem); stroke: var(--pa-ktop); stroke-width: 1.6; }
+.pa .pa-txt--seam  { fill: var(--purple); font-size: 12px; font-weight: 600; }
+.pa .pa-pcb-top    { fill: #2f7d5a; }
+.pa .pa-pcb-l      { fill: #1d5a40; }
+.pa .pa-pcb-r      { fill: #256b4d; }
+.pa .pa-chip-top   { fill: #2a2f3d; stroke: var(--pa-edge); stroke-width: 0.6; }
+.pa .pa-chip-l     { fill: #171a24; }
+.pa .pa-chip-r     { fill: #20242f; }
+.pa .pa-scr        { fill: var(--pa-mem); stroke: var(--area); stroke-width: 1.2; }
+.pa .pa-bar        { fill: var(--area-line); }
+.pa .pa-dot        { fill: var(--pa-wtop); }
+.pa .pa-kb         { fill: var(--pa-wl); opacity: 0.6; }
+.pa .pa-chip--today { fill: var(--area-soft); stroke: var(--green); stroke-width: 1.2; }
+.pa .pa-chip--next  { fill: var(--area-soft); stroke: var(--amber); stroke-width: 1.2; }
+.pa .pa-txt--chip  { font-size: 13px; font-weight: 700; fill: $text; letter-spacing: 0.08em; }
+.pa .pa-txt--ptitle { font-size: 17px; font-weight: 700; fill: $text; }
+.pa .pa-txt--psub  { font-size: 13px; fill: $text-dim; }
+.pa .pa-txt--face  { font-size: 12px; font-weight: 700; fill: #1a2235; }
+.pa .pa-spine      { fill: var(--area-soft); stroke: var(--cyan); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.pa .pa-txt--spine { font-size: 13px; font-weight: 700; fill: var(--cyan); letter-spacing: 0.04em; }
+.pa .pa-txt--chiplabel { font-size: 10px; font-weight: 600; fill: #e1e4ed; }
+.pa .pa-txt--wasm  { font-size: 12px; font-weight: 700; fill: var(--area); }
+.pa .pa-landed     { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 4 3; }
+
+// The four-ways panels (gale): four in a row, two by two on narrow screens.
+.pa-four {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.5rem;
+}
+
+// The containment figure: two panels side by side, stacked on narrow screens.
+.pa-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 768px) {
+  .prod-hero { grid-template-columns: minmax(0, 1fr); }
+  .prod-hero__art { order: -1; }
+}

@@ -54,7 +54,7 @@
         <a class="lbl lbl--district lbl--prod" data-label="prod" data-k="prod" href="#products">Products<small>relay · gale · wohl</small></a>
         <a class="lbl lbl--district lbl--qual" data-label="qual" data-k="qual" href="#qualification">Qualification<small>evidence ledger</small></a>
         {% for p in home.products %}
-        <a class="lbl lbl--minor lbl--{{ p.name }}" data-label="{{ p.name }}" data-k="prod" href="{{ get_url(path='@/products.md') }}#{{ p.name }}">{{ p.name }}</a>
+        <a class="lbl lbl--minor lbl--{{ p.name }}" data-label="{{ p.name }}" data-k="prod" href="{{ get_url(path='@/products/_index.md') }}#{{ p.name }}">{{ p.name }}</a>
         {% endfor %}
         {% for g in home.gates %}
         <a class="lbl lbl--minor lbl--gate lbl--{{ g.key }}" data-label="{{ g.key }}" data-k="fac" href="{{ get_url(path='@/how-it-works.md') }}#loop" aria-describedby="gate-{{ g.key }}" data-tip="{{ g.title }}: {{ g.text }}">{{ g.name }}</a>
@@ -107,7 +107,7 @@
         </article>
         {% endfor %}
       </div>
-      <p class="home-more"><a href="{{ get_url(path='@/products.md') }}">All products, with what each one checks</a></p>
+      <p class="home-more"><a href="{{ get_url(path='@/products/_index.md') }}">All products, with what each one checks</a></p>
     </div>
   </section>
 

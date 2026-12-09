@@ -136,6 +136,20 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
                 "<!-- factory-views-component -->",
                 "*(An interactive diagram with three views of the tools is on the HTML page.)*",
             );
+            // templates/product.html puts `extra.figures[N-1]` at each
+            // `<!-- product:figure:N -->` marker.
+            let text = (1..=9).fold(text, |t, n| {
+                t.replace(
+                    &format!("<!-- product:figure:{} -->", n),
+                    "*(A figure illustrating this is on the HTML page.)*",
+                )
+            });
+            // templates/products.html puts the product cards here; the twin
+            // lists the pages at its end instead.
+            let text = text.replace(
+                "<!-- products:cards -->",
+                "*(The product cards are listed under \"In this section\" below.)*",
+            );
             let mut b = format!("# {}\n\n", doc.title);
             if !doc.description.is_empty() {
                 b.push_str(&format!("> {}\n\n", one_line(&doc.description)));
