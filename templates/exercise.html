@@ -7,6 +7,12 @@
   missing data file renders a notice instead of a command, never an invented
   one. Locked or unlocked is decided in the browser from localStorage
   (static/learn.js); a locked exercise is still fully readable.
+
+  Two ways to finish: "I did it" (self, silver) and the paste check (gold),
+  which compares a pasted line with [extra.exercise] expect. The paste form
+  exists only when the status below is "ready": the repo is pinned and expect is
+  in the pinned output. Otherwise the page says the gold check is not pinned
+  yet; it never invents an expected line.
 #}
 
 {% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
@@ -16,8 +22,31 @@
 {% set ex = page.extra.exercise %}
 {% set data = load_data(path="data/docs/" ~ ex.repo ~ ".json", required=false) %}
 {% set lsec = get_section(path="learn/_index.md") %}
+{% set home = load_data(path="data/home.toml") %}
+{#- The gold check's status; templates/learn.html computes it the same way
+    (Tera here has no macros, and an include cannot hand a value back):
+      not-pinned            no pinned inventory for the repo yet
+      no-command            the pinned page has no command block for the snippet
+      no-expect             no `expect` in the front matter, or no output block
+      expect-not-in-output  `expect` is not in the pinned output; docs-pins
+                            check fails this for a published exercise first
+      ready                 the page can compare a pasted line with `expect`
+    For "exact" the substring test repeats docs-pins' check loosely, so a
+    draft previewed with pinned data never offers a line that is not in the
+    pinned output; the whole-line rule and regexes are docs-pins' job. #}
+{%- set want = ex.expect | default(value="") | trim %}
+{%- set status = "not-pinned" %}
+{%- if data %}
+  {%- set snip = data.pages[ex.page].snippets[ex.snippet] %}
+  {%- if not snip.command %}{% set status = "no-command" %}
+  {%- elif want == "" or not snip.output %}{% set status = "no-expect" %}
+  {%- elif ex.expect_match | default(value="exact") == "regex" or want in snip.output %}{% set status = "ready" %}
+  {%- else %}{% set status = "expect-not-in-output" %}
+  {%- endif %}
+{%- endif %}
 <div class="container">
-  <article class="blog-post learn" data-exercise="{{ page.slug }}" data-after="{{ ex.after | join(sep=' ') }}" data-state="open">
+  <article class="blog-post learn" data-exercise="{{ page.slug }}" data-after="{{ ex.after | join(sep=' ') }}" data-state="open"
+    {%- if status == "ready" %} data-expect="{{ ex.expect | trim }}" data-expect-match="{{ ex.expect_match | default(value='exact') }}"{% endif %}>
     <header class="blog-post__header">
       <p class="learn__crumb"><a href="{{ lsec.permalink }}">Learn</a> · <span data-status>open</span></p>
       <h1 class="blog-post__title">{{ page.title }}</h1>
@@ -27,6 +56,21 @@
       </p>
       {% endif %}
     </header>
+
+    <div class="learn-trail learn-trail--compact" data-trail-host hidden data-current="{{ page.slug }}"
+         data-three="{{ get_url(path=home.three, cachebust=true) }}"
+         data-kit="{{ get_url(path='hex-kit.js', cachebust=true) }}"
+         data-trail="{{ get_url(path='learn-trail.js', cachebust=true) }}"></div>
+    <nav aria-label="The path">
+      <ol class="learn__path" data-steps>
+        {% for p in lsec.pages %}
+        <li data-exercise="{{ p.slug }}" data-after="{{ p.extra.exercise.after | join(sep=' ') }}" data-repo="{{ p.extra.exercise.repo }}" data-state="open">
+          <a href="{{ p.permalink }}"{% if p.slug == page.slug %} aria-current="page"{% endif %}>{{ p.title }}</a>
+          <span class="learn__status" data-status>open</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </nav>
 
     <div class="blog-post__content">
       {{ page.content | safe }}
@@ -50,10 +94,27 @@
         <p class="learn__missing">The pinned documentation for {{ ex.repo }} is not available yet, so this exercise has no command to show. It appears when {{ ex.repo }} ships its docs inventory and the site pins it.</p>
       {% endif %}
 
+      <h2>Check it</h2>
+      <p>Two ways to finish. <strong>I did it</strong> marks the step done in silver and opens the next one. <strong>Paste a line</strong> of your output and the page compares it with the expected line; a match turns the step gold.</p>
       <p class="learn__done">
-        <button type="button" class="learn__btn" data-done-toggle aria-pressed="false">Mark as done</button>
+        <button type="button" class="learn__btn" data-done-toggle aria-pressed="false">I did it</button>
         <span class="learn__hint">Stored in this browser only.</span>
       </p>
+      {% if status == "ready" %}
+      <form class="learn__verify" data-verify hidden>
+        <label for="learn-verify-input">Paste a line of your output</label>
+        <textarea id="learn-verify-input" class="learn__input" rows="3" data-verify-input spellcheck="false" autocomplete="off"></textarea>
+        <button type="submit" class="learn__btn">Check</button>
+        <p class="learn__result" data-verify-status role="status" aria-live="polite"></p>
+        <p class="learn__hint">The check runs in this page and compares lines; it shows you that your output matches, it proves nothing to anyone else.</p>
+      </form>
+      {% else %}
+      <p class="learn__missing" data-gold="{{ status }}">Gold check: not pinned yet.
+        {% if status == "not-pinned" %}The expected line comes from {{ ex.repo }}'s pinned documentation, and the site does not pin it yet.
+        {% elif status == "no-command" %}The pinned page has no command for this snippet.
+        {% else %}This exercise does not declare an expected line from the pinned output yet.{% endif %}
+        Until then there is nothing honest to compare a pasted line against, so only "I did it" is offered.</p>
+      {% endif %}
 
       {% set_global n_unlocks = 0 %}
       {% for p in lsec.pages %}{% if p.extra.exercise and page.slug in p.extra.exercise.after %}

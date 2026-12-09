@@ -85,8 +85,16 @@ fn fetched(name: &str) -> PathBuf {
     r
 }
 
+/// A line of the fixture's `optimize` output block, verbatim.
+const EXPECT: &str = "✓ Optimized in <n> ms";
+
 fn exercise(page: &str, snippet: &str, after: &str) -> String {
-    format!("+++\ntitle = \"x\"\n\n[extra.exercise]\nrepo = \"loom\"\npage = \"{page}\"\nsnippet = \"{snippet}\"\nafter = [{after}]\n+++\nstory\n")
+    exercise_expecting(page, snippet, after, &format!("expect = \"{EXPECT}\"\n"))
+}
+
+/// An exercise with its expect lines given verbatim ("" for none).
+fn exercise_expecting(page: &str, snippet: &str, after: &str, expect: &str) -> String {
+    format!("+++\ntitle = \"x\"\n\n[extra.exercise]\nrepo = \"loom\"\npage = \"{page}\"\nsnippet = \"{snippet}\"\nafter = [{after}]\n{expect}+++\nstory\n")
 }
 
 // ─── fetch ───────────────────────────────────────────────────────────────
@@ -344,4 +352,59 @@ fn unpinned_data_file_fails() {
     let r = fetched("unpinned");
     write(&r, "data/docs-pins.toml", "");
     fails(&tool(&r, None, "check"), "no pin for repo loom");
+}
+
+// ─── expect: the gold check's line must come from the pinned output ─────
+
+fn expect_site(name: &str, expect: &str) -> PathBuf {
+    let r = fetched(name);
+    write(&r, "content/learn/optimize.md", &exercise_expecting("how-to/optimize", "optimize", "", expect));
+    r
+}
+
+#[test]
+fn expect_found_in_the_pinned_output_passes() {
+    ok(&tool(&expect_site("expect-ok", &format!("expect = \"{EXPECT}\"\n")), None, "check"));
+    // Surrounding whitespace on either side does not matter.
+    ok(&tool(&expect_site("expect-trim", &format!("expect = \"  {EXPECT} \"\n")), None, "check"));
+}
+
+#[test]
+fn wrong_expect_fails() {
+    // Negative control: one character off the pinned line.
+    let o = tool(&expect_site("expect-wrong", "expect = \"✓ Optimized in <n> s\"\n"), None, "check");
+    fails(&o, "content/learn/optimize.md:9: expect \"✓ Optimized in <n> s\" does not occur in the pinned output of loom/how-to/optimize snippet \"optimize\"");
+}
+
+#[test]
+fn expect_must_be_a_whole_line() {
+    // A fragment of a line is not the line.
+    fails(&tool(&expect_site("expect-part", "expect = \"Optimized in\"\n"), None, "check"), "does not occur in the pinned output");
+}
+
+#[test]
+fn missing_or_malformed_expect_fails() {
+    fails(&tool(&expect_site("expect-none", ""), None, "check"), "[extra.exercise] needs `expect`");
+    fails(&tool(&expect_site("expect-blank", "expect = \"  \"\n"), None, "check"), "`expect` must be one non-empty line");
+    fails(&tool(&expect_site("expect-two", "expect = \"a\\nb\"\n"), None, "check"), "`expect` must be one non-empty line");
+    fails(&tool(&expect_site("expect-num", "expect = 3\n"), None, "check"), "`expect` must be a string");
+    fails(&tool(&expect_site("expect-how", &format!("expect = \"{EXPECT}\"\nexpect_match = \"fuzzy\"\n")), None, "check"), "`expect_match` must be \"exact\" or \"regex\"");
+}
+
+#[test]
+fn expect_regex_matches_a_whole_line() {
+    let re = |name: &str, pat: &str| expect_site(name, &format!("expect = '{pat}'\nexpect_match = \"regex\"\n"));
+    ok(&tool(&re("re-ok", r"✓ Optimized in \S+ ms"), None, "check"));
+    // Negative controls: no line matches; a partial match is not a whole line; a bad pattern.
+    fails(&tool(&re("re-wrong", r"✗ Failed in \S+ ms"), None, "check"), "expect regex");
+    fails(&tool(&re("re-part", r"Optimized"), None, "check"), "does not occur in the pinned output");
+    fails(&tool(&re("re-bad", r"✓ (Optimized"), None, "check"), "`expect` is not a valid regex");
+}
+
+#[test]
+fn expect_without_an_output_block_fails() {
+    // The nomarker page lists a snippet with no blocks at all.
+    let r = fetched("expect-noout");
+    write(&r, "content/learn/x.md", &exercise("how-to/nomarker", "ghost", ""));
+    fails(&tool(&r, None, "check"), "so `expect` cannot be checked against the pinned output");
 }

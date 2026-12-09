@@ -65,12 +65,14 @@
     loading = true;
     const threeUrl = world.getAttribute('data-three');
     const worldUrl = world.getAttribute('data-world');
-    Promise.all([import(threeUrl), import(worldUrl)]).then(function (mods) {
+    const kitUrl = world.getAttribute('data-kit');
+    Promise.all([import(threeUrl), import(worldUrl), import(kitUrl)]).then(function (mods) {
       const labels = {};
       world.querySelectorAll('[data-label]').forEach(function (el) { labels[el.getAttribute('data-label')] = el; });
       const q = function (id) { return document.getElementById(id); };
       const orbitBtn = q('world-orbit'), pauseBtn = q('world-pause');
       ctl = mods[1].createWorld(mods[0], stage, {
+        kit: mods[2],
         labels: labels,
         counters: { fly: q('hud-fly'), ok: q('hud-ok'), no: q('hud-no'), ev: q('hud-ev') },
         onDistrict: jump,

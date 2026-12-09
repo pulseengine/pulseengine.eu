@@ -12,7 +12,9 @@
 //!                     every page and require its sha256 to equal the
 //!                     inventory's, then write data/docs/<repo>.json.
 //!   docs-pins check   offline: resolve every extref:// use and every exercise
-//!                     (content/learn) against data/docs/*.json.
+//!                     (content/learn) against data/docs/*.json, and that each
+//!                     exercise's `expect` line occurs in the pinned snippet's
+//!                     output block.
 //!
 //! Exit: 0 ok · 1 a mismatch or a problem (one line each) · 2 usage error.
 //!
@@ -569,8 +571,12 @@ fn check(root: &Path) -> i32 {
             }
         }
         deps.insert(e.id.clone(), after);
+        let expect = read_expect(e, ex, &mut problems);
         if let (Some(repo), Some(page), Some(snippet)) = (repo, page, snippet) {
             resolve(&repos, &pinned, &e.rel, key_line(&e.text, "page"), &repo, &page, None, Some((&snippet, key_line(&e.text, "snippet"))), &mut problems);
+            if let Some(expect) = expect {
+                check_expect(&repos, e, &repo, &page, &snippet, &expect, &mut problems);
+            }
         }
     }
     // Cycles among the published exercises.
@@ -596,6 +602,110 @@ fn check(root: &Path) -> i32 {
     } else {
         eprintln!("docs-pins: {} problem(s)", problems.len());
         1
+    }
+}
+
+// ─── expect: the line an exercise's gold check compares against ──────────
+//
+// `expect` in [extra.exercise] is one line of the pinned snippet's output
+// block. `expect_match` says how it is compared: "exact" (the default) means
+// a line of the output, whitespace-trimmed, equals `expect` trimmed; "regex"
+// means the pattern matches a whole trimmed line, as if written ^(?:…)$, for
+// output that varies (a timestamp, a duration). The site's paste check
+// (static/learn.js) and the agent rule in /learn/learn.json apply the same
+// rule to the reader's output, so a line this check accepts is one the page
+// can accept.
+
+enum Expect {
+    Exact(String),
+    Regex(String, regex::Regex),
+}
+
+impl Expect {
+    fn matches_line(&self, line: &str) -> bool {
+        let line = line.trim();
+        match self {
+            Expect::Exact(want) => line == want.trim(),
+            Expect::Regex(_, re) => re.is_match(line),
+        }
+    }
+
+    fn shown(&self) -> String {
+        match self {
+            Expect::Exact(s) => format!("expect {s:?}"),
+            Expect::Regex(s, _) => format!("expect regex {s:?}"),
+        }
+    }
+}
+
+/// The exercise's `expect` and `expect_match`, or None after reporting why
+/// there is none. A published exercise must declare one: the gold check has
+/// nothing honest to compare against otherwise.
+fn read_expect(e: &Exercise, ex: &toml::Table, problems: &mut Vec<String>) -> Option<Expect> {
+    let line = key_line(&e.text, "expect");
+    let want = match ex.get("expect") {
+        None => {
+            problems.push(format!(
+                "{}:{}: [extra.exercise] needs `expect`: one line copied from the pinned snippet's output block",
+                e.rel,
+                key_line(&e.text, "[extra.exercise]")
+            ));
+            return None;
+        }
+        Some(toml::Value::String(s)) => s.clone(),
+        Some(_) => {
+            problems.push(format!("{}:{line}: `expect` must be a string", e.rel));
+            return None;
+        }
+    };
+    if want.trim().is_empty() || want.contains('\n') {
+        problems.push(format!("{}:{line}: `expect` must be one non-empty line", e.rel));
+        return None;
+    }
+    let how = match ex.get("expect_match") {
+        None => "exact".to_string(),
+        Some(toml::Value::String(s)) => s.clone(),
+        Some(_) => String::new(),
+    };
+    match how.as_str() {
+        "exact" => Some(Expect::Exact(want)),
+        "regex" => match regex::Regex::new(&format!("^(?:{want})$")) {
+            Ok(re) => Some(Expect::Regex(want, re)),
+            Err(err) => {
+                let first = err.to_string().lines().last().unwrap_or("").trim().to_string();
+                problems.push(format!("{}:{line}: `expect` is not a valid regex: {first}", e.rel));
+                None
+            }
+        },
+        _ => {
+            problems.push(format!("{}:{}: `expect_match` must be \"exact\" or \"regex\"", e.rel, key_line(&e.text, "expect_match")));
+            None
+        }
+    }
+}
+
+/// `expect` must occur in the pinned snippet's output block, by the rule
+/// above. Problems that resolve() already reported (unknown repo, page or
+/// snippet) are not repeated here.
+fn check_expect(repos: &HashMap<String, RepoData>, e: &Exercise, repo: &str, page: &str, snippet: &str, want: &Expect, problems: &mut Vec<String>) {
+    let Some(p) = repos.get(repo).and_then(|d| d.pages.get(page)) else { return };
+    if !p.snippets.iter().any(|x| x == snippet) {
+        return;
+    }
+    let line = key_line(&e.text, "expect");
+    let Some(out) = p.quoted[snippet].get("output").and_then(|v| v.as_str()) else {
+        problems.push(format!(
+            "{}:{line}: {repo}/{page} has no `<!-- snippet:{snippet} output -->` block, so `expect` cannot be checked against the pinned output",
+            e.rel
+        ));
+        return;
+    };
+    if !out.lines().any(|l| want.matches_line(l)) {
+        problems.push(format!(
+            "{}:{line}: {} does not occur in the pinned output of {repo}/{page} snippet {snippet:?} (a whole line, whitespace-trimmed)",
+            e.rel,
+            want.shown()
+        ));
     }
 }
 

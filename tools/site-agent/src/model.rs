@@ -49,7 +49,9 @@ pub fn body_from(template: &str) -> Option<BodyFrom> {
         | "paper.html" | "talk.html" | "tools.html" => Some(BodyFrom::Source),
         "blog.html" | "publications.html" => Some(BodyFrom::Listing),
         "index.html" | "how-it-works.html" | "evidence.html" | "writing.html" | "layers.html"
-        | "reports.html" | "timeline.html" | "adopt.html" => Some(BodyFrom::Rendered),
+        | "reports.html" | "timeline.html" | "adopt.html" | "learn.html" | "exercise.html" => {
+            Some(BodyFrom::Rendered)
+        }
         _ => None,
     }
 }

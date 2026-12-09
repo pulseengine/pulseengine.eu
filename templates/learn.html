@@ -1,21 +1,33 @@
 {% extends "base.html" %}
 {# The exercise list (content/learn/_index.md). Status is decided in the
    browser from localStorage (static/learn.js); without JS every exercise
-   reads "open" and the prerequisites are shown as text. #}
+   reads "open" and the prerequisites are shown as text. With WebGL, the hex
+   trail (static/learn-trail.js) draws the same list as a honeycomb over it;
+   the list stays the control.
+
+   The same content, for agents: the JSON below is written out as
+   /learn/learn.json by tools/site-agent (`index`), which also checks that it
+   parses. It is generated from the exercise front matter and the pinned
+   docs data on every build, so there is no copy to keep in step. #}
 
 {% block title %}{{ section.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ section.description }}{% endblock %}
 
 {% block content %}
+{% set home = load_data(path="data/home.toml") %}
 <div class="container">
   <section class="page-section learn">
     <h1 class="section-heading">{{ section.title }}</h1>
     <div class="blog-post__content">
       {{ section.content | safe }}
+      <div class="learn-trail" data-trail-host hidden
+           data-three="{{ get_url(path=home.three, cachebust=true) }}"
+           data-kit="{{ get_url(path='hex-kit.js', cachebust=true) }}"
+           data-trail="{{ get_url(path='learn-trail.js', cachebust=true) }}"></div>
       <p class="learn__progress" data-progress data-total="{{ section.pages | length }}"></p>
-      <ol class="learn__list learn__list--steps">
+      <ol class="learn__list learn__list--steps" data-steps>
         {% for p in section.pages %}
-        <li data-exercise="{{ p.slug }}" data-after="{{ p.extra.exercise.after | join(sep=' ') }}" data-state="open">
+        <li data-exercise="{{ p.slug }}" data-after="{{ p.extra.exercise.after | join(sep=' ') }}" data-repo="{{ p.extra.exercise.repo }}" data-state="open">
           <a href="{{ p.permalink }}">{{ p.title }}</a>
           <span class="learn__status" data-status>open</span>
           <span class="learn__desc">{{ p.description }}</span>
@@ -29,5 +41,56 @@
 {% endblock %}
 
 {% block scripts %}
+{#- Every "<" becomes the JSON escape u003c (with its backslash): the same character inside a string,
+    and it cannot close this script element. JSON has no "<" outside strings. #}
+<script type="application/json" data-agent-file="learn.json">
+{% filter replace(from="<", to="\\u003c") -%}
+{
+  "schema": "pe-learn.v1",
+  "url": {{ (section.permalink ~ "learn.json") | json_encode | safe }},
+  "page": {{ section.permalink | json_encode | safe }},
+  "how": "Do the exercises so that every id in an exercise's `after` is done before it. Run `command` where the exercise's repo is installed. The step passes when one line of your output, whitespace-trimmed, equals `expect` (verify.rule `line-equals-trimmed`) or matches it as a whole line, ^(?:expect)$ (verify.rule `line-matches-regex`). `expect` is a line of the pinned snippet's output, checked by docs-pins at build time. When verify.status is not `ready`, there is no pinned command or expected line yet: skip the step, do not guess one.",
+  "exercises": [
+    {%- for p in section.pages %}
+    {%- set ex = p.extra.exercise %}
+    {%- set data = load_data(path="data/docs/" ~ ex.repo ~ ".json", required=false) %}
+    {#- The same status as templates/exercise.html, which explains the values. #}
+    {%- set want = ex.expect | default(value="") | trim %}
+    {%- set status = "not-pinned" %}
+    {%- if data %}
+      {%- set snip = data.pages[ex.page].snippets[ex.snippet] %}
+      {%- if not snip.command %}{% set status = "no-command" %}
+      {%- elif want == "" or not snip.output %}{% set status = "no-expect" %}
+      {%- elif ex.expect_match | default(value="exact") == "regex" or want in snip.output %}{% set status = "ready" %}
+      {%- else %}{% set status = "expect-not-in-output" %}
+      {%- endif %}
+    {%- endif %}
+    {
+      "id": {{ p.slug | json_encode | safe }},
+      "title": {{ p.title | json_encode | safe }},
+      "url": {{ p.permalink | json_encode | safe }},
+      "repo": {{ ex.repo | json_encode | safe }},
+      "page": {{ ex.page | json_encode | safe }},
+      "snippet": {{ ex.snippet | json_encode | safe }},
+      "after": {{ ex.after | json_encode | safe }},
+      {%- if data %}
+      "pinned": {"tag": {{ data.tag | json_encode | safe }}, "inventory_sha256": {{ data.inventory_sha256 | json_encode | safe }}},
+      {%- set snip = data.pages[ex.page].snippets[ex.snippet] %}
+      "command": {% if snip.command %}{{ snip.command | json_encode | safe }}{% else %}null{% endif %},
+      {%- else %}
+      "pinned": null,
+      "command": null,
+      {%- endif %}
+      "expect": {% if status == "ready" %}{{ ex.expect | json_encode | safe }}{% else %}null{% endif %},
+      "verify": {
+        "status": {{ status | json_encode | safe }},
+        "rule": {% if status != "ready" %}null{% elif ex.expect_match and ex.expect_match == "regex" %}"line-matches-regex"{% else %}"line-equals-trimmed"{% endif %}
+      }
+    }{% if not loop.last %},{% endif %}
+    {%- endfor %}
+  ]
+}
+{%- endfilter %}
+</script>
 <script src="{{ get_url(path='learn.js', cachebust=true) }}" defer></script>
 {% endblock %}
