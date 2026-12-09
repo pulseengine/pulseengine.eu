@@ -129,7 +129,7 @@
            under Qualification; the blog, tags and publications under
            Writing; Run it yourself under Start. data-area lets the home page
            mark the district being read. #}
-        <a href="{{ get_url(path='@/products.md') }}" data-area="prod"{% if current_path is starting_with(pat="/products") %} class="active" aria-current="page"{% endif %}>Products</a>
+        <a href="{{ get_url(path='@/products/_index.md') }}" data-area="prod"{% if current_path is starting_with(pat="/products") %} class="active" aria-current="page"{% endif %}>Products</a>
         <a href="{{ get_url(path='@/how-it-works.md') }}" data-area="fac"{% if current_path is starting_with(pat="/how-it-works") or current_path is starting_with(pat="/tools") or current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Factory</a>
         <a href="{{ get_url(path='@/evidence.md') }}" data-area="qual"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Qualification</a>
         <a href="{{ get_url(path='@/writing.md') }}"{% if current_path is starting_with(pat="/writing") or current_path is starting_with(pat="/blog") or current_path is starting_with(pat="/publications") or current_path is starting_with(pat="/tags") %} class="active"{% endif %}>Writing</a>
