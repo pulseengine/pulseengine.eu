@@ -132,6 +132,44 @@ pub fn json_ld(html: &str) -> Vec<String> {
     out
 }
 
+/// `<script type=application/json data-agent-file=NAME>` blocks: data a page
+/// template renders for agents, which `index` writes next to the page as
+/// NAME (templates/learn.html renders /learn/learn.json this way, since Zola
+/// writes every page as an index.html). Returns (NAME, body).
+pub fn agent_files(html: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut p = 0;
+    while let Some(at) = find_tag(html, "script", p) {
+        let Some(e) = html[at..].find('>') else { break };
+        let a = attrs(&html[at + 1..at + e]);
+        let body_start = at + e + 1;
+        let Some(close) = html[body_start..].find("</script>") else {
+            break;
+        };
+        if let Some(name) = a.get("data-agent-file") {
+            if a.get("type").map(String::as_str) == Some("application/json") {
+                out.push((
+                    name.clone(),
+                    html[body_start..body_start + close].to_string(),
+                ));
+            }
+        }
+        p = body_start + close;
+    }
+    out
+}
+
+/// A name `data-agent-file` may use: one path segment ending in `.json`, so
+/// a page can only write next to itself.
+pub fn agent_file_name_ok(name: &str) -> bool {
+    name.len() > 5
+        && name.ends_with(".json")
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
+}
+
 /// A redirect stub (Zola's alias pages): a meta refresh.
 pub fn is_redirect(html: &str) -> bool {
     tags(html, "meta").iter().any(|a| {
@@ -707,6 +745,21 @@ mod tests {
             "{}",
             md
         );
+    }
+
+    #[test]
+    fn agent_file_blocks() {
+        let html = "<script type=application/ld+json>{}</script>\
+            <script data-agent-file=learn.json type=application/json>\n{\"a\":1}\n</script>\
+            <script type=application/json>{\"no\":\"name\"}</script>";
+        assert_eq!(
+            agent_files(html),
+            vec![("learn.json".to_string(), "\n{\"a\":1}\n".to_string())]
+        );
+        assert!(agent_file_name_ok("learn.json"));
+        for bad in ["../x.json", "a/b.json", ".json", ".x.json", "x.txt", "x json"] {
+            assert!(!agent_file_name_ok(bad), "{}", bad);
+        }
     }
 
     #[test]

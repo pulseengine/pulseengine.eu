@@ -69,7 +69,7 @@ pub struct Report {
     pub files_scanned: usize,
 }
 
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+pub(crate) fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(rd) = fs::read_dir(dir) else { return };
     let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
     entries.sort();
@@ -82,11 +82,51 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn rel(site_dir: &Path, p: &Path) -> String {
+pub(crate) fn rel(site_dir: &Path, p: &Path) -> String {
     p.strip_prefix(site_dir)
         .unwrap_or(p)
         .to_string_lossy()
         .replace('\\', "/")
+}
+
+/// A `data-agent-file` block must parse, and `index` must have written it
+/// next to its page: the file there parses to the same value.
+fn agent_file_check(
+    r: &mut Report,
+    site_dir: &Path,
+    page: &Path,
+    fr: &str,
+    name: &str,
+    block: &str,
+) {
+    if !html::agent_file_name_ok(name) {
+        r.failures.push(format!(
+            "{}: data-agent-file {:?} is not a plain .json file name",
+            fr, name
+        ));
+        return;
+    }
+    let want: serde_json::Value = match serde_json::from_str(block) {
+        Ok(v) => v,
+        Err(e) => {
+            r.failures.push(format!(
+                "{}: agent data block {} does not parse: {}",
+                fr, name, e
+            ));
+            return;
+        }
+    };
+    let file = page.with_file_name(name);
+    let have = fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    if have.as_ref() != Some(&want) {
+        r.failures.push(format!(
+            "{} does not match the data-agent-file block in {}; run `site-agent index`",
+            rel(site_dir, &file),
+            fr
+        ));
+    }
 }
 
 /// Does a same-site URL path resolve to a file in the build?
@@ -319,6 +359,9 @@ pub fn run(content: &Content, site_dir: &Path, lists: &[DenyList]) -> Report {
         let exempt = fr.starts_with("tags/") || fr == "404.html" || html::is_redirect(&page);
         if alts.is_empty() && site_page && !exempt {
             r.failures.push(format!("{}: site page without a markdown twin (no <link rel=alternate type=text/markdown>)", fr));
+        }
+        for (name, block) in html::agent_files(&page) {
+            agent_file_check(&mut r, site_dir, f, &fr, &name, &block);
         }
         for block in html::json_ld(&page) {
             r.json_ld_blocks += 1;

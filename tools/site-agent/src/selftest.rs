@@ -95,10 +95,12 @@ Intro.\n\n{% <note kind=\"tip\"> %}\nA tip.\n{% </note> %}\n\n{% <mermaid> %}\ng
         "public/docs/index.html",
         &page(Some("/docs/index.md"), "<p>Docs</p>"),
     );
+    // A page that renders data for agents (data-agent-file), as /learn/ does.
     put(
         root,
         "public/docs/guide/index.html",
-        &page(Some("/docs/guide/index.md"), "<p>Guide</p>"),
+        &(page(Some("/docs/guide/index.md"), "<p>Guide</p>")
+            + "<script type=application/json data-agent-file=guide.json>{\"steps\": [\"a<b\"]}</script>"),
     );
     put(root, "public/tags/index.html", &page(None, "<p>Tags</p>"));
     put(
@@ -173,6 +175,18 @@ pub const CASES: &[Case] = &[
         file: "public/llms.txt",
         plant: "\n- [x](http://192.168.0.1/)\n",
         expect: "llms.txt:",
+    },
+    Case {
+        name: "a data-agent-file block that does not parse",
+        file: "public/about/index.html",
+        plant: "<script type=application/json data-agent-file=about.json>{\"a\":}</script>",
+        expect: "agent data block about.json does not parse",
+    },
+    Case {
+        name: "a data-agent-file edited by hand, not written from its block",
+        file: "public/docs/guide/guide.json",
+        plant: "{}",
+        expect: "docs/guide/guide.json does not match the data-agent-file block in docs/guide/index.html",
     },
     Case {
         name: "broken JSON-LD on a page",
@@ -260,6 +274,13 @@ pub fn run(out: &mut String) -> i32 {
         home.contains("Evidence: **3** checks.") && home.contains("## In this section"),
         "a data-drawn page's twin is its rendered text, plus the section list",
         &home,
+        out,
+    );
+    let guide = fs::read_to_string(root.join("public/docs/guide/guide.json")).unwrap_or_default();
+    check(
+        guide.contains("\"a<b\""),
+        "index writes a data-agent-file block next to its page, as JSON",
+        &guide,
         out,
     );
     let llms = fs::read_to_string(root.join("public/llms.txt")).unwrap_or_default();

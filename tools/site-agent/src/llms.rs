@@ -152,6 +152,10 @@ pub fn data_links(site_dir: &Path) -> Vec<(&'static str, &'static str)> {
             "the blog posts, newest first, same fields",
         ),
         (
+            "learn/learn.json",
+            "the learning path for agents: exercises in `after` order, each with its pinned command, expected line and verification rule",
+        ),
+        (
             "layers.json",
             "varve layer metadata, fetched from the registry at deploy (rendered at /layers/)",
         ),

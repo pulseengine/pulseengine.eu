@@ -31,7 +31,8 @@
   host.style.height = params.get('h') + 'px';
   const T = await import(three);
   const { createWorld } = await import('../../static/home-world.js');
-  const ctl = createWorld(T, host, { poster: true });
+  const kit = await import('../../static/hex-kit.js');
+  const ctl = createWorld(T, host, { poster: true, kit });
   const pos = ctl.labelPositions();
   const pct = {};
   for (const k in pos) pct[k] = [(pos[k].x * 100).toFixed(1) + '%', (pos[k].y * 100).toFixed(1) + '%'];

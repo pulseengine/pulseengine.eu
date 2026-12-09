@@ -85,6 +85,10 @@ pub fn inferred_shape(v: &Value, depth: usize) -> Value {
 /// Shipped data files linked from index.json, when present: (path, what).
 const SHIPPED: &[(&str, &str)] = &[
     (
+        "learn/learn.json",
+        "the learning path for agents: each exercise with its prerequisites, pinned command, expected line and verification rule; rendered from /learn/",
+    ),
+    (
         "layers.json",
         "varve layer metadata, fetched from the registry at deploy; rendered at /layers/",
     ),
@@ -93,6 +97,40 @@ const SHIPPED: &[(&str, &str)] = &[
         "index of versioned verification reports, fetched at deploy; listed at /reports/",
     ),
 ];
+
+/// Writes every `data-agent-file` block (html::agent_files) next to its page,
+/// pretty-printed, after checking it parses. Runs before the index, so the
+/// index lists what it wrote.
+pub fn write_agent_files(site_dir: &Path) -> Result<Vec<String>, String> {
+    let mut files = Vec::new();
+    crate::validate::walk(site_dir, &mut files);
+    let mut written = Vec::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().and_then(|e| e.to_str()) == Some("html"))
+    {
+        let Ok(page) = fs::read_to_string(f) else {
+            continue;
+        };
+        for (name, block) in crate::html::agent_files(&page) {
+            let fr = crate::validate::rel(site_dir, f);
+            if !crate::html::agent_file_name_ok(&name) {
+                return Err(format!(
+                    "{}: data-agent-file {:?} is not a plain .json file name",
+                    fr, name
+                ));
+            }
+            let v: Value = serde_json::from_str(&block).map_err(|e| {
+                format!("{}: agent data block {} does not parse: {}", fr, name, e)
+            })?;
+            let out = f.with_file_name(&name);
+            let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())? + "\n";
+            fs::write(&out, text).map_err(|e| format!("{}: {}", out.display(), e))?;
+            written.push(crate::validate::rel(site_dir, &out));
+        }
+    }
+    Ok(written)
+}
 
 pub fn write(content: &Content, site_dir: &Path) -> Result<Vec<String>, String> {
     let site = &content.site;

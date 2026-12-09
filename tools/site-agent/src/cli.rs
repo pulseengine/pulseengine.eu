@@ -12,7 +12,9 @@ usage: site-agent <command> [options]
 
 commands (run in this order; `all` runs the four):
   twin       write a markdown twin at <page path>index.md for every published page
-  index      write api/pages.json, api/posts.json and api/index.json
+  index      write each page's data-agent-file blocks next to it (for
+             example learn/learn.json), then api/pages.json, api/posts.json
+             and api/index.json
   llms       write llms.txt, llms-full.txt, llms-ctx.txt and llms-ctx-full.txt
              (reads the twins)
   validate   fail if a page lacks a twin, a link or JSON file is broken, a twin
@@ -119,6 +121,10 @@ fn steps(cmd: &str, o: &Opts, out: &mut String) -> Result<i32, String> {
         out.push_str(&format!("twin: {} markdown twins written\n", n));
     }
     if all || cmd == "index" {
+        let agent = api::write_agent_files(&o.site)?;
+        if !agent.is_empty() {
+            out.push_str(&format!("index: wrote {} from page data\n", agent.join(", ")));
+        }
         let files = api::write(&content, &o.site)?;
         out.push_str(&format!("index: wrote {}\n", files.join(", ")));
     }

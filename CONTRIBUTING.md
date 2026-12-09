@@ -225,9 +225,49 @@ cargo run --release --manifest-path tools/site-agent/Cargo.toml -- all \
 
 A twin is the markdown source with components converted to plain markdown. A
 page whose template draws on data (home, about, layers, reports, timeline, North
-Star) gets the rendered text of the page instead. A new template must be added to
+Star, learn) gets the rendered text of the page instead. A new template must be added to
 `body_from()` in `tools/site-agent/src/model.rs`, or `site-agent twin` stops with
 a message naming it.
+
+A template can also hand agents a JSON file: a
+`<script type="application/json" data-agent-file="NAME.json">` block is written
+next to its page by `site-agent index` (Zola writes every page as `index.html`,
+so this is how `/learn/learn.json` exists), and `validate` fails if the block
+does not parse or the file no longer matches it.
+
+### Learn exercises
+
+An exercise is one page in `content/learn/`, with an `[extra.exercise]` table:
+
+```toml
+[extra.exercise]
+repo = "loom"                 # the repo whose pinned docs inventory it uses
+page = "how-to/optimize"      # page id in that inventory
+snippet = "optimize"          # snippet id on that page
+after = ["fuse"]              # exercise ids that come first
+expect = "<one line of the pinned output>"
+expect_match = "exact"        # or "regex"; default "exact"
+```
+
+The page shows the command and output from the pinned snippet, never typed
+ones. A reader finishes a step two ways: **I did it** (silver, self-reported)
+or by pasting a line of their output, which the page compares with `expect`
+(gold). The rule, the same in `static/learn.js`, in `/learn/learn.json` for
+agents and in `docs-pins check`: some line, whitespace-trimmed, equals `expect`
+trimmed (`exact`), or matches `expect` as a whole line, `^(?:expect)$`
+(`regex`, for output that varies, such as a duration).
+
+`expect` is copied from the pinned snippet's output block, never written from
+memory. Once a repo's inventory is pinned in `data/docs-pins.toml`,
+`docs-pins check` fails a published exercise that has no `expect`, or whose
+`expect` is not a line of that output block. Until the repo is pinned, leave
+`expect` out and keep the exercise `draft = true`; the page then says the gold
+check is not pinned yet. The state test for the page's logic runs without a
+browser:
+
+```sh
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/learn/state.test.mjs
+```
 
 ### Citations in a heavily-sourced post
 

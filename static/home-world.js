@@ -13,36 +13,20 @@
 // Battery: rendering stops while the hero is off screen or the tab is hidden,
 // and the device pixel ratio is capped at 2.
 
-// Fixed palette, independent of the page theme, so one poster serves the
-// light and the dark page. Mirrors the area tokens in sass/_home.scss.
-const PAL = {
-  fac: '#7c8cff', prod: '#2dd4bf', qual: '#4ade80',
-  warn: '#fbbf24', bad: '#f87171', bg: '#0f1117',
-};
-
-// Deterministic randomness: the poster and the first live frame match.
-function rng(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
  * Build the world into `host` (an element with a size).
  * opts.labels   map of label id -> element to keep positioned over the scene
  * opts.counters {fly, ok, no, ev} elements for the illustrative counters
  * opts.onDistrict(k) called when a district is clicked
  * opts.poster   true: render one still frame and stop
+ * opts.kit      static/hex-kit.js (palette, rng, hex tiles), imported by the
+ *               caller from its cache-busted URL
  * Returns a controller {canvas, setHover(k), setOrbit(b), setPaused(b),
  *   setVisible(b), labelPositions(), dispose()}.
  */
 export function createWorld(T, host, opts) {
   opts = opts || {};
+  const { PAL, rng, axial, hexGeometry, hexTile } = opts.kit;
   const random = rng(20261205);
   const poster = !!opts.poster;
 
@@ -88,10 +72,9 @@ export function createWorld(T, host, opts) {
   }
 
   // ---- the hex island: three plateaus divided by water ----
-  const R = 1.0, HX = Math.sqrt(3) * R, island = new T.Group();
+  const R = 1.0, island = new T.Group();
   scene.add(island);
-  const hexGeo = new T.CylinderGeometry(R * 0.98, R * 0.98, 1, 6);
-  const edgeGeo = new T.EdgesGeometry(hexGeo);
+  const hexGeo = hexGeometry(T, R);
   const districts = {
     fac: { c: [-5.8, 1.0], r: 5.0, color: PAL.fac, h: 1.5 },
     prod: { c: [5.6, 1.4], r: 4.9, color: PAL.prod, h: 0.85 },
@@ -107,7 +90,7 @@ export function createWorld(T, host, opts) {
   }
   for (let q = -12; q <= 12; q++) {
     for (let r = -12; r <= 12; r++) {
-      const x = HX * (q + r / 2), z = 1.5 * R * r, k = districtOf(x, z);
+      const [x, z] = axial(q, r, R), k = districtOf(x, z);
       if (!k) continue;
       const D = districts[k];
       const n = Math.sin(q * 1.7 + r * 0.9) * 0.5 + 0.5;
@@ -130,12 +113,7 @@ export function createWorld(T, host, opts) {
         m = new T.MeshStandardMaterial({ color: C(0xe9ece6).lerp(base, 0.06 + n2 * 0.05), roughness: 0.45, metalness: 0.05, flatShading: true });
         edgeCol = base; edgeOp = 1;
       }
-      const t = new T.Mesh(hexGeo, m);
-      t.scale.y = h;
-      t.position.set(x, h / 2, z);
-      t.receiveShadow = t.castShadow = true;
-      const e = new T.LineSegments(edgeGeo, new T.LineBasicMaterial({ color: edgeCol, transparent: true, opacity: edgeOp }));
-      t.add(e);
+      const t = hexTile(T, hexGeo, m, h, x, z, edgeCol, edgeOp);
       t.userData = { k, base: m.color.clone(), h };
       island.add(t);
       tiles.push(t);

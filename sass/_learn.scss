@@ -1,6 +1,11 @@
 // ─── Exercises (templates/learn.html, templates/exercise.html) ───────
 // Built on the live tokens, so the light theme follows. Locked exercises stay
 // readable: only the badge and the "next" highlight change.
+// States: locked, open, self ("I did it", silver), verified (pasted line
+// matched, gold).
+
+// Silver that reads on the dark and the cream theme alike.
+$learn-silver: #8f97a8;
 
 .learn__crumb,
 .learn__needs {
@@ -25,13 +30,15 @@
     padding: 0.7rem 1rem;
   }
 
-  li[data-state="done"] { border-left-color: $green; }
+  li[data-state="self"] { border-left-color: $learn-silver; }
+  li[data-state="verified"] { border-left-color: $amber; }
   li[data-state="open"] { border-left-color: $accent; }
   li[data-state="locked"] { border-left-color: $border-subtle; }
   li[data-next] {
     border-color: $accent;
     box-shadow: 0 0 0 3px $accent-glow;
   }
+  li.is-hover { border-color: $border; }
 }
 
 .learn__status {
@@ -44,7 +51,9 @@
   color: $text-dim;
 }
 
-[data-state="done"] > .learn__status { color: $green; border-color: $green; }
+[data-state="self"] > .learn__status { color: $learn-silver; border-color: $learn-silver; }
+[data-state="verified"] > .learn__status { color: $amber; border-color: $amber; }
+[data-state="verified"] > .learn__status::before { content: "\2B22\00A0"; }
 [data-next] > .learn__status { color: $accent; border-color: $accent; }
 
 .learn__desc,
@@ -97,6 +106,77 @@
   &:hover,
   &:focus-visible { border-color: $accent; }
   &[aria-pressed="true"] { border-color: $green; color: $green; }
+}
+
+// The hex trail (static/learn-trail.js): decoration over the lists, shown
+// only once it has drawn.
+.learn-trail {
+  position: relative;
+  height: 15rem;
+  margin: 1rem 0 0.5rem;
+  border: 1px solid $border-subtle;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 40%, $surface-raised, $bg-subtle 75%);
+  overflow: hidden;
+
+  &[hidden] { display: none; }
+}
+
+.learn-trail--compact { height: 9.5rem; }
+
+.learn-trail__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+// The path on an exercise page: every step, small.
+.learn__path {
+  list-style: none;
+  padding: 0;
+  margin: 0.6rem 0 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 0.9rem;
+
+  li { color: $text-dim; }
+  a[aria-current="page"] { color: $text; font-weight: 600; }
+  li[data-next] > .learn__status { color: $accent; border-color: $accent; }
+  li.is-hover a { text-decoration: underline; }
+}
+
+.learn__verify {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  max-width: 44rem;
+
+  &[hidden] { display: none; }
+  label { color: $text-dim; font-size: 0.9rem; }
+  .learn__btn { justify-self: start; }
+}
+
+.learn__input {
+  font-family: $font-mono;
+  font-size: 0.9rem;
+  color: $text;
+  background: $bg-subtle;
+  border: 1px solid $border;
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  resize: vertical;
+
+  &:focus-visible { outline: 2px solid $accent; outline-offset: 1px; }
+}
+
+.learn__result {
+  margin: 0;
+  min-height: 1.4em;
+  color: $text-dim;
+
+  &[data-result="ok"] { color: $amber; }
+  &[data-result="no"] { color: $text; }
 }
 
 .extref__tag { color: $text-faint; font-size: 0.85em; }
