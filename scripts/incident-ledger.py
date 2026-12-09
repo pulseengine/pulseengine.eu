@@ -387,7 +387,7 @@ def pr_signals(u: dict, pr: dict) -> None:
     """pr: the GraphQL pullRequest node (or a fixture of the same shape)."""
     if not pr:
         return
-    commits = [c["commit"] for c in (pr.get("commits") or {}).get("nodes", [])]
+    commits = [c["commit"] for c in _nodes(pr.get("commits")) if c.get("commit")]
     head = pr.get("headRefOid") or (commits[-1]["oid"] if commits else None)
     before = [c for c in commits if c["oid"] != head]
     head_c = next((c for c in commits if c["oid"] == head), None)
@@ -398,7 +398,7 @@ def pr_signals(u: dict, pr: dict) -> None:
         u["signals"].append({"kind": "pr-red", "evidence": pr.get("url")})
     if head_state in ROLLUP_RED:
         u["flags"].append("merged-red-head")
-    for ev in (pr.get("timelineItems") or {}).get("nodes", []):
+    for ev in _nodes(pr.get("timelineItems")):
         if ev.get("__typename") == "RemovedFromMergeQueueEvent" and \
                 (ev.get("reason") or "").lower() in ("failed_checks", "failed checks"):
             u["signals"].append({"kind": "mq-ejected", "at": ev.get("createdAt"),
@@ -408,18 +408,23 @@ def pr_signals(u: dict, pr: dict) -> None:
     hn = ((pr.get("head") or {}).get("nodes") or [])
     if merged and hn:
         late = False
-        for s in (hn[0]["commit"].get("checkSuites") or {}).get("nodes", []):
+        for s in _nodes(hn[0]["commit"].get("checkSuites")):
             wr = s.get("workflowRun") or {}
             if wr.get("event") != "pull_request":
                 continue
             if (wr.get("createdAt") or "9") > merged:
                 continue                 # a re-run after the merge
-            runs = (s.get("checkRuns") or {}).get("nodes", [])
+            runs = _nodes(s.get("checkRuns"))
             if s.get("status") != "COMPLETED" or \
                     any((r.get("completedAt") or "9") > _plus(merged, 30) for r in runs):
                 late = True
         if late:
             u["flags"].append("merged-before-ci")
+
+
+def _nodes(conn) -> list:
+    """GraphQL connection nodes, skipping nulls the token cannot see."""
+    return [n for n in ((conn or {}).get("nodes") or []) if n]
 
 
 def _plus(iso: str, seconds: int) -> str:
