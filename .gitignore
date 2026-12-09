@@ -33,6 +33,11 @@ __pycache__/
 # exists to refuse.
 data/evidence.json
 
+# Fetched at build by tools/docs-pins from the pinned release inventories
+# (data/docs-pins.toml). Never committed: the pin is the record, and a stale
+# copy here is exactly what `docs-pins check` re-verifies against it.
+data/docs/
+
 # Fixture dirs the hook checks create inside the checkout (outside every temp
 # root, on purpose) and remove; an interrupted run must not commit one.
 .hookfix-*/

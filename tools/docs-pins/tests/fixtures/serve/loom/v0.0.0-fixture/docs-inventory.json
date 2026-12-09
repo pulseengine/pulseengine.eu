@@ -1,0 +1,25 @@
+{
+  "schema": "docs-inventory.v1",
+  "repo": "loom",
+  "version": "0.0.0-fixture",
+  "pages": [
+    {
+      "id": "how-to/optimize",
+      "title": "Optimize a module",
+      "diataxis": "how-to",
+      "path": "docs/how-to/optimize.md",
+      "anchors": ["install", "run", "check-the-result"],
+      "sha256": "362ffbfee8c31fc653007d2448d04e97d6e9b01016696d2919451a36da05d13a",
+      "snippets": [{"id": "optimize", "evidence": "tested"}]
+    },
+    {
+      "id": "how-to/nomarker",
+      "title": "A page whose snippet has no marker",
+      "diataxis": "how-to",
+      "path": "docs/how-to/nomarker.md",
+      "anchors": ["only-section"],
+      "sha256": "d15f3c73e9f672a3132845ccf677af6495d2d471fc15853947431865fb091991",
+      "snippets": [{"id": "ghost", "evidence": "tested"}]
+    }
+  ]
+}

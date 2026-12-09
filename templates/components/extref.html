@@ -1,0 +1,20 @@
+{% component extref(target: string, text: string = "") %}
+{#
+  A link into another repo's docs, resolved against the pinned release
+  inventory (data/docs/<repo>.json, written by tools/docs-pins). The target is
+  extref://<repo>/<page-id>[#<anchor>]. A repo the inventory does not hold
+  fails the build here (load_data without required=false). `docs-pins check`
+  reports an unknown page id or anchor, with file and line, before the build
+  runs; the link below goes to the page at the pinned tag, never to a branch,
+  and shows the tag.
+#}
+{%- set t = target | replace(from="extref://", to="") -%}
+{%- set parts = t | split(pat="#") -%}
+{%- set segs = parts | first | split(pat="/") -%}
+{%- set repo = segs | first -%}
+{%- set_global pid = "" -%}
+{%- for s in segs -%}{%- if loop.index0 == 1 -%}{%- set_global pid = s -%}{%- elif loop.index0 > 1 -%}{%- set_global pid = pid ~ "/" ~ s -%}{%- endif -%}{%- endfor -%}
+{%- set data = load_data(path="data/docs/" ~ repo ~ ".json") -%}
+{%- set pg = data.pages[pid] -%}
+<a class="extref" href="https://github.com/pulseengine/{{ repo }}/blob/{{ data.tag }}/{{ pg.path }}{% if parts | length > 1 %}#{{ parts | last }}{% endif %}" rel="noopener">{% if text != "" %}{{ text }}{% else %}{{ pg.title }}{% endif %}</a><span class="extref__tag"> {{ repo }} {{ data.tag }}</span>
+{% endcomponent %}

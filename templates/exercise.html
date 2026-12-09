@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{#
+  One exercise of the chain (content/learn/<id>.md, [extra.exercise]).
+  The story is the page body; the command and the expected output come from
+  the pinned page text in data/docs/<repo>.json, extracted by tools/docs-pins
+  fetch from the page's snippet markers. Nothing here is typed by hand. A
+  missing data file renders a notice instead of a command, never an invented
+  one. Locked or unlocked is decided in the browser from localStorage
+  (static/learn.js); a locked exercise is still fully readable.
+#}
+
+{% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+
+{% block content %}
+{% set ex = page.extra.exercise %}
+{% set data = load_data(path="data/docs/" ~ ex.repo ~ ".json", required=false) %}
+{% set lsec = get_section(path="learn/_index.md") %}
+<div class="container">
+  <article class="blog-post learn" data-exercise="{{ page.slug }}" data-after="{{ ex.after | join(sep=' ') }}" data-state="open">
+    <header class="blog-post__header">
+      <p class="learn__crumb"><a href="{{ lsec.permalink }}">Learn</a> · <span data-status>open</span></p>
+      <h1 class="blog-post__title">{{ page.title }}</h1>
+      {% if ex.after | length > 0 %}
+      <p class="learn__needs">Comes after:
+        {% for a in lsec.pages %}{% if a.slug in ex.after %}<a href="{{ a.permalink }}" data-exercise="{{ a.slug }}" data-after="{{ a.extra.exercise.after | join(sep=' ') }}">{{ a.title }}</a> {% endif %}{% endfor %}
+      </p>
+      {% endif %}
+    </header>
+
+    <div class="blog-post__content">
+      {{ page.content | safe }}
+
+      {% if data %}
+        {% set pg = data.pages[ex.page] %}
+        {% set snip = pg.snippets[ex.snippet] %}
+        {% set meta = pg %}
+        <h2>The command</h2>
+        {% if snip.command %}
+        <pre class="learn__block"><code>{{ snip.command }}</code></pre>
+        {% else %}
+        <p class="learn__missing">The pinned page does not quote a command block for this snippet.</p>
+        {% endif %}
+        {% if snip.output %}
+        <h2>What you should see</h2>
+        <pre class="learn__block learn__block--out"><code>{{ snip.output }}</code></pre>
+        {% endif %}
+        <p class="learn__src">From <a href="https://github.com/pulseengine/{{ ex.repo }}/blob/{{ data.tag }}/{{ meta.path }}" rel="noopener">{{ ex.repo }} {{ data.tag }}, {{ meta.title }}</a>, snippet <code>{{ ex.snippet }}</code>.</p>
+      {% else %}
+        <p class="learn__missing">The pinned documentation for {{ ex.repo }} is not available yet, so this exercise has no command to show. It appears when {{ ex.repo }} ships its docs inventory and the site pins it.</p>
+      {% endif %}
+
+      <p class="learn__done">
+        <button type="button" class="learn__btn" data-done-toggle aria-pressed="false">Mark as done</button>
+        <span class="learn__hint">Stored in this browser only.</span>
+      </p>
+
+      {% set_global n_unlocks = 0 %}
+      {% for p in lsec.pages %}{% if p.extra.exercise and page.slug in p.extra.exercise.after %}
+        {% if n_unlocks == 0 %}<h2>Unlocks</h2><ul class="learn__list">{% endif %}
+        {% set_global n_unlocks = n_unlocks + 1 %}
+        <li data-exercise="{{ p.slug }}" data-after="{{ p.extra.exercise.after | join(sep=' ') }}" data-state="open"><a href="{{ p.permalink }}">{{ p.title }}</a> <span class="learn__status" data-status>open</span></li>
+      {% endif %}{% endfor %}
+      {% if n_unlocks > 0 %}</ul>{% endif %}
+    </div>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ get_url(path='learn.js', cachebust=true) }}" defer></script>
+{% endblock %}

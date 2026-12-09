@@ -1,0 +1,106 @@
+// ─── Exercises (templates/learn.html, templates/exercise.html) ───────
+// Built on the live tokens, so the light theme follows. Locked exercises stay
+// readable: only the badge and the "next" highlight change.
+
+.learn__crumb,
+.learn__needs {
+  margin: 0 0 0.4rem;
+  color: $text-dim;
+  font-size: 0.9rem;
+}
+
+.learn__list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  li {
+    background: $surface;
+    border: 1px solid $border-subtle;
+    border-left: 3px solid $border;
+    border-radius: 10px;
+    padding: 0.7rem 1rem;
+  }
+
+  li[data-state="done"] { border-left-color: $green; }
+  li[data-state="open"] { border-left-color: $accent; }
+  li[data-state="locked"] { border-left-color: $border-subtle; }
+  li[data-next] {
+    border-color: $accent;
+    box-shadow: 0 0 0 3px $accent-glow;
+  }
+}
+
+.learn__status {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid $border;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: $text-dim;
+}
+
+[data-state="done"] > .learn__status { color: $green; border-color: $green; }
+[data-next] > .learn__status { color: $accent; border-color: $accent; }
+
+.learn__desc,
+.learn__after {
+  display: block;
+  margin-top: 0.2rem;
+  color: $text-dim;
+  font-size: 0.9rem;
+}
+
+.learn__progress { color: $text-dim; margin: 1rem 0 0; }
+
+.blog-post__content pre.learn__block {
+  margin: 0.5rem 0 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.blog-post__content pre.learn__block--out { border-left: 3px solid $border; }
+
+.learn__missing {
+  padding: 0.7rem 1rem;
+  border: 1px dashed $amber;
+  border-radius: 10px;
+  color: $text-dim;
+}
+
+.learn__src { color: $text-dim; font-size: 0.9rem; }
+
+.learn__done {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0;
+}
+
+.learn__hint { color: $text-faint; font-size: 0.85rem; }
+
+.learn__btn {
+  font: inherit;
+  color: $text;
+  background: $surface-raised;
+  border: 1px solid $border;
+  border-radius: 8px;
+  padding: 0.45rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover,
+  &:focus-visible { border-color: $accent; }
+  &[aria-pressed="true"] { border-color: $green; color: $green; }
+}
+
+.extref__tag { color: $text-faint; font-size: 0.85em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .learn__btn { transition: none; }
+}
