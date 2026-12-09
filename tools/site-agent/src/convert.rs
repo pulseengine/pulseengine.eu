@@ -14,6 +14,7 @@
 //! | `tree root=…`       | a bulleted list of `name` — description         |
 //! | `poster src=…`      | an image link                                   |
 //! | `figure src=…`      | an image link with its caption                  |
+//! | `extref target=…`   | a link to the target repo, labelled with the page id |
 //! | `factory_views`     | a line saying the diagram is on the HTML page   |
 //!
 //! The inline form `{{< name … />}}` is converted the same way. Anything else
@@ -287,6 +288,18 @@ fn render(
             };
             format!("![{}]({})", cap, src)
         }
+        "extref" => {
+            // The pinned tag lives in data/docs, which the twin does not read:
+            // link the repo and name the page id, so no figure is invented.
+            let t = a("target").trim_start_matches("extref://");
+            let loc = t.split('#').next().unwrap_or("");
+            let repo = loc.split('/').next().unwrap_or("");
+            if repo.is_empty() || !loc.contains('/') {
+                return None;
+            }
+            let label = if a("text").is_empty() { loc } else { a("text") };
+            format!("[{label}](https://github.com/pulseengine/{repo})")
+        }
         "factory_views" => {
             "*(An interactive diagram with three views of the tools is on the HTML page.)*"
                 .to_string()
@@ -369,6 +382,15 @@ mod tests {
         let c = convert("{{< nope />}}");
         assert_eq!(c.unknown.len(), 1);
         assert!(c.text.contains("{{<"));
+    }
+
+    #[test]
+    fn extref_becomes_a_repo_link() {
+        let c = convert("see {{< extref target=\"extref://loom/how-to/optimize#run\" />}}.");
+        assert!(c.unknown.is_empty(), "{:?}", c.unknown);
+        assert_eq!(c.text, "see [loom/how-to/optimize](https://github.com/pulseengine/loom).");
+        let c = convert("{{< extref target=\"extref://loom\" />}}");
+        assert_eq!(c.unknown.len(), 1);
     }
 
     #[test]

@@ -113,6 +113,44 @@ jobs:
       - name: Measure the hero evidence panel
         run: python3 scripts/build-evidence.py --require claims,rivet
 
+      # Pinned docs inventories (data/docs-pins.toml, tools/docs-pins): when a
+      # pin exists, fetch it (hash-checked against the pin and SHA256SUMS.txt)
+      # into data/docs/ and check every extref:// link and exercise before the
+      # build, so a bad link fails here with file and line instead of inside
+      # the template. With no pin there is nothing to fetch and these steps
+      # are skipped; the docs-pins job below still runs the tool's own tests.
+      - name: Are any docs inventories pinned
+        id: docs-pins
+        run: |
+          set -euo pipefail
+          if grep -q '^\[\[pin\]\]' data/docs-pins.toml; then
+            echo "any=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::data/docs-pins.toml has no pins; docs-pins fetch is skipped"
+          fi
+
+      - name: Install Rust toolchain (docs-pins)
+        if: steps.docs-pins.outputs.any == 'yes'
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache docs-pins build (build job)
+        if: steps.docs-pins.outputs.any == 'yes'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/docs-pins/target
+          key: docs-pins-${{ runner.os }}-${{ hashFiles('tools/docs-pins/Cargo.lock') }}
+
+      - name: Fetch pinned docs inventories and check extref links
+        if: steps.docs-pins.outputs.any == 'yes'
+        run: |
+          set -euo pipefail
+          cargo build --locked --release --manifest-path tools/docs-pins/Cargo.toml
+          tools/docs-pins/target/release/docs-pins fetch
+          tools/docs-pins/target/release/docs-pins check
+
       # Re-asserts the pinned binary immediately before building, and reports
       # any other zola on PATH at this point: later steps prepend to PATH (the
       # rivet install adds ~/.local/bin), so a check at install time would see
@@ -874,6 +912,46 @@ jobs:
       - name: Equivalence with fetch-layers.py, negative controls included
         run: cargo test --locked --release --no-fail-fast --manifest-path tools/fetch-layers/Cargo.toml -- --show-output
 
+  # tools/docs-pins: pin other repos' released docs-inventory.json by hash,
+  # fetch them, and check every extref:// link and every exercise against
+  # them (docs-contribution skill). The tests serve a fixture release from a
+  # local directory (file:// and a loopback http server), so they need no
+  # network. Negative controls on every run: a tampered page, a wrong pin, an
+  # inventory or SHA256SUMS line that disagrees with the pin, an unknown repo,
+  # page id, anchor or snippet, a snippet with no marker on its page, a bare
+  # extref:// link, an unknown or cyclic `after`, and stale fetched data must
+  # each exit non-zero; the valid fixture must pass. Then the real run:
+  # `fetch && check` against data/docs-pins.toml (no pins yet: both pass and
+  # check lists the draft exercises it skipped).
+  docs-pins:
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache docs-pins build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/docs-pins/target
+          key: docs-pins-${{ runner.os }}-${{ hashFiles('tools/docs-pins/Cargo.lock') }}
+
+      - name: Build docs-pins
+        run: cargo build --locked --release --manifest-path tools/docs-pins/Cargo.toml
+
+      - name: Fixture tests, negative controls included
+        run: cargo test --locked --release --no-fail-fast --manifest-path tools/docs-pins/Cargo.toml -- --show-output
+
+      - name: Fetch the pinned inventories and check every link and exercise
+        run: |
+          set -euo pipefail
+          tools/docs-pins/target/release/docs-pins fetch
+          tools/docs-pins/target/release/docs-pins check
+
   # The North Star consumer for O1, O3 and O5 (seam pulseengine.eu#393), run
   # monthly by north-star.yml. Offline here: one fixture per counting rule
   # (unsigned, wrong signer, tampered or unlisted input, missing asset, name
@@ -1023,6 +1101,15 @@ jobs:
 
       - name: fetch-layers builds on the deploy pool
         run: cargo build --locked --release --manifest-path tools/fetch-layers/Cargo.toml
+
+      - name: Cache docs-pins build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/docs-pins/target
+          key: docs-pins-${{ hashFiles('tools/docs-pins/Cargo.lock') }}
+
+      - name: docs-pins builds on the deploy pool
+        run: cargo build --locked --release --manifest-path tools/docs-pins/Cargo.toml
 
       - name: Cache site-agent build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

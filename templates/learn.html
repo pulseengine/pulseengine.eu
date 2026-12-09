@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{# The exercise list (content/learn/_index.md). Status is decided in the
+   browser from localStorage (static/learn.js); without JS every exercise
+   reads "open" and the prerequisites are shown as text. #}
+
+{% block title %}{{ section.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ section.description }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="page-section learn">
+    <h1 class="section-heading">{{ section.title }}</h1>
+    <div class="blog-post__content">
+      {{ section.content | safe }}
+      <p class="learn__progress" data-progress data-total="{{ section.pages | length }}"></p>
+      <ol class="learn__list learn__list--steps">
+        {% for p in section.pages %}
+        <li data-exercise="{{ p.slug }}" data-after="{{ p.extra.exercise.after | join(sep=' ') }}" data-state="open">
+          <a href="{{ p.permalink }}">{{ p.title }}</a>
+          <span class="learn__status" data-status>open</span>
+          <span class="learn__desc">{{ p.description }}</span>
+          {% if p.extra.exercise.after | length > 0 %}<span class="learn__after">after {{ p.extra.exercise.after | join(sep=", ") }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ get_url(path='learn.js', cachebust=true) }}" defer></script>
+{% endblock %}

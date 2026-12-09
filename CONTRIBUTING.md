@@ -198,6 +198,7 @@ component nobody uses, and one the guide invents fails the build.
 | `tree(root, parts)` | ASCII-art directory tree | `{% <tree root="crates"> %}...{% </tree> %}` |
 | `factory_views` | The factory views panel; takes no arguments | `{{< factory_views />}}` |
 | `tstat(key, fallback)` | A tool's status badge (version, pre-1.0, varve layer) read from `static/layers.json`; for templates, not posts, since the markdown twins do not render it | `{% <tstat key="rivet"> %}{% </tstat> %}` |
+| `extref(target, text)` | A link into another repo's docs, resolved against the pinned release inventory (`data/docs-pins.toml`); shows the tag. Never write a bare `extref://` markdown link: `docs-pins check` fails it | `{{< extref target="extref://loom/how-to/optimize#run" />}}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
 
 There is no `pipeline` component. The pipeline SVG lives in the page templates

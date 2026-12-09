@@ -124,6 +124,20 @@ jobs:
       - name: Fetch varve layer metadata
         run: cargo run --locked --release --manifest-path tools/fetch-layers/Cargo.toml
 
+      # Pinned docs inventories (data/docs-pins.toml): the site's extref links
+      # and exercises render from data/docs/, which is never committed. Same
+      # step as ci.yml; with no pin there is nothing to fetch.
+      - name: Fetch pinned docs inventories
+        run: |
+          set -euo pipefail
+          if grep -q '^\[\[pin\]\]' data/docs-pins.toml; then
+            cargo build --locked --release --manifest-path tools/docs-pins/Cargo.toml
+            tools/docs-pins/target/release/docs-pins fetch
+            tools/docs-pins/target/release/docs-pins check
+          else
+            echo "no docs pins; nothing to fetch"
+          fi
+
       # The hero evidence panel (pulseengine.eu#201). Runs after
       # fetch-layers so it reads the layer index this deploy fetched. Same pinned
       # rivet as ci.yml. Deliberately non-blocking: a tile whose source is

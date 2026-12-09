@@ -1,0 +1,17 @@
+# Pinned docs inventories: the only thing this site may link against in
+# another repo (docs-contribution skill, "Linking across repos: extref://").
+#
+# One [[pin]] per repo, naming the release and the sha256 of that release's
+# docs-inventory.json (also its line in SHA256SUMS.txt). Updating a pin is a
+# reviewed change. `docs-pins fetch` downloads and verifies each pin into
+# data/docs/<repo>.json (not committed); `docs-pins check` resolves every
+# extref:// link and every exercise in content/learn against it.
+#
+# Empty on purpose. No released inventory exists yet: synth, meld and loom
+# will ship docs-inventory.json as a release asset in their next releases, and
+# a pin is added here when each does. Never write a pin by hand from memory.
+#
+#   [[pin]]
+#   repo = "loom"
+#   tag = "v0.0.0"
+#   inventory_sha256 = "<64 hex digits of docs-inventory.json>"
