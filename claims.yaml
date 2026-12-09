@@ -17,7 +17,7 @@
 
 claims:
   # ── The binary is `wsc`; `sigil` is the repository ──────────────────────────
-  # Four skills told an agent to "run sigil". Under a varve pin that fails loudly
+  # Four mentions in the plugin (two skills and the README) used `sigil` as a command. Under a varve pin that fails loudly
   # and misleadingly — `varve which sigil` reports the tool is not in the layer,
   # which reads as MISSING when it is merely RENAMED. Cost a near-miss false
   # toolchain-gap report (pulseengine.eu#182).
