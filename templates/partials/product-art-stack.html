@@ -1,2 +1,74 @@
-{#- Generated static SVG (product art). Colours: sass/_products.scss. -#}
-<svg class="pa" viewBox="14 21 614.4 334" role="img" aria-label="Isometric stack, bottom to top: gale and gust, an OS core used like a library; relay, the stream services (cFS-DNA, CCSDS, sealed telemetry), designed to run on gale; and on top three systems: falcon for flight, wohl for the home, and warte, the factory's own control tower. jess integrates falcon on hardware. A vertical band beside the stack: the architecture is modelled in spar (AADL)." xmlns="http://www.w3.org/2000/svg"><title>Isometric stack, bottom to top: gale and gust, an OS core used like a library; relay, the stream services (cFS-DNA, CCSDS, sealed telemetry), designed to run on gale; and on top three systems: falcon for flight, wohl for the home, and warte, the factory's own control tower. jess integrates falcon on hardware. A vertical band beside the stack: the architecture is modelled in spar (AADL).</title><rect class="pa-spine" x="30" y="40" width="30" height="290" rx="8"/><polygon class="pa-kl" points="76.8,184 250,284 250,310 76.8,210"/><polygon class="pa-kr" points="423.2,184 250,284 250,310 423.2,210"/><polygon class="pa-ktop" points="250,84 423.2,184 250,284 76.8,184"/><polygon class="pa-acc-l" points="97.6,154 250,242 250,264 97.6,176"/><polygon class="pa-acc-r" points="402.4,154 250,242 250,264 402.4,176"/><polygon class="pa-acc-top" points="250,66 402.4,154 250,242 97.6,154"/><polygon class="pa-wl" points="205,70 250,96 250,126 205,100"/><polygon class="pa-wr" points="295,70 250,96 250,126 295,100"/><polygon class="pa-wtop" points="250,44 295,70 250,96 205,70"/><polygon class="pa-hl" points="284.6,116 329.7,142 329.7,172 284.6,146"/><polygon class="pa-hr" points="374.7,116 329.7,142 329.7,172 374.7,146"/><polygon class="pa-htop" points="329.7,90 374.7,116 329.7,142 284.6,116"/><polygon class="pa-bl" points="125.3,116 170.3,142 170.3,172 125.3,146"/><polygon class="pa-br" points="215.4,116 170.3,142 170.3,172 215.4,146"/><polygon class="pa-btop" points="170.3,90 215.4,116 170.3,142 125.3,116"/><polygon class="pa-wl" points="237.9,40 250,47 250,77 237.9,70"/><polygon class="pa-wr" points="262.1,40 250,47 250,77 262.1,70"/><polygon class="pa-wtop" points="250,33 262.1,40 250,47 237.9,40"/><polygon class="pa-roof" points="307.2,103 352.2,129 329.7,132 284.6,106"/><ellipse class="pa-rotor" cx="170.3" cy="106" rx="19.6" ry="11.3"/><polygon class="pa-acc-l" points="161.7,108 170.3,113 170.3,119 161.7,114"/><polygon class="pa-acc-r" points="179,108 170.3,113 170.3,119 179,114"/><polygon class="pa-acc-top" points="170.3,103 179,108 170.3,113 161.7,108"/><line class="pa-guide" x1="336.6" y1="247" x2="376.6" y2="247"/><text class="pa-txt pa-txt--kern" x="382.6" y="245" text-anchor="start">gale · gust</text><text class="pa-txt pa-txt--small" x="382.6" y="261" text-anchor="start">OS core, used like a library</text><line class="pa-guide" x1="326.2" y1="209" x2="366.2" y2="209"/><text class="pa-txt pa-txt--wasm" x="372.2" y="207" text-anchor="start">relay</text><text class="pa-txt pa-txt--small" x="372.2" y="223" text-anchor="start">stream services · cFS-DNA · CCSDS</text><line class="pa-guide" x1="352.2" y1="143" x2="392.2" y2="143"/><text class="pa-txt pa-txt--ptitle" x="398.2" y="141" text-anchor="start">falcon · wohl · warte</text><text class="pa-txt pa-txt--small" x="398.2" y="157" text-anchor="start">flight · home · the factory</text><text class="pa-txt pa-txt--face" x="227.5" y="109" text-anchor="middle">warte</text><text class="pa-txt pa-txt--face" x="307.2" y="155" text-anchor="middle">wohl</text><text class="pa-txt pa-txt--face" x="147.8" y="155" text-anchor="middle">falcon</text><text class="pa-txt pa-txt--small" x="250" y="340" text-anchor="middle">jess integrates falcon on hardware</text><text class="pa-txt pa-txt--spine" x="50" y="185" text-anchor="middle" transform="rotate(-90 50 185)">modelled in spar · AADL</text><line class="pa-guide" x1="60" y1="90" x2="100" y2="90"/><line class="pa-guide" x1="60" y1="160" x2="100" y2="160"/><line class="pa-guide" x1="60" y1="240" x2="100" y2="240"/></svg>
+{#-
+  The products page's stack, live. Copy: data/stack.toml. Styles:
+  sass/_stack.scss. Behaviour: static/stack.js loads three.js, static/hex-kit.js
+  and static/stack-world.js after first paint, only when the figure is on
+  screen, the reader has not asked for reduced motion, Save-Data is off and
+  WebGL works. Otherwise the poster (rendered from the same scene by
+  scripts/render-home-poster.sh stack) and the links over it are the figure.
+
+  The labels are real links, so every part works without JavaScript. No digit
+  in this file (claims.yaml, SITE-PRODUCTS-STACK-NO-TYPED-FIGURES): each number
+  on a label is read here from data/timeline.json or static/layers.json, and a
+  part without a source shows none.
+-#}
+{%- set stack = load_data(path="data/stack.toml") -%}
+{%- set home = load_data(path="data/home.toml") -%}
+{%- set tl = load_data(path="data/timeline.json", required=false) -%}
+{%- set layers = load_data(path="static/layers.json", required=false) -%}
+{%- set_global cur = "" -%}
+{%- set_global tools = false -%}
+{%- if layers and layers.realms and layers.realms.pulseengine -%}
+{%- set_global cur = layers.realms.pulseengine.order | first -%}
+{%- set_global tools = layers.realms.pulseengine.layers[cur].tools -%}
+{%- endif -%}
+<div class="stk" id="stack"
+     data-three="{{ get_url(path=home.three, cachebust=true) }}"
+     data-world="{{ get_url(path='stack-world.js', cachebust=true) }}"
+     data-kit="{{ get_url(path='hex-kit.js', cachebust=true) }}"
+     data-canvas-label="{{ stack.label }}">
+  <div class="stk__frame">
+  <div class="stk__box">
+    <div class="stk__stage">
+      <picture class="stk__poster">
+        <source media="{{ stack.narrow }}" srcset="{{ get_url(path='img/products/stack-poster-narrow.webp', cachebust=true) }}" type="image/webp">
+        <img src="{{ get_url(path='img/products/stack-poster.webp', cachebust=true) }}" alt="{{ stack.label }}" decoding="async" loading="lazy">
+      </picture>
+    </div>
+  </div>
+    <nav class="stk__labels" aria-label="Parts of the stack">
+      {%- for p in stack.parts %}
+      <a class="stk-lbl stk-lbl--{{ p.key }}" data-label="{{ p.key }}" data-side="{{ p.side }}" href="{{ get_url(path=p.page) }}{% if 'anchor' in p %}#{{ p.anchor }}{% endif %}">
+        <b>{{ p.name }}</b>
+        <small class="stk-lbl__role">{{ p.role }}</small>
+        {%- if 'layer' in p and tools and p.layer in tools %}
+        <small class="stk-lbl__n">v{{ tools[p.layer].version }} in layer {{ cur }}</small>
+        {%- endif %}
+        {%- if 'repo' in p and tl %}
+        {%- set_global n = [] | length %}
+        {%- set_global born = "" %}
+        {%- for m in tl %}
+        {%- for r in m.released.repos %}{% if r.repo == p.repo %}{% set_global n = n + r.n %}{% endif %}{% endfor %}
+        {%- for b in m.born %}{% if b.name == p.repo %}{% set_global born = m.month %}{% endif %}{% endfor %}
+        {%- endfor %}
+        {%- if n > [] | length %}
+        <small class="stk-lbl__n">{{ n }} release{{ n | pluralize }}{% if born %} · since {{ born }}{% endif %}</small>
+        {%- endif %}
+        {%- endif %}
+      </a>
+      {%- endfor %}
+    </nav>
+  </div>
+  <div class="stk__dock" hidden>
+    <p class="stk__flow"><span class="stk__dot" aria-hidden="true"></span>{{ stack.flow }}</p>
+    <button type="button" class="stk__pause" aria-pressed="false">Pause</button>
+  </div>
+  <p class="stk__src">
+    {%- if tl %}{% set lastm = tl | last %}{{ stack.source_releases }} {{ lastm.month }}.{% endif %}
+    {%- if cur %} {{ stack.source_layer }} {{ cur }}.{% endif %}
+    {{ stack.no_number }}
+  </p>
+  <details class="stk__about">
+    <summary>What the picture shows</summary>
+    {% for line in stack.description %}<p>{{ line }}</p>{% endfor %}
+  </details>
+</div>

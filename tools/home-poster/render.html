@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  Renders the home page world once, as a still, for the poster image.
+  Renders the home page world (or, with scene=stack, the products page's
+  stack) once, as a still, for the poster image.
   scripts/render-home-poster.sh opens this file in headless Chrome at the
   poster's size, screenshots it with a transparent background, and reads the
   label positions it logs to the console. It uses the same vendored three.js and
@@ -30,9 +31,10 @@
   host.style.width = params.get('w') + 'px';
   host.style.height = params.get('h') + 'px';
   const T = await import(three);
-  const { createWorld } = await import('../../static/home-world.js');
   const kit = await import('../../static/hex-kit.js');
-  const ctl = createWorld(T, host, { poster: true, kit });
+  const ctl = params.get('scene') === 'stack'
+    ? (await import('../../static/stack-world.js')).createStack(T, host, { poster: true, kit })
+    : (await import('../../static/home-world.js')).createWorld(T, host, { poster: true, kit });
   const pos = ctl.labelPositions();
   const pct = {};
   for (const k in pos) pct[k] = [(pos[k].x * 100).toFixed(1) + '%', (pos[k].y * 100).toFixed(1) + '%'];

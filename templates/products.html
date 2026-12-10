@@ -7,11 +7,13 @@
   for each `[[extra.also]]` entry (a system without its own page here). The
   markdown after the cards marker ends with the integrator (jess) under
   `## The integrator {#integrator}`; sass/_products.scss sets that smaller.
+  Each card carries its product's name as its id, so /products/#relay and
+  /products/#warte land on the card. A figure with art = "stack" is the live
+  stack (partials/product-art-stack.html), and loads static/stack.js.
 #}
 
 {% block title %}{{ section.title }} — {{ config.title }}{% endblock %}
 {% block description %}{{ section.description }}{% endblock %}
-
 {% block content %}
 {% set_global rest = section.content | safe %}
 <div class="container">
@@ -41,7 +43,7 @@
 
     <div class="prod-cards">
       {% for p in section.pages %}
-      <a class="prod-card" href="{{ p.permalink | safe }}">
+      <a class="prod-card" id="{{ p.slug }}" href="{{ p.permalink | safe }}">
         <div class="prod-card__art">{% set art = p.extra.art %}{% include "partials/product-art.html" %}</div>
         <span class="prod-card__kind">{{ p.extra.kind }}</span>
         <h2 class="prod-card__name">{{ p.title }}</h2>
@@ -55,7 +57,7 @@
     {% if section.extra.also %}
     <div class="prod-cards prod-cards--small">
       {% for a in section.extra.also %}
-      <a class="prod-card prod-card--small" href="{{ a.url }}" rel="noopener">
+      <a class="prod-card prod-card--small" id="{{ a.name }}" href="{{ a.url }}" rel="noopener">
         <span class="prod-card__kind">{{ a.kind }}</span>
         <h2 class="prod-card__name">{{ a.name }}</h2>
         <p class="prod-card__does">{{ a.text }}</p>
@@ -72,4 +74,10 @@
     {% endif %}
   </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if section.extra.figures %}{% for fig in section.extra.figures %}{% if fig.art == "stack" %}
+<script src="{{ get_url(path='stack.js', cachebust=true) }}"></script>
+{% endif %}{% endfor %}{% endif %}
 {% endblock %}

@@ -1,0 +1,243 @@
+// ─── Products: the stack, live (templates/partials/product-art-stack.html) ──
+//
+// A fixed aspect ratio, so the poster, the live canvas and the label
+// positions below all describe the same box: 4:3 wide, 1:1 narrow. The
+// breakpoint matches `narrow` in data/stack.toml, which picks the poster.
+// Wide, the labels sit over the picture; narrow, there is no room beside
+// the stack, so they become a grid of the same links under it.
+// The template may not carry a digit (claims.yaml), so every size and
+// position is here.
+
+.stk {
+  --c: var(--area);
+  --c-gale:   #c084fc;
+  --c-relay:  #2dd4bf;
+  --c-falcon: #22d3ee;
+  --c-wohl:   #fbbf24;
+  --c-warte:  #7c8cff;
+  --c-jess:   #4ade80;
+  --c-spar:   #60a5fa;
+}
+
+@mixin stk-light {
+  --c-gale:   #7e22ce;
+  --c-relay:  #0f766e;
+  --c-falcon: #0e7490;
+  --c-wohl:   #b45309;
+  --c-warte:  #3b4fd8;
+  --c-jess:   #15803d;
+  --c-spar:   #1d4ed8;
+}
+:root[data-theme="light"] .stk { @include stk-light; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .stk { @include stk-light; }
+}
+
+.stk__box {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--area) 12%, transparent), transparent);
+}
+
+@media (max-width: 620px) {
+  .stk__box { aspect-ratio: 1 / 1; }
+}
+
+.stk__frame { position: relative; }
+
+.stk__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stk__poster img,
+.stk__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.stk .stk__poster img {
+  object-fit: contain;
+  transition: opacity 0.6s;
+  // not a framed content image (sass/_blog.scss): the box is the frame
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.stk__canvas {
+  cursor: grab;
+  touch-action: pan-y;          // vertical page scroll stays native on touch
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+.stk.is-live {
+  .stk__canvas { opacity: 1; }
+  .stk__poster img { opacity: 0; }
+}
+
+// Labels: real links, positioned over the poster by percentage (printed by
+// scripts/render-home-poster.sh stack), then moved by the live scene in
+// pixels. Small, so the art stays the larger thing.
+.stk__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.prod a.stk-lbl,
+.stk-lbl {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  padding: 0.22rem 0.5rem 0.25rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border-subtle));
+  border-left: 3px solid var(--c);
+  color: $text;
+  text-decoration: none;
+  line-height: 1.25;
+  transition: opacity 0.3s, border-color 0.2s, background 0.2s;
+
+  b {
+    font: 700 0.74rem $font-mono;
+    color: var(--c);
+  }
+  small {
+    font: 400 0.64rem $font-sans;
+    color: $text-dim;
+  }
+  .stk-lbl__n {
+    font: 600 0.64rem $font-mono;
+    color: $text;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:hover, &:focus-visible, &.is-on {
+    color: $text;
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--bg) 94%, var(--c));
+    z-index: 3;
+  }
+  &:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
+  &.is-dim { opacity: 0.4; }
+}
+
+// The side of its point a label sits on (data-side, from data/stack.toml).
+.stk-lbl[data-side="left"]  { transform: translate(calc(-100% - 6px), -50%); align-items: flex-end; text-align: right; border-left-width: 1px; border-right: 3px solid var(--c); }
+.stk-lbl[data-side="right"] { transform: translate(6px, -50%); }
+
+.stk-lbl--gale   { --c: var(--c-gale); }
+.stk-lbl--relay  { --c: var(--c-relay); }
+.stk-lbl--falcon { --c: var(--c-falcon); }
+.stk-lbl--wohl   { --c: var(--c-wohl); }
+.stk-lbl--warte  { --c: var(--c-warte); }
+.stk-lbl--jess   { --c: var(--c-jess); }
+.stk-lbl--spar   { --c: var(--c-spar); }
+
+// Poster positions, wide (4:3). Copied from the output of
+// scripts/render-home-poster.sh stack; re-render and re-copy them together.
+@mixin at($x, $y) { left: $x; top: $y; }
+.stk-lbl--gale   { @include at(27.7%, 72.2%); }
+.stk-lbl--relay  { @include at(34.3%, 55.5%); }
+.stk-lbl--falcon { @include at(70.9%, 39.4%); }
+.stk-lbl--wohl   { @include at(50.0%, 31.6%); }
+.stk-lbl--warte  { @include at(27.3%, 39.4%); }
+.stk-lbl--jess   { @include at(82.4%, 71.1%); }
+.stk-lbl--spar   { @include at(50.0%, 21.4%); }
+
+@media (max-width: 620px) {
+  .stk__labels {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    pointer-events: auto;
+  }
+  .prod a.stk-lbl,
+  .stk-lbl,
+  .stk-lbl[data-side] {
+    position: static;
+    transform: none;
+    white-space: normal;
+    align-items: flex-start;
+    text-align: left;
+    border-left: 3px solid var(--c);
+    border-right-width: 1px;
+  }
+}
+
+// Under the picture: what moves, the pause control, and where the numbers
+// come from.
+.stk__dock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+
+  &[hidden] { display: none; }
+}
+
+.stk__flow {
+  margin: 0;
+  font-size: 0.8rem;
+  color: $text-dim;
+}
+
+.stk__dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  background: var(--c-falcon);
+}
+
+.stk__pause {
+  font: 600 0.75rem $font-mono;
+  min-height: 32px;
+  color: $text;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  border: 1px solid $border-subtle;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
+
+  &[aria-pressed="true"] { border-color: var(--area); }
+  &:focus-visible { outline: 2px solid var(--area); outline-offset: 2px; }
+}
+
+.stk__src {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  color: $text-faint;
+  text-align: left;
+}
+
+.stk__about {
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  color: $text-dim;
+
+  summary { cursor: pointer; color: $text-faint; width: max-content; max-width: 100%; }
+  p { margin: 0.5rem 0 0; line-height: 1.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stk__poster img, .stk__canvas, .stk-lbl { transition: none; }
+}

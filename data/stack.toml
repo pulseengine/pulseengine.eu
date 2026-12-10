@@ -1,0 +1,95 @@
+# Copy for the products page's stack (templates/partials/product-art-stack.html
+# and static/stack-world.js, the three.js scene behind it).
+#
+# Words and links only, never a figure. The template may not carry a digit
+# (claims.yaml, SITE-PRODUCTS-STACK-NO-TYPED-FIGURES): the numbers on the
+# labels are read at build time from data/timeline.json (GitHub releases per
+# repository, and the month the repository appeared) and static/layers.json
+# (the version pinned in the varve layer). A part with no repository of its own
+# (`repo` left out) shows no number, rather than one borrowed from elsewhere.
+#
+# `page` is a Zola path for get_url, `anchor` an optional fragment on it.
+# Parts are listed bottom to top; `key` matches the scene's part names, and
+# `side` says where the label sits from the point it names: top, left or right.
+
+label = "The PulseEngine stack, bottom to top: gale and gust, a walled base, the OS core used like a library; relay, a teal stream layer with a ring of moving stream items, its components and a dish for CCSDS links, joined to gale through a port; and on top three pads: falcon's drone, wohl's house and warte's control tower. jess, a circuit board beside the stack, is wired up to falcon. A dashed blueprint cage around every layer is the spar model. A packet travels from falcon through relay into gale and a command comes back; the animation shows the path, not live traffic."
+
+description = [
+  "Bottom to top. gale and gust are the base: a walled plateau with gale's fortress and gust's small core inside. gale is an OS core used like a library, and gust is its mini-OS.",
+  "relay floats above it on pillars: the stream services, with a ring of moving stream items, its components inside the ring and a dish for CCSDS links. relay is designed to run on gale; a port in relay drops into gale's courtyard.",
+  "On top stand three systems on their own pads: falcon, relay's flight stack, as the drone; wohl, home supervision, as the house; and warte, the factory's own control tower.",
+  "jess, the integrator, is the circuit board beside the stack, wired up to falcon: it takes falcon to hardware. The dashed cage around every layer is the architecture model in spar (AADL).",
+  "The packet shows one path: telemetry leaves falcon, rides relay's ring, drops through the port into gale, and a command comes back up. It is an illustration, not live traffic.",
+]
+
+# The media query that picks the narrow poster; sass/_stack.scss switches the
+# box to a square at the same width.
+narrow = "(max-width: 620px)"
+
+# The packet's path, said under the picture once the scene runs.
+flow = "Animated: telemetry from falcon through relay into gale, and a command back."
+
+# Where the numbers on the labels come from, under the picture.
+source_releases = "Releases: GitHub releases per repository, counted in data/timeline.json over complete months, through"
+source_layer = "spar's version: the one pinned in varve layer"
+no_number = "falcon ships from the relay repository, so its releases count under relay; gust ships inside gale."
+
+[[parts]]
+key = "gale"
+side = "left"
+name = "gale · gust"
+role = "OS core, used like a library"
+page = "@/products/gale.md"
+repo = "gale"
+
+[[parts]]
+key = "relay"
+side = "left"
+name = "relay"
+role = "stream services · cFS · CCSDS"
+page = "@/products/relay.md"
+repo = "relay"
+
+[[parts]]
+key = "falcon"
+side = "right"
+name = "falcon"
+role = "flight, on relay"
+page = "@/products/relay.md"
+anchor = "what-it-is"
+
+[[parts]]
+key = "wohl"
+side = "top"
+name = "wohl"
+role = "home supervision"
+page = "@/products/wohl.md"
+repo = "wohl"
+
+[[parts]]
+key = "warte"
+side = "left"
+name = "warte"
+role = "the factory's control tower"
+page = "@/products/_index.md"
+anchor = "warte"
+repo = "warte"
+
+[[parts]]
+key = "jess"
+side = "right"
+name = "jess"
+role = "takes falcon to hardware"
+page = "@/products/_index.md"
+anchor = "integrator"
+repo = "jess"
+
+[[parts]]
+key = "spar"
+side = "top"
+name = "spar"
+role = "the model, in AADL"
+page = "@/tools.md"
+anchor = "design"
+repo = "spar"
+layer = "spar"
