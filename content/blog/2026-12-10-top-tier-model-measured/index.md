@@ -96,7 +96,7 @@ run per tier.
 | | fable (original) | sonnet | opus |
 |---|---|---|---|
 | miscompiles found, of 2 | 2, both executed | 1, read from the output, not executed | 0 |
-| other gate findings, of fable's 7 (our reading) | n/a | 4 | 4 |
+| other gate findings, of fable's 7 (two readings) | n/a | 4–5 | 4–5 |
 | tool calls | 78 | 89 | 67 |
 | output tokens | 57.8k | 56.0k | 39.6k |
 | cost | $9.28 | $2.51 | $3.20 |
