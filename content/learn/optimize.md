@@ -1,17 +1,18 @@
 +++
-title = "Optimize the fused module"
-description = "Step two of the chain: loom optimizes the module and keeps a change only when it can show the change is safe."
+title = "Optimize a module"
+description = "loom optimizes a WebAssembly module and keeps a change only when it can show the change is safe."
 weight = 2
-draft = true
+draft = false
 
 [extra.exercise]
 repo = "loom"
 page = "how-to/optimize"
 snippet = "optimize"
-after = ["fuse"]
+after = []
+expect = "✅ Optimization complete!"
 +++
 
-The step before this one left a single module. loom takes a module and
+loom takes a WebAssembly module and
 rewrites it, keeping a changed function only when it can show the change is
 equivalent within its model, or for a reason its trust ledger lists.
 

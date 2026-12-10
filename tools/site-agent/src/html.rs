@@ -188,7 +188,9 @@ pub fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let Some(semi) = rest[..rest.len().min(12)].find(';') else {
+        // Bytes, not a str slice: byte 12 can fall inside a multi-byte char (an
+        // emoji in pinned CLI output). `;` is ASCII, so its index is a boundary.
+        let Some(semi) = rest.as_bytes()[..rest.len().min(12)].iter().position(|&b| b == b';') else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -705,6 +707,14 @@ fn tidy(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ampersand_before_multibyte_char_does_not_panic() {
+        // Byte 12 after the `&` lands inside the emoji (bytes 10..14).
+        assert_eq!(decode_entities("&#9989; x \u{1F4E6} y"), "\u{2705} x \u{1F4E6} y");
+        assert_eq!(decode_entities("a & b       \u{1F4E6}"), "a & b       \u{1F4E6}");
+        assert_eq!(decode_entities("&amp;"), "&");
+    }
 
     #[test]
     fn minified_attributes() {
