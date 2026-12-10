@@ -26,7 +26,7 @@
  */
 export function createWorld(T, host, opts) {
   opts = opts || {};
-  const { PAL, rng, axial, hexGeometry, hexTile } = opts.kit;
+  const { PAL, rng, axial, hexGeometry, hexTile, shapes, drone, fortress, house } = opts.kit;
   const random = rng(20261205);
   const poster = !!opts.poster;
 
@@ -50,26 +50,7 @@ export function createWorld(T, host, opts) {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 100 });
   scene.add(sun);
 
-  const C = (hex) => new T.Color(hex);
-  const mats = {};
-  function mat(key, color, o) {
-    if (!mats[key]) {
-      mats[key] = new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0.05, flatShading: true }, o || {}));
-    }
-    return mats[key];
-  }
-  function box(w, h, d, m, x, y, z) {
-    const o = new T.Mesh(new T.BoxGeometry(w, h, d), m);
-    o.position.set(x, y + h / 2, z);
-    o.castShadow = o.receiveShadow = true;
-    return o;
-  }
-  function cyl(rt, rb, h, s, m, x, y, z) {
-    const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, s), m);
-    o.position.set(x, y + h / 2, z);
-    o.castShadow = o.receiveShadow = true;
-    return o;
-  }
+  const S = shapes(T), { C, mat, box, cyl } = S;
 
   // ---- the hex island: three plateaus divided by water ----
   const R = 1.0, island = new T.Group();
@@ -235,10 +216,9 @@ export function createWorld(T, host, opts) {
     FAC.add(g);
   });
 
-  // ---- Products: relay's drone, gale's fortress, wohl's house ----
+  // ---- Products: relay's drone, gale's fortress, wohl's house (hex-kit.js) ----
   const PROD = new T.Group();
   island.add(PROD);
-  const prodC = C(PAL.prod);
   const af = { x: 3.0, z: -0.6 }, afH = level(af.x, af.z, 1.9);
   PROD.add(cyl(1.05, 1.05, 0.06, 32, dark, af.x, afH, af.z));
   const padRing = new T.Mesh(new T.RingGeometry(0.82, 0.9, 40), mat('mark', 0xffffff));
@@ -246,60 +226,18 @@ export function createWorld(T, host, opts) {
   padRing.position.set(af.x, afH + 0.065, af.z);
   PROD.add(padRing);
   [[-0.22, 0, 0.08, 0.6], [0.22, 0, 0.08, 0.6], [0, 0, 0.44, 0.08]].forEach(([dx, dz, w, d]) => PROD.add(box(w, 0.012, d, mat('mark', 0xffffff), af.x + dx, afH + 0.06, af.z + dz)));
-  const quad = new T.Group();
-  const qm = mat('quad', C(0xe8ebf4).lerp(prodC, 0.35));
-  const rotors = [];
-  quad.add(box(0.5, 0.12, 0.5, qm, 0, 0, 0));
-  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => {
-    quad.add(box(0.9, 0.05, 0.08, qm, a * 0.32, 0.04, b * 0.32).rotateY(Math.PI / 4 * (a * b)));
-    const rotor = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 0.02, 12), new T.MeshBasicMaterial({ color: prodC, transparent: true, opacity: 0.7 }));
-    rotor.position.set(a * 0.42, 0.12, b * 0.42);
-    quad.add(rotor);
-    rotors.push(rotor);
-  });
+  const dr = drone(T, S, PAL.prod), quad = dr.group, rotors = dr.rotors;
   quad.position.set(af.x, afH + 1.4, af.z);
   quad.scale.setScalar(1.7);
   PROD.add(quad);
   const gf = { x: 7.2, z: -1.4 }, gfH = level(gf.x, gf.z, 2.2);
-  const galeM = mat('gale', C(PAL.warn).lerp(C(0x9a6bff), 0.6));
-  [[0, -1.2, 2.6, 0.3], [0, 1.2, 2.6, 0.3], [-1.2, 0, 0.3, 2.6], [1.2, 0, 0.3, 2.6]].forEach(([dx, dz, w, d]) => PROD.add(box(w, 0.7, d, mat('fw', 0x8c93a8), gf.x + dx, gfH, gf.z + dz)));
-  [[-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [1.25, 1.25]].forEach(([dx, dz]) => PROD.add(cyl(0.28, 0.32, 1.1, 6, mat('fw2', 0x9aa1b6), gf.x + dx, gfH, gf.z + dz)));
-  const tenants = [-0.6, 0, 0.6].map((dx, i) => {
-    const t = box(0.4, 0.5, 0.4, galeM, gf.x + dx, gfH, gf.z + (i - 1) * 0.15);
-    PROD.add(t);
-    return t;
-  });
-  PROD.add(box(1.8, 0.12, 0.6, mat('kern', C(0x9a6bff)), gf.x, gfH, gf.z + 0.75));
+  const fort = fortress(T, S, PAL), tenants = fort.tenants;
+  fort.group.position.set(gf.x, gfH, gf.z);
+  PROD.add(fort.group);
   const wh = { x: 5.6, z: 4.0 }, whH = level(wh.x, wh.z, 1.9);
-  PROD.add(box(1.8, 1.0, 1.4, wall, wh.x, whH, wh.z));
-  const gable = new T.Shape();
-  gable.moveTo(-0.86, 0);
-  gable.lineTo(0.86, 0);
-  gable.lineTo(0, 0.7);
-  gable.closePath();
-  const roofGeo = new T.ExtrudeGeometry(gable, { depth: 2.1, bevelEnabled: false });
-  roofGeo.translate(0, 0, -1.05);
-  const hr = new T.Mesh(roofGeo, mat('roofW', C(PAL.warn).lerp(C(0x8a4b2a), 0.5)));
-  hr.rotation.y = Math.PI / 2;
-  hr.position.set(wh.x, whH + 1.0, wh.z);
-  hr.castShadow = true;
-  PROD.add(hr);
-  PROD.add(box(0.22, 0.5, 0.22, mat('chimW', 0x8a6a5a), wh.x + 0.5, whH + 1.2, wh.z - 0.3));
-  const rooms = [[-0.45, 0.3], [0.45, 0.3], [-0.45, 0.72], [0.45, 0.72]].map(([dx, dy]) => {
-    const m = new T.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb13b, emissiveIntensity: 0.6 });
-    const w = new T.Mesh(new T.PlaneGeometry(0.36, 0.26), m);
-    w.position.set(wh.x + dx, whH + dy, wh.z + 0.71);
-    PROD.add(w);
-    return m;
-  });
-  const signal = [];
-  for (let i = 0; i < 3; i++) {
-    const ring = new T.Mesh(new T.TorusGeometry(0.25 + i * 0.22, 0.025, 6, 32, Math.PI * 0.6), new T.MeshBasicMaterial({ color: prodC, transparent: true, opacity: 0.7 }));
-    ring.position.set(wh.x - 0.6, whH + 1.75, wh.z);
-    ring.rotation.set(0, Math.PI / 2, -Math.PI * 0.3);
-    PROD.add(ring);
-    signal.push(ring);
-  }
+  const home = house(T, S, PAL, PAL.prod), rooms = home.rooms, signal = home.signal;
+  home.group.position.set(wh.x, whH, wh.z);
+  PROD.add(home.group);
 
   // ---- Qualification: ledger tower, columns, beams, checkmark rings ----
   const QUAL = new T.Group();
@@ -454,7 +392,7 @@ export function createWorld(T, host, opts) {
     quad.rotation.y = Math.atan2(nx - px, nz - pz);
     quad.rotation.z = Math.cos(a) * 0.25;
     rotors.forEach((r) => { r.rotation.y += dt * 36; });
-    tenants.forEach((tn, i) => { tn.position.y = gfH + 0.25 + Math.abs(Math.sin(s * 2 + i)) * 0.12; });
+    tenants.forEach((tn, i) => { tn.position.y = 0.25 + Math.abs(Math.sin(s * 2 + i)) * 0.12; });
     rooms.forEach((m, i) => { m.emissiveIntensity = 0.25 + (Math.sin(s * 0.9 + i * 1.7) * 0.5 + 0.5) * 0.8; });
     signal.forEach((r, i) => { r.material.opacity = Math.max(0, 1 - ((s * 0.8 + i * 0.33) % 1)); });
     seal.rotation.y = sealTick.rotation.y = s * 0.6;

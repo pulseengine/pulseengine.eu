@@ -7,7 +7,7 @@ sort_by = "weight"
 
 [[extra.figures]]
 art = "stack"
-caption = "One stack: gale and gust at the base, relay's stream services above, and three systems on top, with the architecture modelled in spar beside it. relay is designed to run on gale; the factory's own control tower, warte, uses the same relay project as the drone and the home."
+caption = "One stack: gale and gust at the base, relay's stream services above, and three systems on top, with the architecture modelled in spar around it. relay is designed to run on gale; the factory's own control tower, warte, uses the same relay project as the drone and the home."
 
 [[extra.also]]
 name = "warte"

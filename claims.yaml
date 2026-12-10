@@ -1864,6 +1864,40 @@ claims:
         glob: ['templates/index.html']
         min: 1
 
+  # ── The products stack types no figure either ────────────────────────────────
+  # The products page's stack (a live three.js view, poster without it) shows
+  # one or two measured facts per part: GitHub releases per repository and the
+  # month it appeared, from data/timeline.json, and spar's version in the
+  # current varve layer, from static/layers.json. Same rule as the hero panel:
+  # the partial may not contain a digit, its copy file may not carry one outside
+  # the media query, and it must still render the numbers from the data, so a
+  # part without a source shows nothing rather than a typed figure.
+  - id: SITE-PRODUCTS-STACK-NO-TYPED-FIGURES
+    doc: templates/partials/product-art-stack.html
+    text: "No digit"
+    evidence:
+      - kind: count-max
+        pattern: '\d'
+        glob: ['templates/partials/product-art-stack.html']
+        max: 0
+      - kind: count-max
+        pattern: '(?m)^(?!narrow = ")[^\n]*\d'
+        glob: ['data/stack.toml']
+        max: 0
+      - kind: count-min
+        pattern: 'load_data\(path="(?:data/timeline\.json|static/layers\.json)"'
+        glob: ['templates/partials/product-art-stack.html']
+        min: 2
+      - kind: count-min
+        pattern: '\{\{ (?:n|born|tools\[p\.layer\]\.version|cur) \}\}'
+        glob: ['templates/partials/product-art-stack.html']
+        min: 4
+      # The products index must actually show it.
+      - kind: count-min
+        pattern: '(?m)^art = "stack"$'
+        glob: ['content/products/_index.md']
+        min: 1
+
   # ── Factory notice: one schema, read by the script that writes it ───────────
   # Unattended agents report into warte and a local store. Two copies of the
   # notice shape (the schema and a hand-kept list in the script) would drift the
