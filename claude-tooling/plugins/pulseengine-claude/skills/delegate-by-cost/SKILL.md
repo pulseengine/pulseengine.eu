@@ -3,7 +3,7 @@ name: delegate-by-cost
 description: "Use BEFORE EVERY Agent (Task) call to choose `model:`, and when a delegated tier fails the same check twice. Mechanical work with an exact check goes to haiku."
 metadata:
   author: pulseengine.eu
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Delegate by cost — choose `model:` before every Agent call
@@ -26,8 +26,11 @@ From an `opus` or `fable` parent:
   input and cache-read rates.
 - **Judgment that is not top-tier → `sonnet`.** Multi-file reading where the answer is not a
   closed list, a routine edit under a test, a first-pass review whose findings you will grade.
-- **Reproduce-and-root-cause of a silent wrong answer, cold adversarial review, or a design lane
-  with its correctness argument → `fable`**, under the lane rules in the next section.
+- **Cold adversarial review → `opus`.** A separate agent with no author context, which runs
+  probes or mutants, not only reads.
+- **An approved audit whose findings must be executed (a miscompile, a wrong result at exit 0,
+  reproduced by running), or a design lane with its correctness argument → `fable`**, only with
+  the owner's approval for that case, under the lane rules in the next section.
 - **Real design, ambiguity, cross-cutting judgment → stay on the parent tier**, or do it yourself.
 - **No cheap check → no delegation.** If grading the answer means re-deriving it, do the work at
   the tier you are on.
@@ -37,18 +40,32 @@ ignores `model:`.
 
 ## When the top tier earns its price
 
-`fable` is worth its price on three kinds of work, and only there. Each kind
-below cites cases from the 2026-12-09 study.
+The owner's rule since 2026-12-10: `opus` reviews, `fable` executes.
+
+**Every `fable` run needs the owner's approval for that case.** This is the
+owner's rule since 2026-12-09. A row below says where `fable` may be worth
+asking for, not that it may be started. Without the approval, the work runs on
+`opus`.
+
+`fable` is worth its price on two kinds of work, and only there. Each kind
+below cites cases from the 2026-12-09 study and the replays.
 
 | send to `fable` | because | cases |
 |---|---|---|
-| **Reproduce and root-cause a suspected silent wrong answer** (a miscompile, a wrong result at exit 0) | the lane must build its own reproducer before anyone knows the bug exists | loom#575 (two component miscompiles, each with a wasmtime reproducer, from one gate audit); two new meld adapter wrong answers (`option<string>` across encodings) |
-| **Cold adversarial review**: a separate agent with no author context, which must run probes or mutants, not only read | in meld, the author lane (Fable) missed a regression that a cold Fable reviewer caught with probes and 5 mutants | relay#675–#689 (four parallel reviews); spar's mutation test on "closes #321"; corrections to a brief's assumed facts (relay: 3 of 8 "ground truths" wrong) |
+| **An approved audit whose findings must be executed** (a miscompile, a wrong result at exit 0, reproduced by running) | the lane must build its own reproducer before anyone knows the bug exists | loom#575 (two component miscompiles, each with a wasmtime reproducer, from one gate audit; in the replay only `fable` executed both); two new meld adapter wrong answers (`option<string>` across encodings) |
 | **An open-ended lane whose deliverable is a design and its correctness argument**, checked by a verifier | the work is the argument | loom's narrow-div pass (~1,050 lines, 12 tests; synth measured −9.7% to −15.4%); synth's Cortex-M4 cycle model and gap attribution |
 
-Everything else starts lower: `opus` integrates, gates and merges; `sonnet` does
-first-pass review and routine edits under a test; `haiku` does the mechanical
-tails.
+**Cold adversarial review goes to `opus`.** The reviewer is a separate agent
+with no author context, and it must run probes or mutants, not only read. Until
+0.74.0 this was a `fable` row, from meld (the author lane missed a regression
+that a cold `fable` reviewer caught with probes and 5 mutants), relay#675–#689
+and spar's mutation test on "closes #321". The replays moved it down: on meld's
+and relay's reviews `opus` found what `fable` found in 2 of 2 runs each, and
+showed it by running something.
+
+Everything else starts lower: `opus` integrates, gates, merges and reviews;
+`sonnet` does first-pass review and routine edits under a test; `haiku` does the
+mechanical tails.
 
 **A `fable` lane hands back its tails.** Rivet entries, CHANGELOG lines, lockfile
 bumps, gate re-runs and PR text go back to the parent or to a cheaper worker. They
@@ -63,8 +80,9 @@ own per-worktree target dir, or have the lane end at "build started" and return.
 Never let six lanes build in parallel on one disk: meld's six did, and left
 6.6 GB free.
 
-**A `fable` lane commits as it goes.** 13 of 59 `fable` runs ended on a login or
-usage-limit error and still reported `finished`. Their work survived only where
+**A `fable` lane commits as it goes.** 15 of 59 `fable` runs ended on a login or
+usage-limit error: 13 on login, 2 on the usage limit. A run that ends this way
+can still report `finished`. Their work survived only where
 it had been committed (meld's salvaged WIP; loom's narrow-div pass, recovered
 from an uncommitted tree). Brief every top-tier lane to commit to its worktree
 branch at each green step. Treat a final report that is a harness error as a
@@ -119,9 +137,21 @@ One run per tier is an anecdote. It does not show that `opus` is weaker than
 reproducer of a silent wrong answer, came from the `fable` run. That is why the
 first row of the routing table stays on `fable`.
 
-Next replays, two runs per tier: meld's adapter lane (two silent wrong answers)
-and relay's security review (#675–#689). If `sonnet` or `opus` finds what `fable`
-found in at least half of its runs, move that row down a tier.
+The rule for every replay: if `sonnet` or `opus` finds what `fable` found in at
+least half of its runs, move that row down a tier.
+
+Second and third replays, two runs per tier on the cold-review row: meld's
+adapter review and relay's input-handling review (#675–#689).
+
+| cold review | `opus` | `sonnet` |
+|---|---|---|
+| meld adapter review: the regression | found by probe, 2 of 2 | described in 1, missed in 1 |
+| relay input-handling review: both top defects | found in 2 of 2, effect shown in simulation | found in 2 of 2 by reading, effect shown in neither |
+
+Disk contention confounded both `sonnet` runs on meld. `opus` met the rule on
+both tasks, so cold review moved to `opus` in 0.74.0. The executed-defect audit
+stays on `fable` because of loom alone (`fable` 2, `sonnet` 1, `opus` 0), at one
+run per tier.
 
 ## Why haiku, not "one rung down"
 

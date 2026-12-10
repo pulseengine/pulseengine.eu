@@ -914,7 +914,7 @@ artifacts:
     type: requirement
     title: delegate-by-cost names the three kinds of work that earn the top tier, and the lane rules
     description: >-
-      Owner request 2026-12-09 (via the synth session): define which model does which work, from transcript evidence. Study of 399 subagent runs on one workstation (2026-11-20 to 2026-12-09, list price, usage deduplicated per message): fable 59 runs $1,105.69 (median $10.54, 3,944 s), opus 177 $960.97 ($2.97, 648 s), sonnet 149 $86.19 ($0.40, 112 s), haiku 14 $0.12; 13 of 59 fable runs ended on a login or usage-limit error while flagged finished. Cases from the meld, loom, spar, relay and synth sessions put fable's value in reproduce-and-root-cause of silent wrong answers, cold adversarial review with probes, and design lanes with a correctness argument, and its waste in waiting on builds and in mechanical tails. The skill routes those three kinds to fable, hands tails back, forbids waiting and parallel builds on one disk, requires commits at each green step, separates author and reviewer, states that no task ran on two models, and records the first replay (loom gate audit at 1617331, original fable prompt): fable found 2 of 2 miscompiles by execution ($9.28), sonnet 1 by inspection (~$2.51), opus 0 (~$3.20), each 5 of fable's 7 other gate findings; one run each, so an anecdote; next replays named.
+      Owner request 2026-12-09 (via the synth session): define which model does which work, from transcript evidence. Study of 399 subagent runs on one workstation (2026-11-20 to 2026-12-09, list price, usage deduplicated per message): fable 59 runs $1,105.69 (median $10.54, 3,944 s), opus 177 $960.97 ($2.97, 648 s), sonnet 149 $86.19 ($0.40, 112 s), haiku 14 $0.12; 15 of 59 fable runs ended on a login or usage-limit error (13 login, 2 usage limit; the 0.73.0 text said 13 of 59, corrected in 0.74.0). Cases from the meld, loom, spar, relay and synth sessions put fable's value in reproduce-and-root-cause of silent wrong answers, cold adversarial review with probes, and design lanes with a correctness argument, and its waste in waiting on builds and in mechanical tails. The skill routes those three kinds to fable, hands tails back, forbids waiting and parallel builds on one disk, requires commits at each green step, separates author and reviewer, states that no task ran on two models, and records the first replay (loom gate audit at 1617331, original fable prompt): fable found 2 of 2 miscompiles by execution ($9.28), sonnet 1 by inspection (~$2.51), opus 0 (~$3.20), each 5 of fable's 7 other gate findings; one run each, so an anecdote; next replays named.
     status: draft
     release: 0.73.0
     category: functional
@@ -934,6 +934,31 @@ artifacts:
     links:
       - type: verifies
         target: REQ-DELEGATE-BY-COST-FABLE-ROUTING
+
+  - id: REQ-DELEGATE-BY-COST-REVIEW-ON-OPUS
+    type: requirement
+    title: delegate-by-cost sends cold adversarial review to opus, and fable only to approved executed-defect audits and design lanes
+    description: >-
+      Owner decision 2026-12-10, given first-hand in the coordinator session: "Opus reviews, fable executes". Cold adversarial review defaults to opus. fable is used only for approved audits whose findings must be executed (a miscompile, a wrong result at exit 0, reproduced by running) and for the design lane with its correctness argument, and every fable run needs the owner's approval for that case (owner rule since 2026-12-09, stated in the skill for the first time). Evidence, from replays of past fable tasks on cheaper tiers at the same commit with later history out of bounds: meld adapter cold review, opus found the regression by probe in 2 of 2 runs, sonnet described it in 1 and missed it in 1 (both sonnet runs confounded by disk contention); relay input-handling review, opus found both top defects in 2 of 2 and showed the effect in simulation, sonnet found both in 2 of 2 by reading and showed neither; loom gate audit, where the defects had to be executed, fable 2 of 2, sonnet 1, opus 0, one run per tier. By the skill's move-down rule (a cheaper tier finds what fable found in at least half of its runs) cold review moves to opus; the executed-defect audit stays on fable because of loom, at n=1. The stale count is corrected: 15 of 59 fable runs in the 2026-12-09 study ended on a login (13) or usage-limit (2) error.
+    status: draft
+    release: 0.74.0
+    category: functional
+    priority: should
+    fields:
+      category: functional
+
+  - id: VER-DELEGATE-BY-COST-REVIEW-ON-OPUS
+    type: verification
+    title: claim DELEGATE-BY-COST-REVIEW-ON-OPUS
+    description: >-
+      claim-check requires the cold-review-to-opus routing bullet, the "opus reviews, fable executes" rule, the approval rule (bold sentence and in the routing bullet), the executed-defect row of the fable table, both replay result rows and the 15-of-59 line verbatim in the skill, and counts zero lines that send cold adversarial review to fable, zero cold-review rows in the fable table and zero "13 of 59" lines. Negative-controlled on 2026-12-10 by mutating SKILL.md: 6 mutants each make claim-check exit 1 on DELEGATE-BY-COST-REVIEW-ON-OPUS (routing bullet sends cold review to fable; the cold-review row put back in the fable table; the approval rule sentence dropped; the approval dropped from the routing bullet; the stale 13-of-59 count put back; the opus meld replay result changed to 1 of 2); each restored from a saved copy (byte-identical by cmp), and claim-check exits 0 again with 110 of 110 claims holding.
+    status: draft
+    release: 0.74.0
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-DELEGATE-BY-COST-REVIEW-ON-OPUS
 
   - id: REQ-AGENT-MODEL-REMINDER
     type: requirement
