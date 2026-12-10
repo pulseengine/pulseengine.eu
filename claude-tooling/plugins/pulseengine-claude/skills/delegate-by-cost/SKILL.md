@@ -59,7 +59,7 @@ below cites cases from the 2026-12-09 study and the replays.
 
 **Cold adversarial review goes to `opus`.** The reviewer is a separate agent
 with no author context, and it must run probes or mutants, not only read. Until
-0.74.0 this was a `fable` row, from meld (the author lane missed a regression
+0.74.1 this was a `fable` row, from meld (the author lane missed a regression
 that a cold `fable` reviewer caught with probes and 5 mutants), relay#675–#689
 and spar's mutation test on "closes #321". The replays moved it down: on meld's
 and relay's reviews `opus` found what `fable` found in 2 of 2 runs each, and
@@ -157,7 +157,7 @@ adapter review and relay's input-handling review (#675–#689).
 | relay input-handling review: both top defects | found in 2 of 2, effect shown in simulation | found in 2 of 2 by reading, effect shown in neither |
 
 Disk contention confounded both `sonnet` runs on meld. `opus` met the rule on
-both tasks, so cold review moved to `opus` in 0.74.0. The open-ended audit
+both tasks, so cold review moved to `opus` in 0.74.1. The open-ended audit
 stays on `fable` as a precaution after loom's one miss (`fable` 2, `sonnet` 1,
 `opus` 0), one run per tier, with `fable` never re-run. The move-down rule did
 not put it there.

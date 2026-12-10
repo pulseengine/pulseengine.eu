@@ -17,7 +17,7 @@ run and took 6 times as long; on the same task fable cost about 1 to 2.9 times o
 From 10 December a review of a diff goes to opus, even when it must execute the
 defect. Fable runs only on owner-approved open-ended audits for silent wrong answers
 and on design lanes, as a precaution after that one miss. The rule ships as plugin
-0.74.0 in the same pull request as this post.
+0.74.1 in the same pull request as this post.
 {% </insight> %}
 
 ## The idea: price the check, not the model
