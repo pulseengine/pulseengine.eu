@@ -136,9 +136,9 @@ miscompiles).
 | | `fable` (original) | `sonnet` | `opus` |
 |---|---|---|---|
 | miscompiles found (of 2) | 2, both executed | 1 (`forward_global_shim`), by output inspection | 0 |
-| other gate findings, of `fable`'s 7 | — | 5 | 5 |
+| other gate findings, of `fable`'s 7 | — | 4–5 (two readings) | 4–5 (two readings) |
 | list-price cost | $9.28 | ~$2.51 | ~$3.20 |
-| wall time | 863 s | 838 s | 504 s |
+| wall time | 863 s | 838 s | 503 s |
 
 One run per tier is an anecdote. It does not show that `opus` is weaker than
 `sonnet` here. It does show that the most valuable finding, an executed
