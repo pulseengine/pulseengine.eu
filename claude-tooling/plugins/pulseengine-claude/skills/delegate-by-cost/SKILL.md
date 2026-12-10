@@ -27,9 +27,10 @@ From an `opus` or `fable` parent:
 - **Judgment that is not top-tier → `sonnet`.** Multi-file reading where the answer is not a
   closed list, a routine edit under a test, a first-pass review whose findings you will grade.
 - **Cold adversarial review → `opus`.** A separate agent with no author context, which runs
-  probes or mutants, not only reads.
-- **An approved audit whose findings must be executed (a miscompile, a wrong result at exit 0,
-  reproduced by running), or a design lane with its correctness argument → `fable`**, only with
+  probes or mutants, not only reads. A review of a diff goes to `opus` even when it must execute
+  the defect.
+- **An open-ended audit for silent wrong answers with no diff to anchor on (a miscompile, a wrong
+  result at exit 0), or a design lane with its correctness argument → `fable`**, only with
   the owner's approval for that case, under the lane rules in the next section.
 - **Real design, ambiguity, cross-cutting judgment → stay on the parent tier**, or do it yourself.
 - **No cheap check → no delegation.** If grading the answer means re-deriving it, do the work at
@@ -40,7 +41,8 @@ ignores `model:`.
 
 ## When the top tier earns its price
 
-The owner's rule since 2026-12-10: `opus` reviews, `fable` executes.
+The owner's rule since 2026-12-10: `opus` reviews, `fable` executes. Narrowed
+the same day: `fable` executes only where there is no diff to anchor on.
 
 **Every `fable` run needs the owner's approval for that case.** This is the
 owner's rule since 2026-12-09. A row below says where `fable` may be worth
@@ -52,7 +54,7 @@ below cites cases from the 2026-12-09 study and the replays.
 
 | send to `fable` | because | cases |
 |---|---|---|
-| **An approved audit whose findings must be executed** (a miscompile, a wrong result at exit 0, reproduced by running) | the lane must build its own reproducer before anyone knows the bug exists | loom#575 (two component miscompiles, each with a wasmtime reproducer, from one gate audit; in the replay only `fable` executed both); two new meld adapter wrong answers (`option<string>` across encodings) |
+| **An open-ended audit for silent wrong answers, with no diff to anchor on** (a miscompile, a wrong result at exit 0) | the lane must build its own reproducer before anyone knows the bug exists | loom#575 (two component miscompiles, each with a wasmtime reproducer, from one gate audit; in the replay only `fable` executed both) |
 | **An open-ended lane whose deliverable is a design and its correctness argument**, checked by a verifier | the work is the argument | loom's narrow-div pass (~1,050 lines, 12 tests; synth measured −9.7% to −15.4%); synth's Cortex-M4 cycle model and gap attribution |
 
 **Cold adversarial review goes to `opus`.** The reviewer is a separate agent
@@ -61,7 +63,13 @@ with no author context, and it must run probes or mutants, not only read. Until
 that a cold `fable` reviewer caught with probes and 5 mutants), relay#675–#689
 and spar's mutation test on "closes #321". The replays moved it down: on meld's
 and relay's reviews `opus` found what `fable` found in 2 of 2 runs each, and
-showed it by running something.
+showed it by running something. In meld's replay both `opus` runs executed the
+wrong answer with probes, so a diff review stays on `opus` even when the defect
+must be executed. meld's cold review found one regression.
+
+The audit row is a precaution after one miss, not a result of the move-down
+rule. In loom's replay `opus` found 0 of 2 miscompiles, at one run per tier,
+and `fable` was never re-run.
 
 Everything else starts lower: `opus` integrates, gates, merges and reviews;
 `sonnet` does first-pass review and routine edits under a test; `haiku` does the
@@ -145,13 +153,14 @@ adapter review and relay's input-handling review (#675–#689).
 
 | cold review | `opus` | `sonnet` |
 |---|---|---|
-| meld adapter review: the regression | found by probe, 2 of 2 | described in 1, missed in 1 |
+| meld adapter review: the regression | found and executed by probe, 2 of 2 | described in 1, missed in 1 |
 | relay input-handling review: both top defects | found in 2 of 2, effect shown in simulation | found in 2 of 2 by reading, effect shown in neither |
 
 Disk contention confounded both `sonnet` runs on meld. `opus` met the rule on
-both tasks, so cold review moved to `opus` in 0.74.0. The executed-defect audit
-stays on `fable` because of loom alone (`fable` 2, `sonnet` 1, `opus` 0), at one
-run per tier.
+both tasks, so cold review moved to `opus` in 0.74.0. The open-ended audit
+stays on `fable` as a precaution after loom's one miss (`fable` 2, `sonnet` 1,
+`opus` 0), one run per tier, with `fable` never re-run. The move-down rule did
+not put it there.
 
 ## Why haiku, not "one rung down"
 
