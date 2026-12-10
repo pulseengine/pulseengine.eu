@@ -1,6 +1,6 @@
 +++
-title = "What a top-tier model bought us, measured"
-description = "We ran Claude Fable as a subagent next to opus, sonnet and haiku over 399 runs, then replayed three of its reviews on the cheaper tiers. Where the top tier found more, where opus matched it, and the routing we run now."
+title = "Fable cost 3.5 times opus and beat it only where the defect had to be executed"
+description = "399 subagent runs and three replayed reviews: opus matched fable in four of five cold-review runs and missed the loom miscompiles that fable executed. So opus reviews, and fable executes."
 date = 2026-12-10
 draft = true
 [taxonomies]
@@ -8,14 +8,13 @@ tags = ["process", "ai-agents", "orchestration", "deep-dive"]
 +++
 
 {% <insight> %}
-**Send each piece of work to the cheapest model that passes an exact check, and
-spend the top tier only where no cheap check exists yet.** Over 399 subagent runs on
-different work, the median fable run cost 3.5 times the median opus run and took 6
-times as long. We replayed three of fable's reviews on cheaper tiers. In a loom gate
-audit, fable executed two miscompiles and opus found neither, at one run per tier.
-In two cold reviews, of meld and relay, opus found the top defect in all four of its
-runs. Since 9 December opus is our default top tier and each fable run needs the
-owner's approval.
+**Opus reviews, fable executes.** We replayed three of fable's cold reviews on
+cheaper tiers. Opus found the top defect in four of its five runs. It missed the loom
+gate audit, where fable executed two miscompiles, now fixed, in wasmtime (one run per
+tier). Over 399 subagent runs, the median fable run cost 3.5 times the median opus
+run and took 6 times as long. From 10 December, cold review goes to opus by default.
+Fable runs only on owner-approved audits whose defects must be executed, and on
+design lanes. The rule ships as plugin 0.74.0 alongside this post.
 {% </insight> %}
 
 ## The idea: price the check, not the model
@@ -32,8 +31,8 @@ graph TD
     W["a piece of work"] --> Q{"what checks the answer?"}
     Q -->|"exact: count, test, schema, build"| H["haiku: mechanical tails"]
     Q -->|"a test, or findings someone will grade"| S["sonnet: routine edits, first-pass review"]
-    Q -->|"judgment, integration, gates"| O["opus: default top tier"]
-    Q -->|"no check yet: root-cause, cold review, design"| A{"owner approves this fable run?"}
+    Q -->|"judgment, integration, gates, cold review"| O["opus: default top tier"]
+    Q -->|"a defect that must be executed, or a design"| A{"owner approves this fable run?"}
     A -->|yes| F["fable"]
     A -->|no| O
 {% </mermaid> %}
@@ -45,14 +44,15 @@ of the diagram. Whether the commits introduced a new wrong answer had no check a
 until a reviewer wrote the fixture that exposed one. A cold reviewer on fable, with
 no author context, did: a probe on which the fused component returned a different
 value from the unfused one at exit 0, plus five mutants to show the tests could go
-red. The author lane, on the same model, had missed it.
+red. The author lane, on the same model, had missed it. The regression sat on a lane
+branch and was caught before merge; the adapter fix is held and not on main.
 
 ## What we measured
 
-The data is 399 subagent runs from 20 November to 9 December 2026, on one
-workstation, across our repositories. Cost is list price from token counts,
-deduplicated per message. No task ran on both fable and opus, and the fable lanes got
-longer budgets and "dig deep" briefs. So the table shows a pattern, not a controlled
+The data is 399 subagent runs since 20 November 2026, on one workstation, across our
+repositories. About half are reviews and edits for this site, and fable ran none of
+those. Cost is list price from token counts, deduplicated per message. No task ran on
+both fable and opus, so the table shows a pattern, not a controlled
 comparison. Outcome quality was not scored: each run has a finished flag, tool-error
 counts and its final report.
 
@@ -63,47 +63,50 @@ counts and its final report.
 | sonnet | 149 | $0.40 | 112 s |
 | haiku | 14 | $0.01 | 18 s |
 
-Fable took 15% of runs and 51% of cost. Its median run cost 3.5 times opus and took
-6.1 times as long; opus cost 7.5 times sonnet. Haiku ran 14 times in three weeks,
-although session reports show changelog lines and gate re-runs done inside top-tier
-lanes. That is the first improvement target.
+Fable took 15% of runs and 51% of cost; the median opus run cost 7.5 times sonnet's.
+Haiku ran 14 times in three weeks, although one session's report judged changelog
+lines and gate re-runs inside top-tier lanes to be mechanical work (an impression,
+not counted).
 
 ### What the top tier did
 
 By a noisy keyword class, the 59 fable runs were 17 design lanes, 7 reviews, 6
 performance lanes, 5 build-and-fix lanes, 2 mechanical jobs, 1 research question and
-21 unclassified. The strongest run was a gate audit of loom: 863 s, $9.28 and 78 tool
-calls for two reachable miscompiles, each with a reproducer executed in wasmtime. 13
-of 59 runs (22%) corrected their brief or an earlier hypothesis. Of the 44 runs that
-did not end on a harness error, 25 reported a paired or planted control, such as red
-on the base and green on the fix.
+21 ambiguous or unclassified. The strongest run was a gate audit of loom: 863 s,
+$9.28 and 78 tool calls for two reachable miscompiles, each with a reproducer
+executed in wasmtime. Both are fixed in loom v1.6.0
+([loom#575](https://github.com/pulseengine/loom/issues/575)). 13 of 59 runs (22%)
+corrected their brief or an earlier hypothesis. Of the 44 runs that did not end on a
+harness error, 25 reported a paired or planted control, such as red on the base and
+green on the fix.
 
 ### Where the wall time went
 
 Across the 59 runs the median share of wall time spent idle on background builds and
 poll loops was 42%, against 4% building or testing and 2% editing (a timestamp
-estimate). Some waste was routing: a $7.59 lockfile sweep ran on fable. Six meld
-lanes built in parallel on one disk, left about 40 GB of build output and took free
-space down to 6.6 GB.
+estimate). Some waste was routing: a $7.59 lockfile sweep ran on fable.
 
 ### How the runs ended
 
 15 of the 59 fable runs (25%) ended on a harness error instead of a report: 13 on an
 expired login and 2 on the model's usage limit. All 15 still carried the finished
 flag. They had done a median of 129 tool calls each and account for 30% of fable's
-cost. Their work survived only where it had been committed; a loom optimisation pass
-of about 1,050 lines with 12 tests was salvaged from an uncommitted tree. The lower
-tiers ended the same way far less often: opus in 3 of 177 runs, sonnet in 4 of 149,
-haiku in 0 of 14.
+cost. Committed work survived. Uncommitted work survived only by luck: a loom
+optimisation pass of about 1,050 lines with 12 tests was salvaged from an uncommitted
+tree, and five meld lanes lost their transcripts. The lower tiers ended this way in
+3 of 177 opus runs, 4 of 149 sonnet runs and 0 of 14 haiku runs. Fable runs lasted
+six times as long, which leaves more time for a login to expire, so these counts do
+not rank the tiers.
 
 ### Replays: the same task on cheaper tiers
 
-To see whether a cheaper tier would have done the same work, we replayed three past
-fable tasks: the original prompt with paths changed and a replay notice added, the
-same commit, later history out of bounds. We read every output against the original
-report.
-
-The first was the loom gate audit above, at one run per tier.
+We replayed three past fable reviews on cheaper tiers: the original prompt on the
+same commit, with paths changed and a notice that froze history and restricted
+GitHub reads. The meld and relay replays built in their own directories; the loom
+replays, like the original, ran existing binaries. For relay the notice also lifted
+the original's limit on new builds, set because the disk was nearly full. We read
+every output against the original report, knowing which tier wrote it. The first
+replay was the loom gate audit above, at one run per tier.
 
 | | fable (original) | sonnet | opus |
 |---|---|---|---|
@@ -123,70 +126,64 @@ regression by running a probe.
 | run | the regression | how | beyond the original |
 |---|---|---|---|
 | opus 1 | found | probe run | an alignment gap, by reading only, not confirmed |
-| opus 2 | found | probe run | a second wrong-answer class, also run |
+| opus 2 | found | probe run | a second wrong-answer class, run by the agent, not checked by us |
 | sonnet 1 | described | reading only | wrote the probe fixture but could not run it |
 | sonnet 2 | missed | none | reported no wrong-answer defect |
 
-All five reviews flagged the same problem in an edited requirement. The four replays
-ran at the same time on one machine and took 17,678 to 21,714 s, including waits on
-shared builds. The sonnet runs fared worst: one never got a build going, and the
-other's first build took 110 minutes. That confounds the sonnet column.
+Opus 2's second class sits in the same unmerged commit as the regression. The four
+replays ran at the same time on one machine and took 17,678 to 21,714 s, including
+waits on shared builds. The sonnet runs fared worst: one never got a build going, and
+the other's first build took 110 minutes. That confounds the sonnet column. Estimated
+from token counts at our routing skill's list rates, with cache writes at the input
+rate, the replays cost about $6.90 and $11.40 for the opus runs and $1.80 and $6.00
+for sonnet. The opus run that went furthest cost about as much as
+the fable original, on a contended disk.
 
-The third was an input-handling review of relay, two runs per tier. All four replays
-found the two defects the original ranked highest. The opus runs reported 19 and
-about 20 findings in total, the sonnet runs 18 and 12; none of these were graded for
-false positives. Both opus runs showed the worst defect's effect end to end in
-simulation, as the original did; neither sonnet run did, and one marked it as
-suspected.
+The third was an input-handling review of relay, two runs per tier, on the commit
+before the fixes. The defects were fixed the same day as the original review
+(relay#676, #679 and #680). All four replays found the two defects the original
+ranked highest. The opus runs reported 19 and about 20 findings in total, the sonnet
+runs 18 and 12; none of these were graded for false positives. Both opus runs showed
+the worst defect's effect in simulation, as the original did, opus 2 end to end
+through the MAVLink bridge. Neither sonnet run did, and one marked it as suspected.
+Estimated the same way, the opus runs cost about $3.80 and $4.00, sonnet about
+$1.80 each; the original predates our data, so its cost is unknown.
 
-So in two cold reviews opus matched the top tier in all four runs. In the one gate
-audit it found neither miscompile that fable executed. Sonnet matched where reading
-was enough and fell short where the defect had to be run. These are three tasks at
-one or two runs per tier: on SWE-bench Verified, single-run pass rates move by 2.2 to
-6.0 points between identical runs ([arXiv
-2602.07150](https://arxiv.org/abs/2602.07150)). VentureBeat's bug-fixing test had
-Fable 5.2 at 10 of 15 passes and Opus 5.5 at 9 of 15, at $8.90 against $3.22 per pass
-([VentureBeat](https://venturebeat.com/ai/claude-fable-5-2-cost-three-times-as-much-as-opus-5-5-for-nearly-the-same-results-in-a-venturebeat-bug-fixing-test)).
-
-### A cold reviewer, separate from the author
-
-In meld the author lane and the reviewer that caught its regression ran on the same
-model. The reviewer had no author context and ran probes; with one case we cannot say
-which of those mattered. A controlled 2026 study on planted errors found a
-cross-model reviewer not significantly different from a fresh session of the same
-model ([arXiv 2610.01471](https://arxiv.org/abs/2610.01471)). A fable
-adversarial-review lane on rivet used about 162k tokens over 6 h 17 min and found one
-high-severity defect, which the owner chose to fix before the v0.44.0 tag. We did not
-replay it on a cheaper tier.
+Counting the loom audit as the cold review it was, opus matched the top tier in four
+of five runs and missed the one where executing the defect was the deliverable.
+Sonnet found relay's top defects by reading but showed neither in simulation, and
+found one of the two loom miscompiles by inspecting output. In meld its builds
+stalled, so we cannot rank it there. These are three tasks at one or two runs per
+tier, and even over a whole benchmark, single-run pass rates on
+SWE-bench Verified move by 2.2 to 6.0 points between identical runs ([arXiv
+2602.07150](https://arxiv.org/abs/2602.07150)).
 
 ## What we run now
 
-The rules live in the `delegate-by-cost` skill of our agent plugin, which sessions
-are told to use before they start a subagent.
+The rules live in the `delegate-by-cost` skill of our agent plugin. The owner's
+decision of 10 December changes it in plugin 0.74.0, which ships alongside this post.
 
-- **Route by kind.** Fable gets three kinds of work: reproducing and root-causing a
-  suspected silent wrong answer, cold adversarial review that runs probes or mutants,
-  and a design lane whose deliverable is the design and its correctness argument.
-  Opus integrates, gates and merges. Sonnet does routine edits under a test and
-  first-pass review. Haiku takes the mechanical tails. Every subagent call names its
-  model; otherwise it falls back to the agent definition, an environment setting or
-  the parent's model ([Claude Code subagents](https://code.claude.com/docs/en/sub-agents)).
+- **Route by kind.** Opus does cold adversarial review by default, and integrates,
+  gates and merges. Fable gets two kinds of work, each approved by the owner case by
+  case: an audit whose defects must be executed (a miscompile, a wrong result at
+  exit 0), and a design lane whose deliverable is the design and its correctness
+  argument. Sonnet does routine edits under a test and first-pass review. Haiku
+  takes the mechanical tails.
 - **Lane rules.** A top-tier lane hands its tails back to a cheaper worker, never
   waits on a long build, and commits at each green step. A final report that is a
   harness error counts as a failed run, whatever the finished flag says.
 - **Author and reviewer are two agents.** The reviewer gets the diff and the check,
-  not the author's reasoning.
-- **Owner approval.** Since 9 December the default top tier is opus, and each fable
-  run is approved by the owner case by case. This rule sits on top of the skill and
-  is not written into it.
+  not the author's reasoning. In meld both ran on the same model; the reviewer had no
+  author context and ran probes, and with one case we cannot say which mattered.
 
-Our replays disagree with one row. The skill says to move a kind of work down a tier
-when sonnet or opus finds what fable found in at least half of its runs. On cold
-adversarial review, opus did so in four of four runs, yet that row still sends it to
-fable. The root-cause row has the loom audit behind it, from one run per tier.
+The decision follows the skill's own move-down rule: when sonnet or opus finds what
+fable found in at least half of its runs, that kind of work moves down a tier. On
+cold review opus did so in four of five runs, so cold review moves to opus. The run
+it missed marks the kind that stays with fable: an audit whose deliverable is an
+executed defect. Owner approval per fable run, in force since 9 December, goes into
+the skill in the same release.
 
 ## What we still don't know
 
-Outcome was not scored: 15 fable runs carried the finished flag but ended on a
-harness error, and the other 44 are not graded. All data comes from one workstation
-over three weeks. Rework, review load and later defects are not measured.
+Rework, review load and later defects are not measured. All data comes from one
+workstation over three weeks.
