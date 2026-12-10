@@ -185,6 +185,28 @@ fn sha256sums_disagreeing_with_the_pin_fails() {
 }
 
 #[test]
+fn sha256sums_with_a_dot_slash_name_is_accepted() {
+    // loom v1.6.0's release writes `sha256sum ./*`.
+    let s = scratch("serve-dotslash");
+    copy_dir(&fixtures(), &s);
+    let sums = s.join(format!("loom/{TAG}/SHA256SUMS.txt"));
+    let t = std::fs::read_to_string(&sums).unwrap().replace("  docs-inventory.json", "  ./docs-inventory.json");
+    assert!(t.contains("./docs-inventory.json"));
+    std::fs::write(&sums, t).unwrap();
+    ok(&tool(&site("dotslash", PIN), Some(&s), "fetch"));
+}
+
+#[test]
+fn sha256sums_with_a_deeper_path_fails() {
+    let s = scratch("serve-subdir");
+    copy_dir(&fixtures(), &s);
+    let sums = s.join(format!("loom/{TAG}/SHA256SUMS.txt"));
+    let t = std::fs::read_to_string(&sums).unwrap().replace("  docs-inventory.json", "  ./dist/docs-inventory.json");
+    std::fs::write(&sums, t).unwrap();
+    fails(&tool(&site("subdir", PIN), Some(&s), "fetch"), "no line for docs-inventory.json");
+}
+
+#[test]
 fn sha256sums_without_the_inventory_fails() {
     let s = scratch("serve-nosum");
     copy_dir(&fixtures(), &s);
