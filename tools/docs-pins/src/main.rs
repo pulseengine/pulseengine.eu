@@ -233,7 +233,10 @@ fn fetch_one(src: &Source, pin: &Pin, root: &Path) -> Result<String, String> {
         .filter_map(|l| {
             let mut w = l.split_whitespace();
             let (h, n) = (w.next()?, w.next()?);
+            // `*` marks binary mode; `./` is what `sha256sum ./*` writes, and
+            // `sha256sum -c` reads `./x` as `x`. One of each, nothing deeper.
             let n = n.strip_prefix('*').unwrap_or(n);
+            let n = n.strip_prefix("./").unwrap_or(n);
             (n == "docs-inventory.json").then(|| h.to_string())
         })
         .collect::<Vec<_>>();
