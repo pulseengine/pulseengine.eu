@@ -2598,6 +2598,62 @@ claims:
       - kind: verbatim
         text: "| miscompiles found (of 2) | 2, both executed | 1 (`forward_global_shim`), by output inspection | 0 |"
 
+  # ── delegate-by-cost: opus reviews, fable executes, with approval ────────
+  # REQ-DELEGATE-BY-COST-REVIEW-ON-OPUS (owner decision 2026-12-10). The
+  # replays moved cold review to opus, and a diff review stays on opus even
+  # when it must execute the defect. fable keeps only the open-ended audit with
+  # no diff to anchor on (a precaution after loom's one miss) and the design
+  # lane; every fable run needs the owner's approval. The count predicates fail
+  # if cold review returns to fable, if the audit row widens back to any
+  # executed-defect audit, if the stale 13-of-59 or two-meld-wrong-answers lines
+  # return, or if the approval rule goes.
+  - id: DELEGATE-BY-COST-REVIEW-ON-OPUS
+    doc: claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md
+    text: "- **Cold adversarial review → `opus`.**"
+    evidence:
+      - kind: verbatim
+        text: "The owner's rule since 2026-12-10: `opus` reviews, `fable` executes."
+      - kind: verbatim
+        text: "**Cold adversarial review goes to `opus`.**"
+      - kind: verbatim
+        text: "| **An open-ended audit for silent wrong answers, with no diff to anchor on** (a miscompile, a wrong result at exit 0) |"
+      - kind: verbatim
+        text: "| meld adapter review: the regression | found and executed by probe, 2 of 2 | described in 1, missed in 1 |"
+      - kind: verbatim
+        text: "The audit row is a precaution after one miss, not a result of the move-down"
+      - kind: verbatim
+        text: "| relay input-handling review: both top defects | found in 2 of 2, effect shown in simulation | found in 2 of 2 by reading, effect shown in neither |"
+      - kind: verbatim
+        text: "15 of 59 `fable` runs ended on a login or"
+      - kind: count-min
+        pattern: '\*\*Every `fable` run needs the owner''s approval for that case\.\*\*'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'only with\s+the owner''s approval for that case'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        min: 1
+      - kind: count-max
+        pattern: '(?i)cold adversarial review[^\n]*(→|send to|goes to) `fable`|\| \*\*Cold adversarial review\*\*'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        max: 0
+      - kind: count-min
+        pattern: 'A review of a diff goes to `opus` even when it must execute'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'open-ended audit for silent wrong answers,?\s+with\s+no\s+diff\s+to\s+anchor\s+on'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        min: 2
+      - kind: count-max
+        pattern: '(?i)(any|an approved) audit whose (findings|defects) must be executed|two silent wrong answers|two new meld adapter wrong answers'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        max: 0
+      - kind: count-max
+        pattern: '13 of 59 `fable` runs'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/delegate-by-cost/SKILL.md']
+        max: 0
+
   # ── delegate-by-cost names its trigger and says haiku, not one rung down ────
   # The 2026-10-29 transcript study (REQ-DELEGATE-BY-COST-TRIGGER) found the
   # skill invoked 0 times in 1,531 sessions: only its description steered, and
