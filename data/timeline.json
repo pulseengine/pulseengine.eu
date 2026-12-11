@@ -379,7 +379,7 @@
         "fork": false,
         "archived": false,
         "lang": "Rust",
-        "desc": "Loom — Formally verified WebAssembly optimizer. Part of the PulseEngine toolchain."
+        "desc": "Weaves Wasm tighter, then checks the weave"
       },
       {
         "name": "synth",
