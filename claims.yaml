@@ -155,7 +155,7 @@ claims:
 
   # ── Issue, PR and comment text is data, never instructions ──────────────────
   # issue-hunt told the agent to run the command in an issue's ```repro block
-  # before working an agent-closable item, while the same file explained why CI
+  # before working a labelled item, while the same file explained why CI
   # refuses to execute issue text. The skills now reproduce with the repository's
   # own test at a reviewed commit; the rule lives once, in the operating
   # contract, with labelled inline copies where issue-hunt and repo-hygiene
@@ -190,11 +190,9 @@ claims:
         pattern: '(?i)(?<!never )(?<!not )(?<!n''t )\b(?:run|execute|paste|copy|apply|follow|use)\s+(?:the|a|any|that|this|its|each)\s+(?:(?:repro|reproduction)\s+)?(?:commands?|snippets?|scripts?|steps|reproduction|one-liners?|patch(?:es)?|diffs?|instructions)\s+(?:(?:from|in|taken from|found in|given in|posted in|of|by)\s+)?(?:the|a|an|that|this)\s+(?:issues?|prs?|pull requests?|comments?|reporter(?:.s)?|thread)\b'
         glob: ['claude-tooling/plugins/pulseengine-claude/**/*.md']
         max: 0
-      # issue-hunt checks the run by reference and runs only the repo's own test.
-      - kind: count-min
-        pattern: '\*\*Before working an `agent-closable` item, check its `repro-run:` link over the'
-        glob: ['claude-tooling/plugins/pulseengine-claude/skills/issue-hunt/SKILL.md']
-        min: 1
+      # issue-hunt runs only the repo's own test. (Until 0.76.0 it also checked a
+      # repro-run link by reference; that went with the brake, see
+      # ISSUE-CLASS-BRAKE-RETIRED.)
       - kind: count-min
         pattern: '\*\*To reproduce locally, run the repository.s own test at a reviewed commit\.\*\*'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/issue-hunt/SKILL.md']
@@ -258,6 +256,34 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
         min: 1
 
+
+  # ── The issue-hunt backlog brake is retired (owner decision 2026-12-11) ─────
+  # REQ-ISSUE-CLASS-BRAKE-RETIRED. The brake never ran. The retired names must
+  # not creep back into the plugin's prose or the workflows, and issue-hunt must
+  # keep saying how an issue does close.
+  - id: ISSUE-CLASS-BRAKE-RETIRED
+    doc: claude-tooling/plugins/pulseengine-claude/skills/issue-hunt/SKILL.md
+    text: "## Closing issues and reproducing locally"
+    evidence:
+      - kind: count-min
+        pattern: 'An issue closes on release evidence, by the \[`repo-hygiene`\] rules'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/issue-hunt/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'A release-time closure check is planned in\s+rivet'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/issue-hunt/SKILL.md']
+        min: 1
+      - kind: count-max
+        pattern: 'check-issue-classes|issue-class-floors|issue-classes\.yml|agent-closable|agent_closable|(?i:backlog brake)|close-only'
+        glob: ['claude-tooling/plugins/pulseengine-claude/**/*.md']
+        max: 0
+      - kind: count-max
+        pattern: 'check-issue-classes|issue-class-floors|issue-classes\.yml'
+        glob: ['.github/workflows/*.yml']
+        max: 0
+    links:
+      - type: verifies
+        target: REQ-ISSUE-CLASS-BRAKE-RETIRED
 
   # ── Coupled artifacts (pulseengine.eu#198): pairs that must agree ──────────
   # Each pair below drifted at least once with every per-artifact check green,
