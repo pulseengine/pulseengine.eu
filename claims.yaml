@@ -3818,3 +3818,58 @@ claims:
         pattern: 'Command::new\("python'
         glob: ['tools/claim-check/src/*.rs']
         max: 0
+
+  # ── Skill triggers match the sessions agents are actually in ────────────────
+  # REQ-SKILL-TRIGGERS-REAL-SESSIONS (release "0.76"). warte's 30-day fleet count
+  # (2026-12-12): pulseengine-feature-loop invoked 10 times, oracle-gate-a-change,
+  # claim-verification, gate-potency and docs-contribution 0 times, and 38% of
+  # merged code-changing PRs cited no requirement. The old descriptions keyed on
+  # phrases agents never say. Each new description names the situation (a code
+  # change in a rivet repo, before a commit or PR, before "done"/"all green");
+  # the three trigger evals measure it, and the old phrases must not return.
+  - id: SKILL-TRIGGERS-REAL-SESSIONS
+    doc: claude-tooling/plugins/pulseengine-claude/evals/README.md
+    text: "## Skill triggers 2026-12-12"
+    evidence:
+      - kind: count-min
+        pattern: '(?m)^description: Use when you start a code change in a repo that has rivet\.yaml \(fixing an issue or bug, a review comment'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/pulseengine-feature-loop/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '(?m)^description: Use before you write "done", "fixed", "works", "all green", "verified"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/claim-verification/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '(?m)^description: Use before you commit or open a PR for a code change'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/oracle-gate-a-change/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '(?m)^description: Use when you add, change or lean on a CI job, required check'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/gate-potency/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: '(?m)^description: Use when a change alters what users see or type'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/docs-contribution/SKILL.md']
+        min: 1
+      # The old trigger phrases stay out of every description.
+      - kind: count-max
+        pattern: '(?m)^description: .*(ship it with traceability|Use for a feature end-to-end|proposing, landing or evaluating a consequential change|"audit our gates")'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/*/SKILL.md']
+        max: 0
+      # The body no longer sends a bug fix or single-file change away from the loop.
+      - kind: verbatim
+        text: "| feature-loop-on-issue-fix |"
+      - kind: count-min
+        pattern: '\*\*The short form \(every code change in a rivet repo\):\*\*'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/pulseengine-feature-loop/SKILL.md']
+        min: 1
+      - kind: count-max
+        pattern: "Single-file refactors don't need the full loop; reach for \\[`oracle-gate-a-change`\\] alone"
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/pulseengine-feature-loop/SKILL.md']
+        max: 0
+      - kind: file-exists
+        path: claude-tooling/plugins/pulseengine-claude/evals/feature-loop-on-issue-fix/case.yaml
+      - kind: file-exists
+        path: claude-tooling/plugins/pulseengine-claude/evals/claim-verification-before-done/case.yaml
+      - kind: file-exists
+        path: claude-tooling/plugins/pulseengine-claude/evals/oracle-gate-on-review-fix/case.yaml

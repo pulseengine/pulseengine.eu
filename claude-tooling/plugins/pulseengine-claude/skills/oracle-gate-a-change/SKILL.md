@@ -1,9 +1,9 @@
 ---
 name: oracle-gate-a-change
-description: Use when proposing, landing or evaluating a consequential change on a PulseEngine project ("is this safe to land", "what's the gate", "before merging this"), and before claiming a property holds.
+description: Use before you commit or open a PR for a code change (bug fix, review fix, new check), and when asked whether a change is safe to land. Name the check that fails if the change is wrong, write it first if none exists, and see it go red without the change.
 metadata:
   author: pulseengine.eu
-  version: "0.6.1"
+  version: "0.6.2"
 ---
 
 # Oracle-gate a change

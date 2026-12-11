@@ -1,9 +1,9 @@
 ---
 name: gate-potency
-description: Use to check that checks and evidence can fail and are about the right system ("audit our gates", "can CI actually fail", vacuous or skipped required checks, or an emulator, staging or self-test result filed as "on-target" or "in production" evidence).
+description: Use when you add, change or lean on a CI job, required check, paths filter or test suite, or a green result looks too easy (skipped, zero cases, never seen red, emulator or staging evidence filed as on-target). It checks the gate can fail and tests the system the claim is about.
 metadata:
   author: pulseengine.eu
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Gate potency: can this check fail, and is it about the right system?

@@ -120,6 +120,8 @@ artifacts:
         target: REQ-SKILL-DESC-CAP
       - type: satisfies
         target: REQ-NORTH-STAR-SERVES
+      - type: satisfies
+        target: REQ-SKILL-TRIGGERS-REAL-SESSIONS
   - id: REQ-LINKS
     type: requirement
     title: Every internal link in the built site resolves
@@ -1783,3 +1785,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-SEAM-RIVET-TRANSPORT
+
+  - id: REQ-SKILL-TRIGGERS-REAL-SESSIONS
+    type: requirement
+    title: The process skills trigger on the situations sessions start from, and a trigger eval measures each
+    description: >-
+      Owner decision 2026-12-12. warte's 30-day fleet count (26 repos, 1,871 commits) found pulseengine-feature-loop invoked 10 times and oracle-gate-a-change, claim-verification, gate-potency and docs-contribution 0 times, and 38% of merged code-changing PRs touching no rivet artifact and citing no requirement. The descriptions keyed on phrases agents never say ("implement a feature", "ship it with traceability"). Each of the five descriptions now names the situation, one or two sentences, no trigger shared between two skills, within the 350-character cap: pulseengine-feature-loop at the start of any code change in a repo with rivet.yaml (issue, bug fix, review fix, in-scope refactor); oracle-gate-a-change before a commit or PR that changes code; claim-verification before writing "done", "fixed", "all green", "verified" or "0 found"; gate-potency when a CI job, required check, paths filter or test suite is added, changed or leaned on; docs-contribution when a change alters what users see or type. The feature-loop body gains a short form for every code change in a rivet repo, in place of the line that sent single-file changes away. Three eval cases measure the triggers: feature-loop-on-issue-fix, claim-verification-before-done and oracle-gate-on-review-fix.
+    verification-criteria: >-
+      Fails if any of the five descriptions loses its situation trigger or an old trigger phrase returns, if the feature-loop body again sends single-file changes away from the loop, if a trigger eval case is removed, or if evals/README.md does not carry the before/after table for this release.
+    status: implemented
+    release: "0.76"
+    category: functional
+    priority: should
+
+  - id: VER-SKILL-TRIGGERS-REAL-SESSIONS
+    type: verification
+    title: Trigger evals before and after, and claim SKILL-TRIGGERS-REAL-SESSIONS
+    description: >-
+      claude plugin eval, 12 cases, 2 runs per arm, with and without the plugin, on 2026-12-12 (Claude Code 2.1.346). Before (0.75.0 descriptions plus the three new cases, $10.01) the three new skills fired 0 of 2 each. After (0.76.0, $8.18) feature-loop fired 1 of 2 on the issue fix; oracle-gate-a-change and claim-verification still 0 of 2. The with-plugin arm of oracle-gate-on-review-fix saw the new check red on the old code in 2 of 2 runs (0 of 2 before, 0 of 2 without the plugin). claim-verification-before-done scores 1.0 in both arms and does not separate them. A stronger "BEFORE EVERY" wording for the two non-firing skills moved nothing ($1.40) and was not shipped. Table in evals/README.md. Claim SKILL-TRIGGERS-REAL-SESSIONS binds the five description openings, the absence of the old phrases, the feature-loop short form and the three case files; status stays implemented until a skill fires in at least half the runs of its own case.
+    status: implemented
+    release: "0.76"
+    method: automated-test
+    test-location: claude-tooling/plugins/pulseengine-claude/evals/README.md
+    links:
+      - type: verifies
+        target: REQ-SKILL-TRIGGERS-REAL-SESSIONS

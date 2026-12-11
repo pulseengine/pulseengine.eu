@@ -1,9 +1,9 @@
 ---
 name: docs-contribution
-description: Use when writing or changing user documentation for a PulseEngine tool, a tutorial or how-to on the site, a docs inventory at release, or a link from one repo's docs into another's ("document this", "write a tutorial", "add docs", "link to synth's docs"). It splits who owns the truth from who writes the story.
+description: Use when a change alters what users see or type (a CLI flag, output, config key, install step) or touches user docs, a tutorial or how-to, the release docs inventory, or a link into another repo's docs. It splits who owns the truth from who writes the story.
 metadata:
   author: pulseengine.eu
-  version: "0.1.0"
+  version: "0.1.1"
 ---
 
 # Docs contribution: repos own the truth, docs owners write the story
