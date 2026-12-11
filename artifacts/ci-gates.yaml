@@ -103,6 +103,8 @@ artifacts:
       - type: satisfies
         target: REQ-SEAM-CHECK-RUST
       - type: satisfies
+        target: REQ-SEAM-RIVET-TRANSPORT
+      - type: satisfies
         target: REQ-CLAIM-CHECK-RUST
       - type: satisfies
         target: REQ-NORTH-STAR-MEASURE
@@ -1756,3 +1758,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-CLAIM-CHECK-RUST
+
+  - id: REQ-SEAM-RIVET-TRANSPORT
+    type: requirement
+    title: The seam block lives in the provider's rivet, and seam-check reads it there by default
+    description: >-
+      Owner decision 2026-12-11, fleet-wide: requirements and decisions are tracked in rivet, sessions talk to each other, and a GitHub issue is at most a bare tracker. The seam block (format 1, unchanged) is the description of a `requirement` artifact with `category: interface` and `tags: [seam]` in the provider's seam store, `artifacts/seams.yaml` unless the store list names another path; rivet has no seam or interface-contract type, so the block is text to rivet and only seam-check reads it. Each consumer records a requirement whose `upstream-ref` is `seam:<seam id>`; seam ids stay unique org-wide (duplicate-id). seam-check's default transport, `Rivet`, reads the store list (seam-stores.txt next to seam-check.py, built into the Rust binary, or `--stores FILE`; one `OWNER/REPO [PATH]` per line), fetches each store in the org from the provider's default branch over the contents API, and treats every artifact tagged `seam` or carrying a block as one seam, printed as `repo:ARTIFACT-ID`. An artifact tagged `seam` without a block is a no-block violation. A listed store that is missing, not YAML or not a rivet artifact file, or an unreadable store list, is exit 2. Zero seams checked stays exit 1. The issue transport is legacy, behind `--transport issues`, for the seam issues still open. The Rust binary is the primary (the live seam-check.yml runs it); seam-check.py carries the same logic because it is the equivalence reference.
+    verification-criteria: >-
+      Fails if a rivet store with a valid block does not exit 0, if a store block whose WIT version differs from the provider file does not exit 1 on interface-version, if a store with no seam block does not exit 1 with "nothing was checked", if a missing or failing store does not exit 2, if the default transport is not rivet in either implementation, if the two implementations differ on any rivet case, or if the old instruction to put the block in an issue returns to the plugin.
+    status: verified
+    release: "0.75"
+    category: functional
+    priority: must
+
+  - id: VER-SEAM-RIVET-TRANSPORT
+    type: verification
+    title: Rivet-store cases in both self-tests, the equivalence harness, and claim SEAM-CONTRACT-RIVET-TRANSPORT
+    description: >-
+      Both self-tests (seam-check.py --self-test and seam-check --self-test, identical lines) gain rivet-store cases: a store with a valid block exits 0; the same block with version 0.1.0 against the provider's 0.2.0 WIT exits 1 with interface-version named; a store with no seam block exits 1 with "nothing was checked, which is not a pass"; an artifact tagged seam without a block exits 1 on no-block; a listed store that is missing, or is not a rivet artifact file, exits 2; and over a loopback stub under urllib and curl, the store read exits 0, a store 404 and a store 500 exit 2. The pilot and real-issue fixtures run with --transport issues. Negative-controlled on 2026-12-11 by code mutants, each restored: discover never emitting a store artifact fails 5 cases, the store block altered on the way to the checker fails the drift case, zero seams reported as exit 0 fails 3 no-seams cases, the same in both implementations. tools/seam-check/tests/equivalence.rs adds 13 rivet CLI runs (built-in list, explicit path and comments, another org skipped, --party, --issue through the rivet source, bad store-list lines, unreadable list, absent path, --block without the list, --strict, bad and abbreviated --transport) and the rivet HTTP cases: 2026-12-11 on Python 3.14.10 and PyYAML 6.0.3, 346/346 identical, 12 after the parser-detail normalisation; a third planted mutant (a rivet source printed as an issue) makes 10 of 346 differ, the two earlier mutants 5 and 86, and the 11 documented YAML divergences still differ. Claim SEAM-CONTRACT-RIVET-TRANSPORT: 5 mutants (the old issue instruction back, the old frontmatter back, the default transport issues in Python, in Rust, the Rust zero-store case dropped) each make claim-check exit 1 on it; restored, 112/112 hold.
+    status: verified
+    release: "0.75"
+    method: automated-test
+    test-location: tools/seam-check/tests/equivalence.rs
+    links:
+      - type: verifies
+        target: REQ-SEAM-RIVET-TRANSPORT

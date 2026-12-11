@@ -1,20 +1,21 @@
 name: Seam check
 
-# The live seam-contract check (REQ-SEAM-CONTRACT-CHECK): every open issue in
-# the pulseengine org labelled `seam` must carry a ```seam block that passes
+# The live seam-contract check (REQ-SEAM-CONTRACT-CHECK, REQ-SEAM-RIVET-TRANSPORT):
+# every rivet seam store in seam-stores.txt must hold ```seam blocks that pass
 # seam-check (the Rust binary, tools/seam-check, built here: no PyYAML needed),
-# resolved against the provider's and consumers' default branches. The offline self-test and the pilot fixtures run in ci.yml on every
+# resolved against the provider's and consumers' default branches. The legacy
+# seam issues are checked on demand with the `transport: issues` input. The offline self-test and the pilot fixtures run in ci.yml on every
 # PR; this job reads live data, so it is weekly and on demand, and is NOT a
 # required PR check: a provider moving its interface turns this red for a
 # reason no PR here can fix.
 #
-# Until the owner posts the first seam blocks, this run is red with "no seam
+# Until the first provider lists its store, this run is red with "no seam
 # blocks found": zero seams checked is not a pass, by design.
 #
 # GITHUB_TOKEN reads the org's public repos. A private repo it cannot read is
-# exit 2 (red), never a silent pass. Cost per run: one search page plus, per
-# seam issue, one comments page per 100 comments and one contents request per
-# interface file or guard, well inside the token's hourly limit.
+# exit 2 (red), never a silent pass. Cost per run: per listed store, one repo
+# request and one contents request, then one contents request per interface
+# file or guard, well inside the token's hourly limit.
 #
 # No `gh` anywhere (the self-hosted runners have none); the checker uses curl.
 on:
@@ -25,6 +26,10 @@ on:
       party:
         description: "OWNER/REPO: only the seams this repo provides or consumes (default: all)"
         required: false
+      transport:
+        description: "rivet (the stores, default) or issues (the legacy seam issues)"
+        required: false
+        default: rivet
 
 permissions:
   contents: read
@@ -58,10 +63,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PARTY: ${{ inputs.party }}
+          TRANSPORT: ${{ inputs.transport }}
         run: |
           set -euo pipefail
           S=tools/seam-check/target/release/seam-check
           args=()
+          case "${TRANSPORT:-rivet}" in
+            rivet|issues) args+=(--transport "${TRANSPORT:-rivet}") ;;
+            *) echo "::error::transport must be rivet or issues"; exit 2 ;;
+          esac
           if [ -n "${PARTY:-}" ]; then
             case "$PARTY" in
               */*) args+=(--party "$PARTY") ;;
@@ -79,7 +89,8 @@ jobs:
           for s in r.get("seams", []):
               src = s["source"]
               tag = "FAIL" if s["violations"] else "WARN" if s["warnings"] else "PASS"
-              print("- %s `%s` %s#%s" % (tag, s.get("id"), src["repo"], src["issue"]))
+              sep = ":" if src.get("in") == "rivet" else "#"
+              print("- %s `%s` %s%s%s" % (tag, s.get("id"), src["repo"], sep, src["issue"]))
               for f in s["violations"] + s["warnings"]:
                   print("  - [%s] %s" % (f["rule"], f["message"]))
           for e in r.get("errors", []):

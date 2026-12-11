@@ -178,6 +178,129 @@ impl Source for Fixtures {
     }
 }
 
+// ── rivet: the default transport ────────────────────────────────────────────
+
+/// Where a provider keeps its seam artifacts when its store-list line names no path.
+pub const STORE_PATH: &str = "artifacts/seams.yaml";
+
+/// The store list shipped next to seam-check.py, built in so the binary needs
+/// no file beside it. `--stores FILE` replaces it.
+pub const STORES_DEFAULT: &str =
+    include_str!("../../../claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-stores.txt");
+
+/// `parse_stores`: one `OWNER/REPO [PATH]` per line, `#` comments.
+pub fn parse_stores(text: &str) -> Result<Vec<(String, String)>, Fail> {
+    let mut out = vec![];
+    for (n, raw) in text.split('\n').enumerate() {
+        let line = raw.split('#').next().unwrap_or("").trim_matches(crate::text::py_space);
+        if line.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split(crate::text::py_space).filter(|p| !p.is_empty()).collect();
+        if parts.len() > 2 || !crate::text::is_repo(parts[0]) {
+            return infra(format!(
+                "seam store list line {}: want OWNER/REPO [PATH], got {}",
+                n + 1,
+                crate::pyval::repr(&V::s(line))
+            ));
+        }
+        out.push((parts[0].to_string(), parts.get(1).copied().unwrap_or(STORE_PATH).to_string()));
+    }
+    Ok(out)
+}
+
+/// The seam blocks live in the providers' rivet stores: each store is one
+/// rivet artifact file on the provider's default branch, read through `base`
+/// (GitHub or Fixtures), which also answers the other three methods.
+pub struct Rivet {
+    base: Box<dyn Source>,
+    /// The store list's path; None is the built-in list.
+    stores: Option<String>,
+}
+
+impl Rivet {
+    pub fn new(base: Box<dyn Source>, stores: Option<String>) -> Rivet {
+        Rivet { base, stores }
+    }
+
+    fn store_list(&self) -> Result<Vec<(String, String)>, Fail> {
+        let text = match &self.stores {
+            None => STORES_DEFAULT.to_string(),
+            Some(p) => {
+                let raw = std::fs::read(p)
+                    .map_err(|e| Fail::Infra(format!("cannot read seam store list {}: {}", p, os_error(&e, p))))?;
+                String::from_utf8(raw).map_err(|_| crash("UnicodeDecodeError"))?
+            }
+        };
+        parse_stores(&text)
+    }
+}
+
+impl Source for Rivet {
+    fn name(&self) -> String {
+        format!("rivet:{}", self.base.name())
+    }
+
+    fn discover(&mut self, org: &str, label: &str) -> Result<Vec<V>, Fail> {
+        let mut out = vec![];
+        for (repo, path) in self.store_list()? {
+            if repo.split('/').next() != Some(org) {
+                continue;
+            }
+            let refv = self.base.default_branch(&repo)?;
+            let at = format!("{}:{}@{}", repo, path, py_str(&refv));
+            let Some(text) = self.base.read_file(&repo, &path, &refv)? else {
+                return infra(format!("seam store {} does not exist: add it or drop it from the store list", at));
+            };
+            let Ok(data) = crate::check::parse_yaml(&text) else {
+                return infra(format!("seam store {} is not valid YAML", at));
+            };
+            let arts = match (&data, data.get("artifacts")) {
+                (V::Dict(_), Some(V::List(l))) => l.clone(),
+                _ => return infra(format!("seam store {} is not a rivet artifact file (no artifacts: list)", at)),
+            };
+            for a in arts {
+                if !a.is_dict() {
+                    continue;
+                }
+                let desc = match a.get("description") {
+                    Some(V::Str(d)) => d.clone(),
+                    _ => String::new(),
+                };
+                let tags = match a.get("tags") {
+                    Some(t @ V::List(_)) => t.clone(),
+                    _ => V::List(vec![]),
+                };
+                if !py_in(label, &tags)? && crate::text::blocks_in(&desc).is_empty() {
+                    continue;
+                }
+                out.push(V::Dict(vec![
+                    (V::s("repo"), V::s(&repo)),
+                    (V::s("number"), V::Str(py_str(a.get("id").unwrap_or(&V::None)))),
+                    (V::s("in"), V::s("rivet")),
+                    (V::s("url"), V::Str(format!("https://github.com/{}/blob/{}/{}", repo, py_str(&refv), path))),
+                    (V::s("labels"), tags),
+                    (V::s("body"), V::Str(desc)),
+                    (V::s("comments"), V::List(vec![])),
+                ]));
+            }
+        }
+        Ok(out)
+    }
+
+    fn issue(&mut self, repo: &str, number: i128) -> Result<V, Fail> {
+        self.base.issue(repo, number)
+    }
+
+    fn default_branch(&mut self, repo: &str) -> Result<V, Fail> {
+        self.base.default_branch(repo)
+    }
+
+    fn read_file(&mut self, repo: &str, path: &str, refv: &V) -> Result<Option<String>, Fail> {
+        self.base.read_file(repo, path, refv)
+    }
+}
+
 // ── GitHub ──────────────────────────────────────────────────────────────────
 
 pub fn which(cmd: &str) -> Option<PathBuf> {
