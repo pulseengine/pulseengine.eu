@@ -425,16 +425,6 @@ jobs:
       - name: Check the friction brownfield noise budgets are frozen
         run: python3 experiments/friction-brownfield/check_task.py budgets
 
-      # The issue-hunt backlog brake's decision table (REQ-ISSUE-CLASS-RATCHET).
-      # It lives here, in `build`, because `build` is the only context branch
-      # protection actually requires — a job in its own path-filtered workflow
-      # cannot be made required without every unrelated PR waiting forever for a
-      # status that never reports. The table needs no network, so it belongs on
-      # the PR; the live tracker check is scheduled in issue-classes.yml, since
-      # queue state drifts with no PR involved.
-      - name: Check the backlog brake can still fail
-        run: python3 scripts/check-issue-classes.py --self-test
-
       # The blog cron's publish verdict (REQ-BLOG-AUTOPUBLISH-NO-VACUOUS-GREEN).
       # The cron runs on a schedule, so a PR is the only place its decision
       # logic is exercised before it decides about a real post. The table

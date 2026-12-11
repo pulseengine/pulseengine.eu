@@ -32,7 +32,6 @@ scripts/check-draft-links.py
 scripts/check-hook-context-size.py
 scripts/check-hook-shell-options.py
 scripts/check-internal-links.py
-scripts/check-issue-classes.py
 scripts/check-layers-view.py
 scripts/check-lean-pins.py
 scripts/check-loop-guard.py

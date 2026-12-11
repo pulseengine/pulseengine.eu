@@ -34,9 +34,8 @@ it reads only an API key and ignores OAuth, so it would silently break the
 subscription run.
 
 A missing credential (unset or empty) is exit 0 with a notice and no
-file. This deliberately differs from check-issue-classes.py, which exits 2 on a
-missing token: that script is a gate, and a gate that cannot reach its evidence
-must go red. This one produces a report, and a skipped run publishes nothing,
+file. A gate that cannot reach its evidence must go red; this is not a gate. It
+produces a report, and a skipped run publishes nothing,
 so nothing false can be read from it. A red schedule for the known reason "the
 owner has not added the secret yet" would only train people to ignore red.
 

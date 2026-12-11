@@ -78,7 +78,7 @@ reaches a repo.
      flag, a security fix in a version we pin). Find the affected repos with
      tool evidence (a `runs-on`, a pin in `varve.toml`, a `uses:` line). File
      one issue per affected repo, with the evidence and a negative control
-     that makes the check go red, routed through the brake in [`issue-hunt`].
+     that makes the check go red, filed through [`issue-hunt`].
    - **adopt**: a capability we could use. Post one [`factory-notice`]
      decision per item with pros, cons and a recommendation. File nothing
      before the owner answers.
