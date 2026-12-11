@@ -87,14 +87,17 @@ digest the entire backlog.
      comments, `gh api repos/<R>/pulls/<N>/comments --paginate`.
    - **List every open PR not in `pending_gates`.** A PR the loop neither owns nor
      has seen is exactly the item a watermark misses; treat it as new.
-   - **Seam issues in other repos are ours too.** An issue carrying a ```` ```seam ````
-     block names a provider and consumers. If this repo is one of them, pull that
-     issue's new comments on every pass, whichever repo it lives in:
-     `seam-check.py --party <owner/this-repo> --format json` lists them under
-     `seams[].source`. The watermark covers only this repo. On jess#167, relay's
-     loop polled only relay, and jess's answer sat unread for 11.5 hours. A
-     comment that answers a seam question becomes a decision in the block, per
-     [`seam-contract`], which also owns the block format and the check.
+   - **Seams this repo is a side of are ours too.** A ```` ```seam ```` block lives
+     in the provider's rivet and names a provider and consumers. Sessions settle a
+     seam by message, so there is no seam issue to poll. On every pass run
+     `seam-check.py --party <owner/this-repo> --format json`: a seam another repo
+     moved shows up under `seams[]`, with its rivet artifact in `seams[].source`.
+     The legacy seam issues still open are read with `--transport issues`; pull
+     their new comments on every pass, whichever repo they live in. The watermark
+     covers only this repo: on jess#167, relay's loop polled only relay, and
+     jess's answer sat unread for 11.5 hours. An answer to a seam question becomes
+     a decision in the block, per [`seam-contract`], which also owns the block
+     format and the check.
    - **Filter your own echoes.** This loop comments on issues (triage notes,
      "landed in rivet", "fixed in #NN") — and every such comment bumps `updatedAt`,
      so the next pass re-pulls the issue and sees *its own* comment as "new". Drop

@@ -1,4 +1,5 @@
 // rivet: verifies REQ-SEAM-CHECK-RUST
+// rivet: verifies REQ-SEAM-RIVET-TRANSPORT
 
 //! Equivalence gate: seam-check.py (the reference, while it exists) and this
 //! binary run on the same inputs and must print the same stdout and exit with
@@ -15,14 +16,14 @@
 //! the exit code and every other byte must match. The count of cases that
 //! needed the parser normalisation is printed.
 //!
-//! Negative control: two planted mutants of the Python script (one rule, one
-//! output format) must each make at least one case differ, so a harness that
+//! Negative control: three planted mutants of the Python script (one rule, one
+//! output format, one in the rivet transport's output) must each make at least one case differ, so a harness that
 //! compares nothing cannot pass.
 //!
 //! The reference needs python3 with PyYAML. Without it the test FAILS rather
 //! than skips: SEAM_CHECK_PYTHON names another interpreter.
 
-use seam_check::selftest::{self, block, sub, write_world, Route, Scratch, Stub, World, GOOD};
+use seam_check::selftest::{self, block, seam_store, sub, transport_args, write_world, Route, Scratch, Stub, World, GOOD};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -117,6 +118,7 @@ fn cases(tmp: &Path) -> Vec<Case> {
         let d = write_world(&tmp.join(format!("w{}", n)), &w).expect("world");
         for fmt in ["text", "json"] {
             let mut args = vec!["--fixtures".to_string(), s(&d), "--format".into(), fmt.into()];
+            args.extend(transport_args(&d, &w));
             args.extend(extra.iter().cloned());
             out.push(Case { name: format!("self-test case {} [{}]", name, fmt), args, stub: None, first_line_only: false });
         }
@@ -190,6 +192,43 @@ fn cases(tmp: &Path) -> Vec<Case> {
     ];
     for (name, args) in world_runs {
         for fmt in ["text", "json"] {
+            // The pilot and the real seams are issue worlds: the legacy transport.
+            let mut a: Vec<String> = args.iter().map(|x| x.to_string()).collect();
+            a.extend(["--transport".to_string(), "issues".to_string()]);
+            a.extend(["--format".to_string(), fmt.to_string()]);
+            out.push(Case { name: format!("{} [{}]", name, fmt), args: a, stub: None, first_line_only: false });
+        }
+    }
+
+    // The rivet transport, the default, on the CLI edges the self-test does not reach.
+    let rw = write_world(&tmp.join("rivet"), &World { store: Some(seam_store(GOOD)), ..Default::default() }).expect("world");
+    let list = |name: &str, text: &str| -> String {
+        let f = tmp.join(name);
+        std::fs::write(&f, text).expect("store list");
+        s(&f)
+    };
+    let with_path = list("stores-path.txt", "# providers\nacme/provider   artifacts/seams.yaml  # explicit path\n\nother/provider\n");
+    let bad_line = list("stores-bad.txt", "acme/provider\nnot-a-repo\n");
+    let three = list("stores-three.txt", "acme/provider a b\n");
+    let wrong_path = list("stores-wrong.txt", "acme/provider artifacts/other.yaml\n");
+    let rw = s(&rw);
+    let rivet_runs: Vec<(&str, Vec<&str>)> = vec![
+        ("rivet: the built-in store list", vec!["--fixtures", &rw, "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: explicit path, comments, another org skipped", vec!["--fixtures", &rw, "--stores", &with_path, "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: --party provider", vec!["--fixtures", &rw, "--stores", &with_path, "--now", "2026-10-29", "--org", "acme", "--party", "acme/provider"]),
+        ("rivet: --party nobody", vec!["--fixtures", &rw, "--stores", &with_path, "--now", "2026-10-29", "--org", "acme", "--party", "acme/nobody"]),
+        ("rivet: --issue still reads an issue", vec!["--fixtures", &rw, "--stores", &with_path, "--now", "2026-10-29", "--issue", "acme/consumer#1"]),
+        ("rivet: store list line not a repo", vec!["--fixtures", &rw, "--stores", &bad_line, "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: store list line with three fields", vec!["--fixtures", &rw, "--stores", &three, "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: store list unreadable", vec!["--fixtures", &rw, "--stores", "does/not/exist.txt", "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: listed path absent", vec!["--fixtures", &rw, "--stores", &wrong_path, "--now", "2026-10-29", "--org", "acme"]),
+        ("rivet: --block ignores the store list", vec!["--fixtures", &rw, "--stores", "does/not/exist.txt", "--block", &drift, "--now", "2026-10-29"]),
+        ("rivet: stale and strict", vec!["--fixtures", &rw, "--stores", &with_path, "--now", "2027-06-01", "--org", "acme", "--strict"]),
+        ("bad --transport", vec!["--fixtures", &rw, "--transport", "agora"]),
+        ("abbreviated --trans issues", vec!["--fixtures", &rw, "--trans", "issues", "--now", "2026-10-29", "--org", "acme"]),
+    ];
+    for (name, args) in rivet_runs {
+        for fmt in ["text", "json"] {
             let mut a: Vec<String> = args.iter().map(|x| x.to_string()).collect();
             a.extend(["--format".to_string(), fmt.to_string()]);
             out.push(Case { name: format!("{} [{}]", name, fmt), args: a, stub: None, first_line_only: false });
@@ -205,7 +244,23 @@ fn cases(tmp: &Path) -> Vec<Case> {
             for fmt in ["text", "json"] {
                 out.push(Case {
                     name: format!("{} [{}, {}]", name, mode, fmt),
-                    args: ["--api", "{api}", "--http", mode, "--now", "2026-10-29", "--org", "acme", "--format", fmt]
+                    args: ["--api", "{api}", "--http", mode, "--now", "2026-10-29", "--org", "acme", "--transport", "issues", "--format", fmt]
+                        .iter()
+                        .map(|x| x.to_string())
+                        .collect(),
+                    stub: Some(routes.clone()),
+                    first_line_only: false,
+                });
+            }
+        }
+    }
+    let http_stores = list("stores-http.txt", "acme/provider\n");
+    for (name, routes, _) in selftest::rivet_http_cases() {
+        for mode in ["urllib", "curl"] {
+            for fmt in ["text", "json"] {
+                out.push(Case {
+                    name: format!("{} [{}, {}]", name, mode, fmt),
+                    args: ["--api", "{api}", "--http", mode, "--now", "2026-10-29", "--org", "acme", "--stores", &http_stores, "--format", fmt]
                         .iter()
                         .map(|x| x.to_string())
                         .collect(),
@@ -227,7 +282,7 @@ fn cases(tmp: &Path) -> Vec<Case> {
         });
         out.push(Case {
             name: format!("http: nothing listening [{}]", mode),
-            args: ["--api", "http://127.0.0.1:9", "--http", mode, "--now", "2026-10-29", "--org", "acme"]
+            args: ["--api", "http://127.0.0.1:9", "--http", mode, "--now", "2026-10-29", "--org", "acme", "--transport", "issues"]
                 .iter()
                 .map(|x| x.to_string())
                 .collect(),
@@ -363,6 +418,7 @@ fn planted_mutants_break_equivalence() {
     let mutants = [
         ("rule: options needs one option, not two", "if len(option_ids) < 2:", "if len(option_ids) < 1:"),
         ("output: violation lines lose one space of indent", "\"      [%s] %s\\n\"", "\"     [%s] %s\\n\""),
+        ("transport: a rivet source prints as an issue", "return \":\" if src.get(\"in\") == \"rivet\" else \"#\"", "return \"#\""),
     ];
     for (name, old, new) in mutants {
         assert!(src.contains(old), "mutant site gone: {}", old);

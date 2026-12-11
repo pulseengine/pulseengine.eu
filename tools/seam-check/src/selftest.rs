@@ -80,6 +80,40 @@ pub struct World {
     pub files: Option<V>,
     pub fail: Vec<String>,
     pub extra_issues: Vec<V>,
+    /// A rivet store for acme/provider: written as seams.yaml, listed in stores.txt.
+    pub store: Option<String>,
+}
+
+/// `_store`: a rivet artifact file; each (id, tags, description) is one requirement.
+pub fn store(arts: &[(&str, &[&str], String)]) -> String {
+    let mut out = String::from("artifacts:\n");
+    for (id, tags, desc) in arts {
+        out.push_str(&format!(
+            "  - id: {}\n    type: requirement\n    title: \"{}\"\n    status: approved\n    category: interface\n    tags: [{}]\n    description: |\n",
+            id,
+            id,
+            tags.join(", ")
+        ));
+        for line in desc.split_inclusive('\n') {
+            out.push_str("      ");
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// `_seam_store`: one requirement tagged seam whose description holds the block.
+pub fn seam_store(text: &str) -> String {
+    store(&[("REQ-SEAM-EXAMPLE", &["seam"], format!("The provider's side of the seam.\n\n```seam\n{}```\n", text))])
+}
+
+/// `_transport`: a world with a store runs the default (rivet) transport on its
+/// own store list; every other world is the legacy issue transport.
+pub fn transport_args(dir: &Path, w: &World) -> Vec<String> {
+    match w.store {
+        Some(_) => vec!["--stores".into(), dir.join("stores.txt").to_string_lossy().into_owned()],
+        None => vec!["--transport".into(), "issues".into()],
+    }
 }
 
 /// `_world`: write api.wit, wire.rs and world.json into `dir`.
@@ -96,18 +130,20 @@ pub fn write_world(dir: &Path, w: &World) -> std::io::Result<PathBuf> {
         ("comments", V::List(w.comments.clone())),
     ])];
     issues.extend(w.extra_issues.iter().cloned());
+    if let Some(st) = &w.store {
+        std::fs::write(dir.join("seams.yaml"), st)?;
+        std::fs::write(dir.join("stores.txt"), "# the store list\nacme/provider\n")?;
+    }
     let files = w.files.clone().unwrap_or_else(|| {
-        d(vec![
-            (
-                "acme/provider",
-                d(vec![
-                    ("wit/api.wit", s("api.wit")),
-                    ("src/wire.rs", s("wire.rs")),
-                    ("scripts/one-exporter.sh", V::None),
-                ]),
-            ),
-            ("acme/consumer", d(vec![("tools/check-pin.sh", V::None)])),
-        ])
+        let mut provider = vec![
+            ("wit/api.wit", s("api.wit")),
+            ("src/wire.rs", s("wire.rs")),
+            ("scripts/one-exporter.sh", V::None),
+        ];
+        if w.store.is_some() {
+            provider.push((crate::transport::STORE_PATH, s("seams.yaml")));
+        }
+        d(vec![("acme/provider", d(provider)), ("acme/consumer", d(vec![("tools/check-pin.sh", V::None)]))])
     });
     let world = d(vec![
         ("issues", V::List(issues)),
@@ -292,6 +328,38 @@ pub fn cases() -> Vec<(String, World, Vec<String>, i32)> {
         now.clone(),
         2,
     ));
+    // The rivet transport, the default: the provider's rivet store holds the block.
+    let st = |text: String| World { store: Some(text), ..Default::default() };
+    out.push(("positive: rivet store with a valid block".into(), st(seam_store(GOOD)), now.clone(), 0));
+    out.push((
+        "interface-version: rivet store block drifts from the provider file".into(),
+        st(seam_store(&g("version: \"0.2.0\"", "version: \"0.1.0\""))),
+        now.clone(),
+        1,
+    ));
+    out.push((
+        "no-seams: rivet store with zero seam blocks".into(),
+        st(store(&[("REQ-OTHER", &["gate"], "A requirement with no seam in it.\n".into())])),
+        now.clone(),
+        1,
+    ));
+    out.push((
+        "no-block: rivet artifact tagged seam without a block".into(),
+        st(store(&[("REQ-SEAM-EMPTY", &["seam"], "Prose only.\n".into())])),
+        now.clone(),
+        1,
+    ));
+    out.push((
+        "infra: rivet store listed but missing".into(),
+        World {
+            store: Some(seam_store(GOOD)),
+            files: Some(d(vec![("acme/provider", d(vec![("wit/api.wit", s("api.wit"))])), ("acme/consumer", d(vec![]))])),
+            ..Default::default()
+        },
+        now.clone(),
+        2,
+    ));
+    out.push(("infra: rivet store is not an artifact file".into(), st("- just\n- a list\n".into()), now.clone(), 2));
     out
 }
 
@@ -483,6 +551,22 @@ pub fn http_cases() -> Vec<(String, Vec<Route>, i32)> {
     ]
 }
 
+/// The provider's store, served over the contents API, ahead of the other routes.
+pub fn store_route() -> String {
+    format!("/repos/acme/provider/contents/{}", crate::transport::STORE_PATH)
+}
+
+/// The rivet transport over HTTP: the store read, missing (exit 2) and failing (exit 2).
+pub fn rivet_http_cases() -> Vec<(String, Vec<Route>, i32)> {
+    let mut ok = vec![r(&store_route(), 200, &[], &seam_store(GOOD))];
+    ok.extend(ok_routes());
+    vec![
+        ("http: rivet store read over the contents API".into(), ok.clone(), 0),
+        ("http: rivet store 404".into(), replace(&ok, r(&store_route(), 404, &[], "{\"message\":\"Not Found\"}")), 2),
+        ("http: rivet store 500".into(), replace(&ok, r(&store_route(), 500, &[], "{}")), 2),
+    ]
+}
+
 pub fn self_test(stdout: &mut String) -> i32 {
     let mut out = String::new();
     let now = argv(&["--now", "2026-10-29", "--org", "acme"]);
@@ -495,6 +579,7 @@ pub fn self_test(stdout: &mut String) -> i32 {
         };
         let mut buf = String::new();
         let mut args = argv(&["--fixtures", &dir.to_string_lossy(), "--format", "json"]);
+        args.extend(transport_args(&dir, &w));
         args.extend(extra);
         let got = run_quiet(args, &mut buf);
         let mut ok = got == want;
@@ -539,7 +624,7 @@ pub fn self_test(stdout: &mut String) -> i32 {
     // JSON output carries the schema and the exit code (warte reads it).
     let mut buf = String::new();
     let js = write_world(&tmp.0.join("js"), &World { body: block(GOOD), ..Default::default() }).unwrap_or_default();
-    let mut args = argv(&["--fixtures", &js.to_string_lossy(), "--format", "json"]);
+    let mut args = argv(&["--fixtures", &js.to_string_lossy(), "--format", "json", "--transport", "issues"]);
     args.extend(now.clone());
     run_quiet(args, &mut buf);
     let j = crate::json::loads(&buf).unwrap_or(V::None);
@@ -563,7 +648,21 @@ pub fn self_test(stdout: &mut String) -> i32 {
         for (name, routes, want) in http_cases() {
             let stub = Stub::start(routes);
             let api = format!("http://127.0.0.1:{}", stub.port);
-            let mut args = argv(&["--api", &api, "--http", mode]);
+            let mut args = argv(&["--api", &api, "--http", mode, "--transport", "issues"]);
+            args.extend(now.clone());
+            let got = run_quiet(args, &mut String::new());
+            drop(stub);
+            failures += (got != want) as i32;
+            line(&mut out, got == want, &format!("{} [{}]", name, mode), &format!("exit {} (want {})", got, want));
+        }
+        // The rivet transport over the contents API: the store, then the interface files.
+        let tmp = Scratch::new("rivet-http");
+        let stores = tmp.0.join("stores.txt");
+        let _ = std::fs::write(&stores, "acme/provider\n");
+        for (name, routes, want) in rivet_http_cases() {
+            let stub = Stub::start(routes);
+            let api = format!("http://127.0.0.1:{}", stub.port);
+            let mut args = argv(&["--api", &api, "--http", mode, "--stores", &stores.to_string_lossy()]);
             args.extend(now.clone());
             let got = run_quiet(args, &mut String::new());
             drop(stub);

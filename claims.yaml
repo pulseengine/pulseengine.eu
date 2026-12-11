@@ -3715,6 +3715,59 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
         min: 2
 
+  # ── seam-contract: the block lives in the provider's rivet ─────────────────
+  # Owner decision 2026-12-11, fleet-wide (REQ-SEAM-RIVET-TRANSPORT): requirements
+  # and decisions are tracked in rivet and sessions agree by message, so a GitHub
+  # issue is no longer where a seam lives. The default transport reads the
+  # providers' rivet stores; the issue transport stays only behind a flag for
+  # the seam issues still open. Negative controls: the old "put the block in the
+  # issue" instruction and frontmatter must stay gone (count-max 0), and each
+  # planted rivet case must exist in both implementations.
+  - id: SEAM-CONTRACT-RIVET-TRANSPORT
+    doc: claude-tooling/plugins/pulseengine-claude/skills/seam-contract/SKILL.md
+    text: "The **provider's rivet holds the block.**"
+    evidence:
+      - kind: verbatim
+        text: "It keeps the seam block in the provider's rivet, links it from the consumer's rivet, and checks it."
+      - kind: verbatim
+        text: "issue transport is **legacy**, kept behind `--transport issues`"
+      - kind: verbatim
+        text: "bare tracker when someone wants one, and it carries no block."
+      - kind: count-max
+        pattern: 'Put one fenced `seam` block in the issue|writes a seam block in the owning issue'
+        glob: ['claude-tooling/plugins/pulseengine-claude/**/*.md']
+        max: 0
+      - kind: count-min
+        pattern: 'ap\.add_argument\("--transport", choices=\("rivet", "issues"\), default="rivet"\)'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py']
+        min: 1
+      - kind: count-min
+        pattern: 'transport: "rivet"\.into\(\),'
+        glob: ['tools/seam-check/src/cli.rs']
+        min: 1
+      - kind: count-min
+        pattern: 'positive: rivet store with a valid block'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
+        min: 2
+      - kind: count-min
+        pattern: 'interface-version: rivet store block drifts from the provider file'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
+        min: 2
+      - kind: count-min
+        pattern: 'no-seams: rivet store with zero seam blocks'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-check.py', 'tools/seam-check/src/selftest.rs']
+        min: 2
+      - kind: count-min
+        pattern: 'transport: a rivet source prints as an issue'
+        glob: ['tools/seam-check/tests/equivalence.rs']
+        min: 1
+      - kind: file-exists
+        path: claude-tooling/plugins/pulseengine-claude/skills/seam-contract/seam-stores.txt
+      - kind: count-min
+        pattern: '--fixtures "\$P" --transport issues'
+        glob: ['.github/workflows/ci.yml']
+        min: 2
+
   # ── claim-check in Rust keeps the Python script's behaviour ─────────────────
   # REQ-CLAIM-CHECK-RUST. The port is only as good as its oracle: the script
   # must still exist, the harness must assert full agreement, its negative

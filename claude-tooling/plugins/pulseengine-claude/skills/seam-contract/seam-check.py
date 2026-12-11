@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 # rivet: verifies REQ-SEAM-CONTRACT-CHECK
-"""seam-check: mechanically check the cross-repo seam contracts written in issues.
+"""seam-check: mechanically check the cross-repo seam contracts kept in rivet.
 
 A seam contract is the agreed interface between two repos, written as a fenced
-```seam block (strict YAML) in an issue body or comment. This finds the blocks,
-checks each one, and resolves its interface reference against the provider's
-default branch, so a contract that has drifted from the code goes red instead of
-staying true only in prose.
+```seam block (strict YAML). The provider keeps it in the description of an
+artifact in its rivet store; issues are the legacy place (--transport issues).
+This finds the blocks, checks each one, and resolves its interface reference
+against the provider's default branch, so a contract that has drifted from the
+code goes red instead of staying true only in prose.
 
 Usage:
-  seam-check.py                          discover open issues labelled `seam` in the org
+  seam-check.py                          read every rivet seam store in the store list
+  seam-check.py --stores FILE            the store list (default: seam-stores.txt next to
+                                         this script); one `OWNER/REPO [PATH]` per line
+  seam-check.py --transport issues       legacy: open issues labelled `seam` in the org
   seam-check.py --issue OWNER/REPO#N     check the blocks on these issues only (repeatable)
   seam-check.py --block FILE             check a drafted block before posting it (repeatable)
   seam-check.py --party OWNER/REPO       only the seams this repo provides or consumes
@@ -25,9 +29,11 @@ because the self-hosted runners have none. The token is GITHUB_TOKEN or GH_TOKEN
 else `gh auth token` when gh happens to be installed, else none (60 requests an
 hour). The token is sent only to the GitHub API host.
 
-Blind spots, stated so a green run is not over-read: an issue that carries a
-block but not the `seam` label is not discovered; a private repo the token cannot
-read is an infra error (exit 2), not a pass; only open issues are discovered.
+Blind spots, stated so a green run is not over-read: a provider whose store is
+not in the store list is not discovered; a store in the list that is missing or
+not a rivet artifact file is an infra error (exit 2), not a pass; with
+--transport issues, an issue without the `seam` label is not discovered, and
+only open issues are.
 
 Exit: 0 every seam passes · 1 a violation (or, with --strict, a warning), or no
 seam found at all · 2 could not check (API failure, rate limit, unreadable repo,
@@ -56,6 +62,8 @@ STATUSES = ("proposed", "options", "decided", "implemented", "broken")
 DECIDED = ("decided", "implemented")
 IFACE_KINDS = ("wit", "file")
 GITHUB_API = "https://api.github.com"
+STORE_PATH = "artifacts/seams.yaml"
+STORES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seam-stores.txt")
 
 FENCE = re.compile(r"^```seam[ \t]*\r?\n(.*?)^```[ \t]*\r?$", re.M | re.S)
 REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -312,6 +320,78 @@ class GitHub:
         return body.decode("utf-8", errors="replace")
 
 
+class Rivet:
+    """The default transport: the seam blocks live in the providers' rivet
+    stores. Each store is one rivet artifact file on the provider's default
+    branch, read through `base` (GitHub or Fixtures), which also answers the
+    other three methods."""
+
+    def __init__(self, base, stores: str | None):
+        self.base = base
+        self.stores = stores  # the store list's path; None is seam-stores.txt next to this script
+
+    def name(self) -> str:
+        return "rivet:%s" % self.base.name()
+
+    def discover(self, org: str, label: str) -> list[dict]:
+        yaml, strict = _loader()
+        try:
+            with open(self.stores or STORES_FILE, encoding="utf-8") as f:
+                stores = parse_stores(f.read())
+        except OSError as e:
+            raise InfraError("cannot read seam store list %s: %s" % (self.stores or "seam-stores.txt", e))
+        out = []
+        for repo, path in stores:
+            if repo.split("/")[0] != org:
+                continue
+            ref = self.base.default_branch(repo)
+            where = "%s:%s@%s" % (repo, path, ref)
+            text = self.base.read_file(repo, path, ref)
+            if text is None:
+                raise InfraError("seam store %s does not exist: add it or drop it from the store list" % where)
+            try:
+                data = yaml.load(text, Loader=strict)  # noqa: S506 (Strict derives from SafeLoader)
+            except yaml.YAMLError:
+                raise InfraError("seam store %s is not valid YAML" % where)
+            arts = data.get("artifacts") if isinstance(data, dict) else None
+            if not isinstance(arts, list):
+                raise InfraError("seam store %s is not a rivet artifact file (no artifacts: list)" % where)
+            for a in arts:
+                if not isinstance(a, dict):
+                    continue
+                desc = a.get("description") if isinstance(a.get("description"), str) else ""
+                tags = a.get("tags") if isinstance(a.get("tags"), list) else []
+                if label not in tags and not blocks_in(desc):
+                    continue
+                out.append({"repo": repo, "number": str(a.get("id")), "in": "rivet",
+                            "url": "https://github.com/%s/blob/%s/%s" % (repo, ref, path),
+                            "labels": tags, "body": desc, "comments": []})
+        return out
+
+    def issue(self, repo: str, number: int) -> dict:
+        return self.base.issue(repo, number)
+
+    def default_branch(self, repo: str) -> str:
+        return self.base.default_branch(repo)
+
+    def read_file(self, repo: str, path: str, ref: str):
+        return self.base.read_file(repo, path, ref)
+
+
+def parse_stores(text: str) -> list:
+    """The store list: one `OWNER/REPO [PATH]` per line, `#` comments."""
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) > 2 or not REPO.match(parts[0]):
+            raise InfraError("seam store list line %d: want OWNER/REPO [PATH], got %r" % (n, line))
+        out.append((parts[0], parts[1] if len(parts) == 2 else STORE_PATH))
+    return out
+
+
 def _rate_note(hdrs: dict) -> str:
     if hdrs.get("x-ratelimit-remaining") == "0":
         return " (rate limit exhausted; resets at %s)" % hdrs.get("x-ratelimit-reset", "?")
@@ -543,7 +623,7 @@ def collect(issues: list[dict]) -> tuple[list[dict], list[dict]]:
     latest comment carrying one counts. Returns (blocks, issues_without_block)."""
     blocks, empty = [], []
     for i in issues:
-        src = {"repo": i["repo"], "issue": i["number"], "url": i.get("url", ""), "in": "body"}
+        src = {"repo": i["repo"], "issue": i["number"], "url": i.get("url", ""), "in": i.get("in", "body")}
         texts = blocks_in(i.get("body", ""))
         if not texts:
             for c in sorted(i.get("comments", []), key=lambda c: (c.get("created_at", ""), str(c.get("id"))),
@@ -554,7 +634,10 @@ def collect(issues: list[dict]) -> tuple[list[dict], list[dict]]:
                                        "url": c.get("url") or src["url"]})
                     break
         if not texts:
-            empty.append({"repo": i["repo"], "issue": i["number"], "url": i.get("url", "")})
+            e = {"repo": i["repo"], "issue": i["number"], "url": i.get("url", "")}
+            if i.get("in") == "rivet":
+                e["in"] = "rivet"
+            empty.append(e)
         for t in texts:
             blocks.append({"text": t, "source": src})
     return blocks, empty
@@ -576,6 +659,8 @@ def run(argv: list[str], out=None) -> int:
     ap.add_argument("--strict", action="store_true", help="warnings fail too")
     ap.add_argument("--now", help="YYYY-MM-DD (default: today, UTC)")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--transport", choices=("rivet", "issues"), default="rivet")
+    ap.add_argument("--stores", metavar="FILE")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -589,6 +674,8 @@ def run(argv: list[str], out=None) -> int:
     try:
         _loader()
         src = Fixtures(a.fixtures) if a.fixtures else GitHub(a.api, resolve_token(a.api), a.http)
+        if a.transport == "rivet":
+            src = Rivet(src, a.stores)
         report["source"] = src.name()
         issues = []
         for spec in a.issue:
@@ -639,15 +726,18 @@ def run(argv: list[str], out=None) -> int:
             report["seams"].append(entry)
         for sid, entries in seen.items():
             if len(entries) > 1:
-                where = ", ".join("%s#%s" % (e["source"]["repo"], e["source"]["issue"]) for e in entries)
+                where = ", ".join("%s%s%s" % (e["source"]["repo"], _sep(e["source"]), e["source"]["issue"])
+                                  for e in entries)
                 for e in entries:
                     e["violations"].append({"rule": "duplicate-id", "message": "seam id %r appears %d times (%s)"
                                             % (sid, len(entries), where)})
         if not a.party:
             for e in empty:
-                report["seams"].append({"id": None, "source": dict(e, **{"in": "issue"}), "warnings": [],
-                                        "violations": [{"rule": "no-block", "message":
-                                                        "issue carries no ```seam block in its body or comments"}]})
+                rivet = e.get("in") == "rivet"
+                msg = ("artifact tagged %s carries no ```seam block in its description" % a.label if rivet
+                       else "issue carries no ```seam block in its body or comments")
+                report["seams"].append({"id": None, "source": dict(e, **{"in": "rivet" if rivet else "issue"}),
+                                        "warnings": [], "violations": [{"rule": "no-block", "message": msg}]})
     except InfraError as e:
         report["errors"].append(str(e))
         report["exit"] = 2
@@ -671,13 +761,18 @@ def run(argv: list[str], out=None) -> int:
     return report["exit"]
 
 
+def _sep(src: dict) -> str:
+    """repo:ARTIFACT-ID for a rivet store, repo#N for an issue."""
+    return ":" if src.get("in") == "rivet" else "#"
+
+
 def _emit(report: dict, fmt: str, out):
     if fmt == "json":
         out.write(json.dumps(report, indent=2, sort_keys=True, default=str) + "\n")
         return
     for s in report["seams"]:
         src = s["source"]
-        where = "%s#%s" % (src["repo"], src["issue"]) if src["repo"] != "local" else src["url"]
+        where = "%s%s%s" % (src["repo"], _sep(src), src["issue"]) if src["repo"] != "local" else src["url"]
         tag = "FAIL" if s["violations"] else "WARN" if s["warnings"] else "PASS"
         out.write("%s  %s  (%s, %s)\n" % (tag, s.get("id") or "<no id>", where, src.get("in")))
         for f in s["violations"]:
@@ -733,11 +828,35 @@ WIT = "/// api\npackage acme:api@0.2.0;\n\ninterface controller {\n  step: func(
 WIRE = "pub const VERSION: u8 = 2;\npub const LEN: usize = 81;\n"
 
 
-def _world(d: str, body: str, *, comments=None, labels=("seam",), files=None, fail=(), extra_issues=()):
+def _store(*arts: tuple) -> str:
+    """A rivet artifact file; each (id, tags, description) is one requirement."""
+    out = "artifacts:\n"
+    for aid, tags, desc in arts:
+        out += ("  - id: %s\n    type: requirement\n    title: \"%s\"\n    status: approved\n"
+                "    category: interface\n    tags: [%s]\n    description: |\n" % (aid, aid, ", ".join(tags)))
+        out += "".join("      " + line for line in desc.splitlines(True))
+    return out
+
+
+def _seam_store(text: str = GOOD) -> str:
+    return _store(("REQ-SEAM-EXAMPLE", ["seam"], "The provider's side of the seam.\n\n```seam\n%s```\n" % text))
+
+
+def _world(d: str, body: str = "", *, comments=None, labels=("seam",), files=None, fail=(), extra_issues=(),
+           store=None):
     os.makedirs(d, exist_ok=True)
     for name, text in (("api.wit", WIT), ("wire.rs", WIRE)):
         with open(os.path.join(d, name), "w", encoding="utf-8") as f:
             f.write(text)
+    if store is not None:
+        with open(os.path.join(d, "seams.yaml"), "w", encoding="utf-8") as f:
+            f.write(store)
+        with open(os.path.join(d, "stores.txt"), "w", encoding="utf-8") as f:
+            f.write("# the store list\nacme/provider\n")
+        if files is None:
+            files = {"acme/provider": {"wit/api.wit": "api.wit", "src/wire.rs": "wire.rs",
+                                       "scripts/one-exporter.sh": None, STORE_PATH: "seams.yaml"},
+                     "acme/consumer": {"tools/check-pin.sh": None}}
     world = {
         "issues": [{"repo": "acme/consumer", "number": 1, "labels": list(labels), "body": body,
                     "comments": comments or []}] + list(extra_issues),
@@ -760,6 +879,14 @@ def _sub(old: str, new: str, text: str = GOOD) -> str:
 
 def _block(text: str) -> str:
     return "Contract below.\n\n```seam\n%s```\n" % text
+
+
+def _transport(d: str, kw: dict) -> list:
+    """A world with a store runs the default (rivet) transport on its own store
+    list; every other world is the legacy issue transport."""
+    if kw.get("store") is not None:
+        return ["--stores", os.path.join(d, "stores.txt")]
+    return ["--transport", "issues"]
 
 
 def _stub_github(routes: dict):
@@ -885,6 +1012,17 @@ def self_test() -> int:
         ("infra: search fails", {"body": _block(GOOD), "fail": ["search"]}, now, 2),
         ("infra: provider repo unreadable", {"body": _block(GOOD), "files": {
             "acme/consumer": {"tools/check-pin.sh": None}}}, now, 2),
+        # The rivet transport, the default: the provider's rivet store holds the block.
+        ("positive: rivet store with a valid block", {"store": _seam_store()}, now, 0),
+        ("interface-version: rivet store block drifts from the provider file",
+         {"store": _seam_store(_sub('version: "0.2.0"', 'version: "0.1.0"'))}, now, 1),
+        ("no-seams: rivet store with zero seam blocks",
+         {"store": _store(("REQ-OTHER", ["gate"], "A requirement with no seam in it.\n"))}, now, 1),
+        ("no-block: rivet artifact tagged seam without a block",
+         {"store": _store(("REQ-SEAM-EMPTY", ["seam"], "Prose only.\n"))}, now, 1),
+        ("infra: rivet store listed but missing", {"store": _seam_store(), "files": {
+            "acme/provider": {"wit/api.wit": "api.wit"}, "acme/consumer": {}}}, now, 2),
+        ("infra: rivet store is not an artifact file", {"store": "- just\n- a list\n"}, now, 2),
     ]
 
     failures = 0
@@ -892,7 +1030,7 @@ def self_test() -> int:
         for n, (name, kw, extra, want) in enumerate(cases):
             d = _world(os.path.join(tmp, "w%d" % n), **kw)
             buf = io.StringIO()
-            got = run(["--fixtures", d, "--format", "json"] + extra, out=buf)
+            got = run(["--fixtures", d, "--format", "json"] + _transport(d, kw) + extra, out=buf)
             ok = got == want
             fired = sorted({f["rule"] for s in json.loads(buf.getvalue())["seams"]
                             for f in s["violations"] + s["warnings"]})
@@ -922,7 +1060,8 @@ def self_test() -> int:
 
         # JSON output carries the schema and the exit code (warte reads it).
         buf = io.StringIO()
-        run(["--fixtures", _world(os.path.join(tmp, "js"), _block(GOOD)), "--format", "json"] + now, out=buf)
+        run(["--fixtures", _world(os.path.join(tmp, "js"), _block(GOOD)), "--format", "json",
+             "--transport", "issues"] + now, out=buf)
         j = json.loads(buf.getvalue())
         ok = j.get("schema") == SCHEMA and j.get("exit") == 0 and j["seams"][0]["id"] == "provider-consumer/example"
         failures += not ok
@@ -964,16 +1103,40 @@ def self_test() -> int:
         ("http: interface file 500", dict(ok_routes, **{"/repos/acme/provider/contents/wit/api.wit": (
             500, {}, "{}")}), 2),
     ]
+    store_route = "/repos/acme/provider/contents/" + STORE_PATH
+
+    def rivet_http_cases():
+        routes = dict(ok_routes, **{store_route: (200, {}, _seam_store())})
+        routes = dict([(store_route, routes.pop(store_route))] + list(routes.items()))
+        return [
+            ("http: rivet store read over the contents API", routes, 0),
+            ("http: rivet store 404", dict(routes, **{store_route: (404, {}, '{"message":"Not Found"}')}), 2),
+            ("http: rivet store 500", dict(routes, **{store_route: (500, {}, "{}")}), 2),
+        ]
+
     modes = ["urllib"] + (["curl"] if shutil.which("curl") else [])
     for mode in modes:
         for name, routes, want in http_cases:
             srv = _stub_github(routes)
             api = "http://127.0.0.1:%d" % srv.server_address[1]
-            got = run(["--api", api, "--http", mode] + now, out=io.StringIO())
+            got = run(["--api", api, "--http", mode, "--transport", "issues"] + now, out=io.StringIO())
             srv.shutdown()
             failures += got != want
             print("%s  %-62s exit %d (want %d)" % ("ok  " if got == want else "FAIL", "%s [%s]" % (name, mode),
                                                    got, want))
+        # The rivet transport over the contents API: the store, then the interface files.
+        with tempfile.TemporaryDirectory() as tmp:
+            stores = os.path.join(tmp, "stores.txt")
+            with open(stores, "w", encoding="utf-8") as f:
+                f.write("acme/provider\n")
+            for name, routes, want in rivet_http_cases():
+                srv = _stub_github(routes)
+                api = "http://127.0.0.1:%d" % srv.server_address[1]
+                got = run(["--api", api, "--http", mode, "--stores", stores] + now, out=io.StringIO())
+                srv.shutdown()
+                failures += got != want
+                print("%s  %-62s exit %d (want %d)" % ("ok  " if got == want else "FAIL",
+                                                       "%s [%s]" % (name, mode), got, want))
 
     # The token never leaves for a non-GitHub host.
     tok = resolve_token("http://127.0.0.1:1", {"GITHUB_TOKEN": "secret"})

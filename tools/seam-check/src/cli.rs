@@ -4,13 +4,14 @@
 
 use crate::check::{run_args, Args, Fail};
 use crate::pyval::Crash;
-use crate::transport::{resolve_token, Fixtures, GitHub, Source, GITHUB_API};
+use crate::transport::{resolve_token, Fixtures, GitHub, Rivet, Source, GITHUB_API};
 
 pub const USAGE: &str = "usage: seam-check.py [-h] [--org ORG] [--label LABEL] [--issue OWNER/REPO#N]
                      [--block FILE] [--party OWNER/REPO] [--fixtures DIR]
                      [--api API] [--http {auto,curl,urllib}]
                      [--format {text,json}] [--stale-days STALE_DAYS]
                      [--strict] [--now NOW] [--self-test]
+                     [--transport {rivet,issues}] [--stores FILE]
 ";
 
 /// argparse's help at 80 columns (Python 3.14).
@@ -19,6 +20,7 @@ pub const HELP: &str = "usage: seam-check.py [-h] [--org ORG] [--label LABEL] [-
                      [--api API] [--http {auto,curl,urllib}]
                      [--format {text,json}] [--stale-days STALE_DAYS]
                      [--strict] [--now NOW] [--self-test]
+                     [--transport {rivet,issues}] [--stores FILE]
 
 Check seam contract blocks.
 
@@ -37,12 +39,16 @@ options:
   --strict              warnings fail too
   --now NOW             YYYY-MM-DD (default: today, UTC)
   --self-test
+  --transport {rivet,issues}
+  --stores FILE
 ";
 
-const VALUED: [&str; 11] = [
-    "--org", "--label", "--issue", "--block", "--party", "--fixtures", "--api", "--http", "--format", "--stale-days", "--now",
-];
 const FLAGS: [&str; 3] = ["--strict", "--self-test", "--help"];
+/// argparse's own order (add_argument order), for an ambiguous-prefix message.
+const ORDER: [&str; 16] = [
+    "--help", "--org", "--label", "--issue", "--block", "--party", "--fixtures", "--api", "--http", "--format",
+    "--stale-days", "--strict", "--now", "--self-test", "--transport", "--stores",
+];
 
 pub enum Parsed {
     Run(Args, bool),
@@ -83,7 +89,7 @@ fn negative_number(s: &str) -> bool {
 }
 
 fn all_options() -> Vec<&'static str> {
-    VALUED.iter().chain(FLAGS.iter()).copied().collect()
+    ORDER.to_vec()
 }
 
 /// argparse `_parse_optional`: Some(option, explicit value) when `arg` is an
@@ -150,6 +156,8 @@ pub fn parse(argv: &[String]) -> Parsed {
         stale_days: 30,
         strict: false,
         now: None,
+        transport: "rivet".into(),
+        stores: None,
     };
     let mut self_test = false;
     let mut unknown: Vec<String> = vec![];
@@ -224,6 +232,13 @@ pub fn parse(argv: &[String]) -> Parsed {
                 }
                 a.format = value
             }
+            "--transport" => {
+                if !["rivet", "issues"].contains(&value.as_str()) {
+                    return Parsed::Error(format!("argument --transport: invalid choice: '{}'", value));
+                }
+                a.transport = value
+            }
+            "--stores" => a.stores = Some(value),
             "--stale-days" => match py_int(&value) {
                 Some(n) => a.stale_days = n,
                 None => return Parsed::Error(format!("argument --stale-days: invalid int value: '{}'", value)),
@@ -253,14 +268,18 @@ pub fn run(argv: &[String], out: &mut String) -> Result<i32, Crash> {
         Parsed::Run(a, false) => {
             let fixtures = a.fixtures.clone();
             let (api, http) = (a.api.clone(), a.http.clone());
+            let (rivet, stores) = (a.transport == "rivet", a.stores.clone());
             let mut make = move || -> Result<Box<dyn Source>, Fail> {
-                match &fixtures {
-                    Some(d) => Ok(Box::new(Fixtures::new(d)?)),
+                let base: Box<dyn Source> = match &fixtures {
+                    Some(d) => Box::new(Fixtures::new(d)?),
                     None => {
                         let env = |k: &str| std::env::var(k).ok();
-                        Ok(Box::new(GitHub::new(&api, resolve_token(&api, &env), &http)))
+                        Box::new(GitHub::new(&api, resolve_token(&api, &env), &http))
                     }
-                }
+                };
+                // The default transport reads the providers' rivet stores
+                // through `base`; `--transport issues` is the legacy path.
+                Ok(if rivet { Box::new(Rivet::new(base, stores.clone())) } else { base })
             };
             run_args(&a, out, &mut make)
         }

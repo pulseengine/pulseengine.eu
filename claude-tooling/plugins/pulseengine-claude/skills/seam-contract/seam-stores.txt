@@ -1,0 +1,7 @@
+# The rivet seam stores seam-check reads by default (--transport rivet).
+#
+# One line per provider repo: OWNER/REPO, then optionally the path of the rivet
+# artifact file that holds its seam artifacts (default: artifacts/seams.yaml).
+# A provider adds its line in the same change that creates its store. A listed
+# store that is missing is exit 2, never a pass; a provider not listed here is
+# not discovered.

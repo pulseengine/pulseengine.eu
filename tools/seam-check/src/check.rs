@@ -181,6 +181,16 @@ fn from_yaml(v: rivet_yaml::Value) -> Result<V, String> {
     })
 }
 
+/// Any YAML text as a value, with the same strictness as a block (a seam
+/// store is read with it); Err carries the parser's words.
+pub fn parse_yaml(text: &str) -> Result<V, String> {
+    match rivet_yaml::from_str::<Option<rivet_yaml::Value>>(text) {
+        Ok(Some(v)) => from_yaml(v),
+        Ok(None) => Ok(V::None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// `parse_block`: (data, error); data is None when the block is not a mapping.
 pub fn parse_block(text: &str) -> Result<V, String> {
     let parsed: Result<Option<rivet_yaml::Value>, _> = rivet_yaml::from_str(text);
@@ -587,7 +597,7 @@ pub fn collect(issues: &[V]) -> Result<(Vec<(String, V)>, Vec<V>), Crash> {
             (V::s("repo"), repo.clone()),
             (V::s("issue"), number.clone()),
             (V::s("url"), url.clone()),
-            (V::s("in"), V::s("body")),
+            (V::s("in"), i.get("in").cloned().unwrap_or(V::s("body"))),
         ]);
         let mut texts = text::blocks_in(&body_text(i.get("body"))?);
         if texts.is_empty() {
@@ -614,17 +624,31 @@ pub fn collect(issues: &[V]) -> Result<(Vec<(String, V)>, Vec<V>), Crash> {
             }
         }
         if texts.is_empty() {
-            empty.push(V::Dict(vec![
+            let mut e = V::Dict(vec![
                 (V::s("repo"), repo.clone()),
                 (V::s("issue"), number.clone()),
                 (V::s("url"), url.clone()),
-            ]));
+            ]);
+            if is_rivet(i) {
+                e.set("in", V::s("rivet"));
+            }
+            empty.push(e);
         }
         for t in texts {
             blocks.push((t, src.clone()));
         }
     }
     Ok((blocks, empty))
+}
+
+/// `x.get("in") == "rivet"`: a record or source from a rivet store.
+fn is_rivet(x: &V) -> bool {
+    x.get("in").and_then(|v| v.as_str()) == Some("rivet")
+}
+
+/// `_sep`: repo:ARTIFACT-ID for a rivet store, repo#N for an issue.
+fn sep(src: &V) -> &'static str {
+    if is_rivet(src) { ":" } else { "#" }
 }
 
 pub struct Args {
@@ -640,6 +664,8 @@ pub struct Args {
     pub stale_days: i128,
     pub strict: bool,
     pub now: Option<String>,
+    pub transport: String,
+    pub stores: Option<String>,
 }
 
 fn finding(rule: &str, msg: &str) -> V {
@@ -793,8 +819,9 @@ pub fn check(a: &Args, now: Date, report: &mut V, make_src: &mut dyn FnMut() -> 
             .map(|i| {
                 let s = list[*i].get("source").cloned().unwrap_or(V::None);
                 format!(
-                    "{}#{}",
+                    "{}{}{}",
                     py_str(s.get("repo").unwrap_or(&V::None)),
+                    sep(&s),
                     py_str(s.get("issue").unwrap_or(&V::None))
                 )
             })
@@ -809,16 +836,19 @@ pub fn check(a: &Args, now: Date, report: &mut V, make_src: &mut dyn FnMut() -> 
     }
     if a.party.is_empty() {
         for e in empty {
+            let rivet = is_rivet(&e);
+            let msg = if rivet {
+                format!("artifact tagged {} carries no ```seam block in its description", a.label)
+            } else {
+                "issue carries no ```seam block in its body or comments".to_string()
+            };
             let mut s = e.clone();
-            s.set("in", V::s("issue"));
+            s.set("in", V::s(if rivet { "rivet" } else { "issue" }));
             let entry = V::Dict(vec![
                 (V::s("id"), V::None),
                 (V::s("source"), s),
                 (V::s("warnings"), V::List(vec![])),
-                (
-                    V::s("violations"),
-                    V::List(vec![finding("no-block", "issue carries no ```seam block in its body or comments")]),
-                ),
+                (V::s("violations"), V::List(vec![finding("no-block", &msg)])),
             ]);
             push(report.get_mut("seams").unwrap_or(&mut V::None), entry);
         }
@@ -904,7 +934,7 @@ pub fn emit(report: &V, fmt: &str, out: &mut String) {
         let src = s.get("source").cloned().unwrap_or(V::None);
         let repo = src.get("repo").cloned().unwrap_or(V::None);
         let at = if repo.as_str() != Some("local") {
-            format!("{}#{}", py_str(&repo), py_str(src.get("issue").unwrap_or(&V::None)))
+            format!("{}{}{}", py_str(&repo), sep(&src), py_str(src.get("issue").unwrap_or(&V::None)))
         } else {
             py_str(src.get("url").unwrap_or(&V::None))
         };

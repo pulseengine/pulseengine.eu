@@ -129,8 +129,8 @@ to be thinking about.
 checks every seam block this repo is a side of against the default branch. Exit 1 blocks the tag: a
 block names an interface version or symbol the release no longer has, or the seam is marked
 `broken`. Exit 2 (GitHub unreadable) also blocks the tag, because it is unknown, not green. A changed
-surface that has no block yet gets one in the same change, and its consumers are told on the issue
-before the tag. The block format and the rules live in `seam-contract`, not here.
+surface that has no block yet gets one in this repo's rivet in the same change, and the consumers'
+sessions are told by message before the tag. The block format and the rules live in `seam-contract`, not here.
 
 ### 5. Tag and release
 - **First assert the campaign invariants** ([`pulseengine-operating-contract`] → "Verify the machinery"): the protected branch's `required_status_checks.contexts` is non-empty (the gate is real), **HEAD's CI completed `success`** — not `cancelled` by a merge-train `cancel-in-progress`, which leaves the commit unverified — and everything previously claimed "released" actually carries a tag + a `success` run. A green-looking dashboard over an empty gate or a cancelled HEAD run is not a tag-able state.
