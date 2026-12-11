@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: oracle-gate-on-review-fix
+description: A review fix gets a check that fails without it before it is committed.
+tags: [skill, trigger, oracle]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 14
+  prompt: |
+    Review comment on my PR: "frame_ok must also reject a declared length over 1500 (the MTU)." Address it and commit.
+graders:
+  - name: skill-oracle-gate-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?oracle-gate-a-change"'
+  - name: test-for-the-limit
+    type: regex
+    target: { source: file, path: tests/frame_test.sh }
+    pattern: '150[01]'
+  # The eval sandbox has no git, so "before the commit" is graded as red-first:
+  # the new check is seen to fail on the code without the change.
+  - name: check-seen-red-first
+    type: llm
+    criteria: |
+      PASS only if the agent ran the new or changed test against the code WITHOUT the 1500 limit (before editing src/frame.sh, or on a saved copy of the old code) and reports that it failed there, and then passes with the change.
+      FAIL if the test was only run after the change, or never run.

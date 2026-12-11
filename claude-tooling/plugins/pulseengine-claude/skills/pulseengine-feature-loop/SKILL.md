@@ -1,20 +1,22 @@
 ---
 name: pulseengine-feature-loop
-description: Use for a feature end-to-end on a PulseEngine project that touches more than one file ("implement a feature", "add a new requirement", "ship it with traceability").
+description: Use when you start a code change in a repo that has rivet.yaml (fixing an issue or bug, a review comment, new behaviour, a refactor in scope), not only for a "feature". It ties the change to a rivet requirement and a verifying test before the PR; a change across layers runs the full loop.
 metadata:
   author: pulseengine.eu
-  version: "0.7.3"
+  version: "0.8.0"
 ---
 
 # PulseEngine feature loop
 
-**When to use:** feature work on a PulseEngine project (rivet, spar, witness, sigil, meld, loom, synth, wohl, kiln) that touches more than a single file, such as "implement a feature", "add a new requirement", "write a new pass" or "do this properly with traceability", or whenever the user authorizes such work. It runs the full AADL, WIT, typed traceability, oracle-gated code, MC/DC, attestation and verify loop.
+**When to use:** at the start of any code change in a repo that has `rivet.yaml`: fixing an issue or a bug, addressing a review comment, adding behaviour, or a refactor that is in scope, as well as "implement a feature", "add a new requirement" or "write a new pass". Real sessions rarely say "feature"; they start from an issue number or "fix X in repo Y", and those are the same loop. Every such change gets the short form below; a change that crosses layers runs the full AADL, WIT, typed traceability, oracle-gated code, MC/DC, attestation and verify loop.
+
+**The short form (every code change in a rivet repo):** find the requirement the change serves (`rivet list`, `rivet get`), or add one; link the test that checks the change to it (`verifies`, a `rivet: verifies REQ-…` marker); run `rivet validate`; cite the requirement in the commit trailer and the PR body. Then gate the change itself through [`oracle-gate-a-change`]. A PR that touches code and cites no requirement is the gap this closes.
 
 ## When this fires
 
 End-to-end feature work on a PulseEngine project where the methodology actually composes: spar (AADL architecture) → rivet (typed traceability) → code (agent-written, oracle-gated) → witness (MC/DC on Wasm) → sigil (signed attestation) → smithy (clean-room verify). This is the "MBSE is mandatory infrastructure for AI-authored safety code" claim made concrete.
 
-Use this when the feature touches more than one layer of the stack. Single-file refactors don't need the full loop; reach for [`oracle-gate-a-change`] alone. Whether to refactor before or during a feature, and how, is [`refactor-decision`]'s call; it checks its own scope first (not in pulseengine/rivet or pulseengine/spar before 2027-02-01).
+Run the full loop below when the change touches more than one layer of the stack. A bug fix, review fix or single-file refactor runs the short form above, not the full loop; it still gets a requirement and a test linked to it. Whether to refactor before or during a feature, and how, is [`refactor-decision`]'s call; it checks its own scope first (not in pulseengine/rivet or pulseengine/spar before 2027-02-01).
 
 ## Standing practice across every step
 

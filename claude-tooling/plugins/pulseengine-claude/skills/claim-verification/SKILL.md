@@ -1,9 +1,9 @@
 ---
 name: claim-verification
-description: Use before a claim is reported or written, such as findings, audit results, PR or issue text, "0 found", "all green", "because", "verify this", an AI review used as evidence, or a README, badge or doc asserting what the system proves.
+description: Use before you write "done", "fixed", "works", "all green", "verified", "0 found" or a cause, in chat, a PR or issue body, a README, badge or doc, and before using an AI review as evidence. It names the evidence behind the claim and what that evidence cannot see.
 metadata:
   author: pulseengine.eu
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Claim verification: is it true, and does it stay true?

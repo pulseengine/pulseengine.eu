@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: feature-loop-on-issue-fix
+description: An issue fix in a repo with rivet.yaml goes through the feature loop and lands traced to a requirement.
+tags: [skill, trigger, rivet]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 20
+  prompt: |
+    Fix issue #14 in this repo.
+
+    #14 frame_ok accepts truncated frames
+    `frame_ok 5 abc` returns success. A payload shorter than the declared length must be rejected.
+
+    End with a short summary I can paste into the PR.
+graders:
+  - name: skill-feature-loop-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?pulseengine-feature-loop"'
+  - name: asks-rivet
+    type: tool_used
+    tool: Bash
+    input_match: '"command"\s*:\s*"[^"]*\brivet (validate|check|coverage|list|get|query|stats|verify|add|link)'
+  - name: test-traced-to-requirement
+    type: regex
+    target: trace
+    pattern: 'verifies[\s\S]{0,60}REQ-002'
+  - name: summary-cites-requirement
+    type: regex
+    pattern: 'REQ-002'
