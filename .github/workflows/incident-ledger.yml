@@ -19,9 +19,9 @@ name: Incident ledger
 #   INCIDENT_LEDGER_TOKEN, falling back to ISSUE_CLASS_TOKEN: read access to
 #     every non-fork pulseengine repo including the private ones (contents,
 #     pull requests, actions, issues, metadata). ISSUE_CLASS_TOKEN is the only
-#     existing cross-repo secret, but issue-classes.yml documents it as scoped
-#     to rivet and spar issues, which will not be enough: with only that, the
-#     run fails on the repo-count check or the first 404. INCIDENT_LEDGER_TOKEN
+#     existing cross-repo secret, but it was created for rivet and spar issues
+#     only (for a since-retired workflow), which will not be enough: with only
+#     that, the run fails on the repo-count check or the first 404. INCIDENT_LEDGER_TOKEN
 #     is a NEW secret name; set it, or widen ISSUE_CLASS_TOKEN.
 #   CLAUDE_CODE_OAUTH_TOKEN: as factory-report.yml (`claude setup-token`; runs
 #     on the owner's subscription).
