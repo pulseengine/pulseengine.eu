@@ -71,7 +71,7 @@ tools = ["spar", "rivet"]
 [[factory]]
 kind = "compose and compile"
 title = "Build it"
-text = "Fuse components into one module, optimize it, transcode it toward ARM or RISC-V, and run it in an interpreter and runtime. loom keeps an optimized function only when a solver-backed check shows it equivalent within loom's model, or its trust ledger lists the reason (in v1.6.0, only for functions up to 2000 instructions)."
+text = "Fuse components into one module, optimize it, transcode it toward ARM or RISC-V, and run it in an interpreter and runtime. loom keeps an optimized function only when a solver-backed check shows it equivalent within loom's model, or its trust ledger lists the reason. A function too large to check is reverted, not kept."
 stage = "build"
 tools = ["meld", "loom", "synth", "kiln"]
 
