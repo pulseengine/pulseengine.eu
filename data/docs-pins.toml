@@ -18,5 +18,5 @@
 
 [[pin]]
 repo = "loom"
-tag = "v1.6.0"
-inventory_sha256 = "6c6e41d671cb44bc6b260e103337e174b1382fdf45916495de874bad2ad087af"
+tag = "v1.7.0"
+inventory_sha256 = "a6c93585bfe7c4aeeaf8c789b4722a09f502f227e13e655957b975b2ffa7fef3"
