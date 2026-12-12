@@ -5,3 +5,4 @@
 # A provider adds its line in the same change that creates its store. A listed
 # store that is missing is exit 2, never a pass; a provider not listed here is
 # not discovered.
+pulseengine/ordeal
