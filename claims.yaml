@@ -1623,6 +1623,15 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
         min: 1
 
+  - id: CORE-DECISIONS-ASYNC-CARDS
+    doc: claude-tooling/plugins/pulseengine-claude/core/pulseengine-core.md
+    text: "**Owner decisions go to warte as `factory-notice` decision cards, never as a chat option dialogue.**"
+    evidence:
+      - kind: count-min
+        pattern: 'Use for every owner decision, attended or not'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+
   # ── port-with-equivalence skill (owner, 2026-11-19) ─────────────────────────
   - id: SKILL-PORT-WITH-EQUIVALENCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/port-with-equivalence/SKILL.md
