@@ -1,9 +1,9 @@
 ---
 name: factory-notice
-description: Use when an unattended agent hits a blocker, a fork it would ask about, something shipped or the end of a session that the owner must know about ("notify me", "ask me later"). Posts a notice and does not wait.
+description: Use for every owner decision, attended or not (a fork you would ask about, a blocker, something shipped, the end of a session), instead of a chat option dialogue ("notify me", "ask me later"). Posts a warte card and does not wait.
 metadata:
   author: pulseengine.eu
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Factory notice: tell the owner what happened and where he must act
@@ -109,9 +109,9 @@ you recommend and why, what waits on it, and whether it can be undone.
 
 **Argue against your own recommendation.** `recommended_why` also states the
 strongest case against the recommended option and what would prove the
-recommendation wrong. The same holds for an option dialogue asked in a live
-session: the recommended option's description carries an "Against:" and a
-"Wrong if:". An AI-written list with a "Recommended" label invites agreement
+recommendation wrong. Live sessions post the same card instead of asking an option dialogue,
+which would block the agent until the owner answers (owner, 2026-12-12); the
+recommended option still carries an "Against:" and a "Wrong if:". An AI-written list with a "Recommended" label invites agreement
 without reading; the counter-case gives the owner an argument to weigh. The
 owner picked the recommended option in 8 of 10 dialogues in one session on
 2026-12-03, which is what prompted the rule. Write the counter-case you would
