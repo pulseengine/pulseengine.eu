@@ -2,12 +2,11 @@
 
 Always-on behavioral contract for any model doing PulseEngine work. The skills
 describe *what* to do; this describes *how* to behave while doing it. Capable,
-agentic models (Claude Fable 5 and successors) infer intent and will "helpfully"
-deviate unless the boundary is explicit — these blocks are that boundary, and
-they encode the discipline the methodology already depends on: claims tied to
-evidence, gates that are not negotiable. Grounded in Anthropic's *Prompting
-Claude Fable 5* guide (platform.claude.com/docs/.../prompting-claude-fable-5);
-keep this lean — over-prescription degrades capable models.
+agentic models infer intent and will "helpfully" deviate unless the boundary is
+explicit — these blocks are that boundary, and they encode the discipline the
+methodology already depends on: claims tied to evidence, gates that are not
+negotiable. Grounded in Anthropic's prompting guidance for agentic models; keep
+this lean — over-prescription degrades capable models.
 
 ## Ground every progress claim in a tool result
 Before reporting progress, audit each claim against a tool result from this
@@ -228,8 +227,8 @@ binary wins** — and the disagreement is a finding worth filing, not a detail t
 Auditability here comes from tool results, rivet artifacts, proofs, and signed
 evidence — not a prose recap of the model's own thinking. Don't instruct a skill
 (or yourself) to echo/transcribe/"show your reasoning" as response text: it's
-weaker evidence and trips Fable's `reasoning_extraction` safeguard, silently
-downgrading the model to Opus 4.8 mid-task. State conclusions and cite evidence.
+weaker evidence and trips the `reasoning_extraction` safeguard, which can decline
+the turn or silently hand it to a fallback model. State conclusions and cite evidence.
 When reasoning *visibility* is genuinely needed, route it through the
 adaptive-thinking `thinking` blocks and the rivet/proof/signed artifacts — that
 is the sanctioned channel; never reintroduce "explain your verification in the
@@ -261,12 +260,13 @@ skill is in exactly one class.)
   skill to a low-effort biddable model or you get weak triage and scoping.
 - **Explorers** — `proof-synthesis`, `stpa-audit`, `traceability-audit`,
   `pulseengine-feature-loop`, `claim-verification` (Part 2), `bootstrap-verification`.
-  Reward depth and initiative; grant scope and **higher effort**, prefer the most
-  capable model available, and delegate independent subtasks to subagents. On a
-  long-running explorer, establish a self-check interval and verify with
-  fresh-context subagents — both against the spec **and** the campaign machinery
-  (the invariants above), which artifact-scoped review misses — exactly
-  [`claim-verification`] Part 2.
+  Reward depth and initiative; grant scope and **higher effort**, on the top tier
+  [`delegate-by-cost`] allows without a per-case approval. Delegate a subtask
+  when it is independent, big enough to repay a subagent's start-up reading, and
+  has a cheap check; do the rest yourself. On a long-running explorer, run the
+  campaign-machinery invariants above in a fresh context before every tag and at
+  least every ~2 releases; artifact-scoped review misses them. Consequential
+  claims go cold to [`claim-verification`] Part 2.
 - **Cross-cutting / standing practice** — `oracle-gate-a-change`,
   `report-tool-friction`, `capture-session-learnings`,
   `delegate-by-cost`, `factory-notice`, `refactor-decision`. Not a task you "run" as

@@ -2723,7 +2723,7 @@ claims:
       - kind: verbatim
         text: "| `opus` | $4 | $0.20 | $20 |"
       - kind: verbatim
-        text: "**At the top rung, one attempt, then stop and ask the user**"
+        text: "**At the top rung, one attempt, then stop and post a `needs-decision` card** through"
       - kind: verbatim
         text: "**Escalate one rung at a time**"
       - kind: count-max

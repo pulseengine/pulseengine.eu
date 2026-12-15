@@ -52,7 +52,7 @@ Carry the whole sequence autonomously — that's the point. Stop only at the nam
 - Open PRs that don't exist yet. Use branch names + PR titles per the project's convention (check the project memory for spar / synth / wohl style).
 
 ### 2. Drive PRs to green
-- Dispatch reviewer subagents (multi-persona or specialized). Use `isolation: "worktree"` for parallelism without contention.
+- A PR whose change has had no cold review yet gets one reviewer subagent ([`claim-verification`] Part 2), not a persona panel. Use `isolation: "worktree"` for parallelism without contention.
 - For each finding from a reviewer: fix in the PR, push, wait for CI, repeat. Apply [`claim-verification`] to non-trivial findings before claiming them resolved.
 - Watch CI status (`gh pr checks`, `gh run watch`). Re-run flaky checks; investigate genuine failures.
 - Rebase / merge main into the PR branch when needed.
@@ -134,7 +134,7 @@ sessions are told by message before the tag. The block format and the rules live
 
 ### 5. Tag and release
 - **First assert the campaign invariants** ([`pulseengine-operating-contract`] → "Verify the machinery"): the protected branch's `required_status_checks.contexts` is non-empty (the gate is real), **HEAD's CI completed `success`** — not `cancelled` by a merge-train `cancel-in-progress`, which leaves the commit unverified — and everything previously claimed "released" actually carries a tag + a `success` run. A green-looking dashboard over an empty gate or a cancelled HEAD run is not a tag-able state.
-- Once the queue is empty, main is green, **and the traceability gate (step 4) and the independence gate (step 4b) pass**, **PAUSE for fork**: confirm the new tag (`v0.X.Y`) and whether this is the right moment to cut, vs. holding for more. Use `AskUserQuestion` — this is a genuine decision boundary, not a routine step.
+- Once the queue is empty, main is green, **and the traceability gate (step 4) and the independence gate (step 4b) pass**, **PAUSE for fork**: confirm the new tag (`v0.X.Y`) and whether this is the right moment to cut, vs. holding for more. Post it as a `needs-decision` card through [`factory-notice`] (`"reversible": false`) and do not tag until the answer is accepted; this is a genuine decision boundary, not a routine step.
 - After confirmation: tag, push tag, watch the release workflow; the release is "verified" only once that run completes `success`.
 
 ### 5b. Mind the notes-vs-assets race
@@ -177,11 +177,10 @@ published.
 ### 8. Release tail cleanup
 - Doc updates, version bumps in dependent repos, milestone close-out, follow-up issues opened for known-deferred items.
 - **Sweep the residue this release left** with [`repo-hygiene`] — stale worktrees, squash-merged branches git can't see as merged, orphaned per-agent build caches, and the issue board (close what shipped on this tag). A release tick is exactly when the worktree/branch set is unambiguous; run the sweep here so residue doesn't compound into the next campaign.
-- This is where most teams quit too early. Don't.
 
 ## Forks where you stop and ask
 
-These are non-routine and consequential — `AskUserQuestion` here, don't decide silently:
+These are non-routine and consequential. Post each as a `needs-decision` card through [`factory-notice`], don't decide silently, and park only the branch that waits on it:
 - **Cutting a new tag** (merge-all-and-tag vs. hold for more).
 - **Breaking-API or version-scheme changes** (semver bump direction, deprecations).
 - **Destructive git** (force-push to main, branch deletion of unmerged work, history rewrites).
