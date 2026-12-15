@@ -173,7 +173,7 @@ requirement from its verifying evidence.
 
 Any time you're about to report findings from an investigation, audit, code review, or analysis — *especially* when those findings include claims about behavior, state, version pins, hashes, file paths, flag names, or "everything is green / done." Also fires when reviewing another agent's deliverable: a summary describes intent, not what landed.
 
-This is the smithy ritual in PulseEngine vocabulary. The point is to catch hallucinations and over-claims before they ship.
+The point is to catch hallucinations and over-claims before they ship.
 
 ### Procedure
 

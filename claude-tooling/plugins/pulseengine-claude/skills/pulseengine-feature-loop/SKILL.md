@@ -14,7 +14,7 @@ metadata:
 
 ## When this fires
 
-End-to-end feature work on a PulseEngine project where the methodology actually composes: spar (AADL architecture) → rivet (typed traceability) → code (agent-written, oracle-gated) → witness (MC/DC on Wasm) → sigil (signed attestation) → smithy (clean-room verify). This is the "MBSE is mandatory infrastructure for AI-authored safety code" claim made concrete.
+End-to-end feature work on a PulseEngine project where the methodology actually composes: spar (AADL architecture) → rivet (typed traceability) → code (agent-written, oracle-gated) → witness (MC/DC on Wasm) → sigil (signed attestation) → a clean-room verify ([`claim-verification`]). This is the "MBSE is mandatory infrastructure for AI-authored safety code" claim made concrete.
 
 Run the full loop below when the change touches more than one layer of the stack. A bug fix, review fix or single-file refactor runs the short form above, not the full loop; it still gets a requirement and a test linked to it. Whether to refactor before or during a feature, and how, is [`refactor-decision`]'s call; it checks its own scope first (not in pulseengine/rivet or pulseengine/spar before 2027-02-01).
 
@@ -60,7 +60,7 @@ manifest-version = 1
 [toolchain]
 realm   = "pulseengine"
 channel = "rolling"
-layer   = "2026.08.2"
+layer   = "YYYY.MM.P"   # a current, verifying layer; never one from the retired root
 ```
 
 ```sh
@@ -87,6 +87,8 @@ varve which rivet      # which binary runs here — and which layer it came from
 > v1.0 ceremony. That is precisely why the realms file is *downloaded*, not pasted. Verified
 > empty-handed on varve v0.14.0: published assets only, fresh store, no `VARVE_TRUST_ROOT` —
 > `installed layer 2026.08.2 … verified: signature OK, 9 tool(s) match their signed digests`.
+> That layer's signing root has since been retired, so this is a historical measurement; see
+> [`pulseengine-toolchain`] before pinning or citing a layer.
 
 ### 1. Start in spar — model the architecture
 
@@ -223,7 +225,7 @@ If the feature lands a new build artifact or a new build-stage:
 
 Per [`claim-verification`]:
 - Write the feature's claims as discrete falsifiable claims.
-- Spawn smithy (or equivalent subagent) cold — no inherited framing.
+- Spawn a fresh-context reviewer subagent (not a fork) cold — no inherited framing.
 - Reconcile.
 
 ### 8. Land via release-execution

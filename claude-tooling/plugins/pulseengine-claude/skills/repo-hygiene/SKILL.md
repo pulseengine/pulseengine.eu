@@ -63,8 +63,8 @@ Three gates before removing one:
 - **Untracked work is the bigger loss than unpushed commits.** `git -C <wt>
   status --short` must be empty **including `??` lines** — an agent that yields
   mid-task leaves modified + untracked files that `--force` deletes silently,
-  with no reflog to recover. Commit or stash in place; never `--force` past a
-  dirty tree. (Also `git -C <wt> log <base>..HEAD` for committed-but-unpushed.)
+  with no reflog to recover. Commit in place (never `git stash` in a worktree:
+  the stash stack is shared); never `--force` past a dirty tree. (Also `git -C <wt> log <base>..HEAD` for committed-but-unpushed.)
 - **A live process may be rooted in it.** `lsof +D <path> | head` — a background
   build or bench running from the worktree dies when you remove it.
 - **Locked worktrees refuse removal.** Agent worktrees are often locked; `git

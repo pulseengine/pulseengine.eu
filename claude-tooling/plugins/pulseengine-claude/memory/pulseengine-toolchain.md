@@ -27,7 +27,7 @@ Map of the PulseEngine tools. Each lives in its own sibling checkout, `<workspac
 
 **kiln** — interpreter and runtime (not just a runtime, not AOT). Companion to synth.
 
-**smithy** — clean-room verifier *agent* (not a CLI). The pattern: spawn smithy (or equivalent subagent) with only the claims, no prior context, to confirm/refute/cannot-verify findings. The procedure lives in the `claim-verification` skill.
+**smithy** — infrastructure (see [[pulseengine-repo-taxonomy]]), not a CLI and not a spawnable agent. A clean-room verifier is a fresh-context subagent given only the claims; the procedure lives in the `claim-verification` skill.
 
 **wohl** — application of the stack to a wireless field-sensor product (STM32G0 + door contact, CCSDS payload, sub-GHz radio, Matter Bridge at the hub but never native Matter at sensors).
 
@@ -100,7 +100,7 @@ reproducible rather than remembered. Tracked as pulseengine.eu#183.
 
 ## How they compose
 
-The procedure for composing these tools end-to-end (spar → WIT → rivet → code → witness → sigil → smithy) lives in the **`pulseengine-feature-loop` skill** shipped with this plugin, not here. This memory is the directory; the skill is the recipe.
+The procedure for composing these tools end-to-end (spar → WIT → rivet → code → witness → sigil → clean-room verify) lives in the **`pulseengine-feature-loop` skill** shipped with this plugin, not here. This memory is the directory; the skill is the recipe.
 
 This file is the **single roster** for the tools — other files (skills, hooks)
 should reference it, not re-enumerate. See also: [[pulseengine-philosophy]] and the

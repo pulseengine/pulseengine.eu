@@ -43,7 +43,7 @@ Report one compact table: idea, our state, evidence.
 |---|---|---|---|
 | 1 | does the nightly fuzz run a fuzzer? | present-but-not-enforced | `nightly.yml:40` |
 
-Below the table, rank the items to adopt by value per effort, and ask the owner which to act on as an option dialogue: each option with its pros, cons and your recommendation. In an unattended run post it through [`factory-notice`] and keep working on something else. Do not file issues before the owner answers.
+Below the table, rank the items to adopt by value per effort, and post the choice of which to act on as a `needs-decision` card through [`factory-notice`]: each option with its pros, cons and your recommendation. Keep working on something else. Do not file issues before the owner answers.
 
 ### 5. File one issue per approved item
 
@@ -118,4 +118,4 @@ All three were present-but-not-enforced. None was visible from inside the repo's
 - [`gate-potency`]: negative-control any check you are about to classify as enforced.
 - [`claim-verification`]: Part 2 verifies the sharpest audit claims before reporting; Part 3 turns a claim our docs make that the source contradicts into a gated claim.
 - [`issue-hunt`]: the filed issues enter the tracker pass.
-- [`factory-notice`]: carries the option dialogue when the owner is not present.
+- [`factory-notice`]: carries the decision card, attended or not.

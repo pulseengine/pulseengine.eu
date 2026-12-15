@@ -209,8 +209,9 @@ costs (`v ≈ 1`), the bar rises past one in two and the ladder is a cost trap.
    assertion, the wrong count), never the same brief again ([`proof-synthesis`]).
 8. **Escalate one rung at a time** (`haiku` → `sonnet` → `opus` → `fable`), same oracle. Raising
    `effort` on the same tier is a cheaper step than a tier jump; try it first.
-9. **At the top rung, one attempt, then stop and ask the user** with `AskUserQuestion` and concrete
-   options. Two rungs failing the same oracle is evidence about the task, not only the models.
+9. **At the top rung, one attempt, then stop and post a `needs-decision` card** through
+   [`factory-notice`] with concrete options, and carry on with independent work. Two rungs failing
+   the same oracle is evidence about the task, not only the models.
 10. **Record the class.** "X fails below sonnet" is reusable; a class that failed the ladder once
     starts at the rung that worked ([`capture-session-learnings`]).
 
