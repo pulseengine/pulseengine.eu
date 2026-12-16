@@ -14,11 +14,10 @@ name: Factory report
 # API account). Without it the run exits 0 with a "not configured" notice in
 # the job summary and does nothing. Bare mode is never used: it reads only an
 # API key and ignores the OAuth token.
-# This deliberately differs from issue-classes.yml, whose check exits 2 and goes
-# red on a missing token: that script is a gate, and a gate that cannot reach
-# its evidence must say so. This job produces a report; a skipped run publishes
-# nothing that could be misread, and a schedule that is red every month for a
-# known reason trains people to ignore red.
+# A gate that cannot reach its evidence must go red and say so. This job is not
+# a gate: it produces a report, a skipped run publishes nothing that could be
+# misread, and a schedule that is red every month for a known reason trains
+# people to ignore red.
 #
 # The PR is opened with the Actions Helper App token (ACTIONS_BOT_APP_ID /
 # ACTIONS_BOT_PRIVATE_KEY, the secrets blog-autopublish.yml already uses),
@@ -26,7 +25,7 @@ name: Factory report
 # made through the contents API, which GitHub is expected to sign; check that
 # the first report PR's commit shows Verified, since main requires it.
 #
-# ubuntu-24.04, as issue-classes.yml uses: the job installs the Claude Code
+# ubuntu-24.04: the job installs the Claude Code
 # CLI from npm, pinned to an exact version, and the self-hosted `light` pool is
 # not known to provide Node.
 # No `gh` is used anywhere; every GitHub call is REST over urllib.
