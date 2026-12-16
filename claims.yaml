@@ -1658,6 +1658,20 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
         min: 1
 
+  # ── warte's reading block on answers (seam pulseengine.eu#467) ──────────────
+  - id: FACTORY-NOTICE-READING-QUICK
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "**An answer read faster than its text takes to read prints\n   `QUICK`**"
+    evidence:
+      - kind: count-min
+        pattern: '"reading": \{'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.schema.json']
+        min: 1
+      - kind: count-min
+        pattern: 'check\("(answer: warte.s reading block is accepted|answer: an unknown field inside reading is rejected|reading: an older schema rejects the answer|reading: the same warte row is accepted once the schema knows the field, and flagged quick|reading: the re-read answer is not reported again)"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
+        min: 5
+
   # ── port-with-equivalence skill (owner, 2026-11-19) ─────────────────────────
   - id: SKILL-PORT-WITH-EQUIVALENCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/port-with-equivalence/SKILL.md

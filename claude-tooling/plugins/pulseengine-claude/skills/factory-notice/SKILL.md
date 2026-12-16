@@ -152,7 +152,10 @@ Then:
 2. **`poll` on each wake** (`python3 $N poll --flow <flow>`). An accepted answer
    prints `ACCEPTED` with the option id; act on that option. If the decision has
    changed in the meantime, the answer to the old revision is rejected and you
-   ask again; see below.
+   ask again; see below. **An answer read faster than its text takes to read prints
+   `QUICK`** (warte's `reading` block, seam #467): a reversible step goes ahead, and
+   before an irreversible one you post a revision that names that step and ask again,
+   once.
 3. **Never auto-apply the recommendation on a timeout.** No answer means no
    decision, however long it has been. A recommendation is advice to the owner,
    not a default.

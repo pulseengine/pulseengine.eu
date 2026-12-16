@@ -396,6 +396,29 @@ artifacts:
       - type: verifies
         target: REQ-ISSUE-CLASS-BRAKE-RETIRED
 
+  - id: REQ-NOTICE-READING
+    type: requirement
+    title: factory-notice accepts warte's reading block and reports a quick answer
+    description: >-
+      warte 1.6.82 (REQ-DECIDE-006) adds a reading block to each answer given on the warte page: read_at, active_s, span_s, visits, expected_s and quick. The answer schema did not allow the field, so notice.py rejected every answer from the warte page as invalid and then skipped the row for good. The schema now accepts the block (closed, typed), poll reports quick and prints QUICK, and a warte row that was rejected only for its shape is read again once the schema accepts it. The re-confirm step before an irreversible action is in the SKILL text; a mechanical gate for it (seam #467's negative control) is not part of this change.
+    status: verified
+    release: 0.81.0
+    category: interface
+    priority: must
+
+  - id: VER-NOTICE-READING
+    type: verification
+    title: claim FACTORY-NOTICE-READING-QUICK
+    description: >-
+      notice.py --self-test accepts an answer with a reading block, rejects an unknown field inside it, and replays the failure end to end: a warte row is rejected under the schema without reading, accepted with quick=true under the current schema, and not reported again. Negative control 2026-12-16: with the re-read disabled, the accept check fails (1 failure).
+    status: verified
+    release: 0.81.0
+    method: automated-test
+    test-location: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py
+    links:
+      - type: verifies
+        target: REQ-NOTICE-READING
+
   - id: REQ-NO-BUILD-ARTIFACTS
     type: requirement
     title: git tracks no build artifact
