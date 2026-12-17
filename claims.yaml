@@ -1672,6 +1672,19 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
         min: 5
 
+  - id: FACTORY-NOTICE-ACTION-LINK
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "The item's link goes in `--link`"
+    evidence:
+      - kind: count-min
+        pattern: '--link "<the run'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-max
+        pattern: '--url "<'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/**/*.md']
+        max: 0
+
   # ── port-with-equivalence skill (owner, 2026-11-19) ─────────────────────────
   - id: SKILL-PORT-WITH-EQUIVALENCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/port-with-equivalence/SKILL.md
