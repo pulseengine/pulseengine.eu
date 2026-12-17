@@ -465,6 +465,29 @@ artifacts:
       - type: verifies
         target: REQ-PLUGIN-VERSION-SKEW
 
+  - id: REQ-NOTICE-ANSWER-WAIT
+    type: requirement
+    title: factory-notice waits on warte for an answer instead of polling in a loop
+    description: >-
+      warte 1.6.84 adds `warte agent answers wait` (REQ-DECIDE-011, warte#291), which returns as soon as the owner answers one of the agent's decisions. When a session has nothing independent left, the factory-notice skill runs it as a background command and polls when it returns, so the session wakes on the answer. The wait never decides; an unanswered decision stays undecided. No notice.py change.
+    status: verified
+    release: 0.85.0
+    category: interface
+    priority: should
+
+  - id: VER-NOTICE-ANSWER-WAIT
+    type: verification
+    title: claim FACTORY-NOTICE-ANSWER-WAIT
+    description: >-
+      claim-check finds the wait command and the no-default rule in the factory-notice SKILL. Negative control 2026-12-17: with the step removed, the claim fails.
+    status: verified
+    release: 0.85.0
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-NOTICE-ANSWER-WAIT
+
   - id: REQ-NO-BUILD-ARTIFACTS
     type: requirement
     title: git tracks no build artifact

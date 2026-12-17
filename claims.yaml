@@ -1698,6 +1698,19 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/hooks/plugin-version-skew.sh']
         min: 1
 
+  - id: FACTORY-NOTICE-ANSWER-WAIT
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "wait on warte instead of ending the turn"
+    evidence:
+      - kind: count-min
+        pattern: 'warte agent answers wait --flow <flow>'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+      - kind: count-min
+        pattern: 'The wait never decides anything; rule 3 still holds.'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md']
+        min: 1
+
   # ── port-with-equivalence skill (owner, 2026-11-19) ─────────────────────────
   - id: SKILL-PORT-WITH-EQUIVALENCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/port-with-equivalence/SKILL.md

@@ -156,6 +156,13 @@ Then:
    `QUICK`** (warte's `reading` block, seam #467): a reversible step goes ahead, and
    before an irreversible one you post a revision that names that step and ask again,
    once.
+   **With nothing independent left, wait on warte instead of ending the turn**
+   (warte 1.6.84+, REQ-DECIDE-011): run `warte agent answers wait --flow <flow>
+   --timeout 600` as a background command, then `poll` when it returns. Exit 0
+   means an answer arrived (poll reads and checks it; the wait itself prints only
+   notice ids), 3 a timeout (wait again, or end the turn), 2 warte unreachable, the
+   token refused or bad arguments, 1 warte refused the wait (a third wait for one agent gets
+   429). The wait never decides anything; rule 3 still holds.
 3. **Never auto-apply the recommendation on a timeout.** No answer means no
    decision, however long it has been. A recommendation is advice to the owner,
    not a default.
@@ -386,7 +393,8 @@ corrected and a forged one is visible.
 
 ## Anti-patterns
 
-- **Waiting in a loop for an answer.** Post, move on, poll on the next wake.
+- **Waiting in a loop for an answer.** Post, move on, poll on the next wake. When
+  only the answer is left, one background `warte agent answers wait` replaces the loop.
 - **Raising a held decision with the owner outside a window**, or tagging a
   routine fork `security` to get past the queue.
 - **Taking the recommended option because nobody answered.**
