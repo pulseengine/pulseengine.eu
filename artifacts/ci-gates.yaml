@@ -442,6 +442,29 @@ artifacts:
       - type: verifies
         target: REQ-NOTICE-ACTION-LINK
 
+  - id: REQ-PLUGIN-VERSION-SKEW
+    type: requirement
+    title: a session on an older plugin than the one fetched is told so at start
+    description: >-
+      A session keeps the plugin version it started with. On 2026-12-17 relay ran 0.72.1 and its notice.py rejected the owner's warte answer for the reading field that 0.81.0 accepts; nothing told the session why. A SessionStart hook now compares the running version with the marketplace clone and the plugin cache (local files, no network) and, when a newer one is fetched, says which, that a newer-format answer may be rejected and re-read after the update, and to tell the coordinator.
+    status: verified
+    release: 0.83.0
+    category: interface
+    priority: should
+
+  - id: VER-PLUGIN-VERSION-SKEW
+    type: verification
+    title: claim PLUGIN-VERSION-SKEW-WARNING
+    description: >-
+      claim-check finds the hook registered in hooks.json and its warning text. Manual run 2026-12-17 against a fake cache: a 0.72.1 root with 0.82.0 fetched prints the warning; a 0.82.0 root prints nothing and exits 0; 0.9.0 sorts below 0.82.0. shellcheck -S warning clean, run under bash 3.2.
+    status: verified
+    release: 0.83.0
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-PLUGIN-VERSION-SKEW
+
   - id: REQ-NO-BUILD-ARTIFACTS
     type: requirement
     title: git tracks no build artifact

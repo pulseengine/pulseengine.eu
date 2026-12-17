@@ -1685,6 +1685,19 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/**/*.md']
         max: 0
 
+  - id: PLUGIN-VERSION-SKEW-WARNING
+    doc: claude-tooling/plugins/pulseengine-claude/hooks/plugin-version-skew.sh
+    text: "say so when this session runs an\n# older plugin than the one already fetched"
+    evidence:
+      - kind: count-min
+        pattern: 'hooks/plugin-version-skew\.sh'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/hooks.json']
+        min: 1
+      - kind: count-min
+        pattern: 'this session runs plugin \$running, but \$newest is already fetched'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/plugin-version-skew.sh']
+        min: 1
+
   # ── port-with-equivalence skill (owner, 2026-11-19) ─────────────────────────
   - id: SKILL-PORT-WITH-EQUIVALENCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/port-with-equivalence/SKILL.md
