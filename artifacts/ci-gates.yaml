@@ -419,6 +419,29 @@ artifacts:
       - type: verifies
         target: REQ-NOTICE-READING
 
+  - id: REQ-NOTICE-ACTION-LINK
+    type: requirement
+    title: factory-notice posts an owner action's link with --link
+    description: >-
+      warte 1.6.83 renames the owner-action item link from --url to --link, because --url also names warte's own base URL (warte#286). The factory-notice example still passed the GitHub link as --url, which a 1.6.83 client reads as the hub address. Both Macs and the hub run 1.6.83 since 2026-12-16, so the skill now uses --link and names 1.6.83 as the client floor.
+    status: verified
+    release: 0.82.0
+    category: interface
+    priority: must
+
+  - id: VER-NOTICE-ACTION-LINK
+    type: verification
+    title: claim FACTORY-NOTICE-ACTION-LINK
+    description: >-
+      claim-check finds the --link example in the factory-notice SKILL and no `--url "<` item link in any skill. Negative control 2026-12-17: with the old --url line restored, the claim fails.
+    status: verified
+    release: 0.82.0
+    method: automated-test
+    test-location: claims.yaml
+    links:
+      - type: verifies
+        target: REQ-NOTICE-ACTION-LINK
+
   - id: REQ-NO-BUILD-ARTIFACTS
     type: requirement
     title: git tracks no build artifact

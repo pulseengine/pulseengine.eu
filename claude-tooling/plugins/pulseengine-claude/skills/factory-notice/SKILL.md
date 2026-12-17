@@ -189,7 +189,7 @@ actions** view, grouped by machine. `warte docs owner-actions` is the contract.
 ```sh
 warte agent action post --action rerun --repo pulseengine/<repo> \
   --machine any --command 'gh run rerun <run-id> --failed -R pulseengine/<repo>' \
-  --url "<the run's github.com link>" \
+  --link "<the run's github.com link>" \
   --why 'one runner lost; the rest passed' \
   --done-when 'run-success:pulseengine/<repo>:<run-id>'
 ```
@@ -208,10 +208,12 @@ warte agent action post --action rerun --repo pulseengine/<repo> \
 - **Read the outcome** with `warte agent action list`; a resolved item has an
   `owner-action-done.v1` row.
 
-Posting needs a warte client of 1.6.69 or later, a hub on 1.6.69, and a token
-with `agents:data`. Without them (`warte` missing, exit 2, or a 401), report
+The item's link goes in `--link`; since warte 1.6.83 `--url` is only warte's
+own base URL (warte#286), and an older client takes the link as `--url`.
+Posting needs a warte client of 1.6.83 or later, a hub on 1.6.69 or later, and
+a token with `agents:data`. Without them (`warte` missing, exit 2, or a 401), report
 the same fields to the coordinator session (action, repo, machine, command,
-url, why, done when) and it keeps the owner's list.
+link, why, done when) and it keeps the owner's list.
 
 ## Attention budget
 
