@@ -1,0 +1,137 @@
+# Owner decisions recorded in rivet. Each design-decision carries the owner's
+# decision id (D-YYYYMMDD-slug) as a whole token in its title; plant relax
+# reads this file at the PR's base ref, so a PR cannot cite an id it adds.
+# An entry lands only after the owner answered the card named in it.
+artifacts:
+  - id: REQ-OWNER-DECISIONS-LOGGED
+    type: requirement
+    title: Owner decisions that gate a relaxation are logged in rivet before they are cited
+    status: approved
+    category: functional
+    priority: should
+    verification-criteria: plant relax exits 1 on a relaxing diff that cites an id absent from this file at the base ref (planted control in the pilot)
+    description: >-
+      Every owner decision id a pull request cites to relax a gate appears in
+      artifacts/decisions.yaml on the base branch, as a design-decision that
+      names the factory-notice card it was answered on.
+
+  - id: REQ-RELAX-PILOT
+    type: requirement
+    title: pulseengine.eu runs plant relax on every pull request (pilot)
+    status: draft
+    category: interface
+    priority: should
+    upstream-ref: "seam:plant/relax"
+    description: >-
+      pulseengine.eu binds to plant's relax seam: a pull-request job runs
+      plant relax --base origin/<base_ref> with PLANT_PR_BODY passed through
+      env, and plant-relax.yaml lists artifacts/decisions.yaml as the decision
+      log. Draft until the owner pushes the workflow step. Each flag the pilot
+      raises is logged as a true or false positive; above about 30% false
+      positives the guard is dropped or redesigned (D-20261217-relax-guard).
+
+  - id: DD-OWNER-001
+    description: Owner decision D-20261217-relax-guard, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-relax-guard gate relaxations need a logged owner decision
+    status: approved
+    fields:
+      decision: >-
+        plant builds plant relax, varve ships it fleet-wide after a pilot in
+        pulseengine.eu and sigil; a relaxing diff fails unless the PR cites a
+        decision id logged in rivet.
+      rationale: >-
+        Owner answered factory-notice card 20261217T103127-b047a4 (option
+        guard) on 2026-12-17. Source: Safety Handshakes, arXiv 2612.27056,
+        section III: relaxing an obligation needs authority, evidence alone
+        never relaxes.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+      - type: satisfies
+        target: REQ-RELAX-PILOT
+
+  - id: DD-OWNER-002
+    description: Owner decision D-20261217-spec-cover, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-spec-cover proofs show their preconditions can hold
+    status: approved
+    fields:
+      decision: >-
+        Pilot in gale and kiln: a Kani cover per harness that must be
+        SATISFIED, read from the log, and a witness per main precondition.
+      rationale: >-
+        Owner answered card 20261217T102322-07063e (option cover-gate) on
+        2026-12-17. arXiv 2605.23772 judged 80 of 161 CLEVER specs arguably
+        erroneous.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+
+  - id: DD-OWNER-003
+    description: Owner decision D-20261217-loom-recheck, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-loom-recheck ordeal re-checks loom's per-function verdicts
+    status: approved
+    fields:
+      decision: >-
+        Every translation-validation obligation in ordeal's fragment is
+        decided by both ordeal and Z3; a disagreement fails CI; the covered
+        share is published.
+      rationale: >-
+        Owner answered cards 20261217T102214-9aa62f and 20261217T102521-0a79dd
+        (option ordeal-recheck) on 2026-12-17. Design reference Trivet, arXiv
+        2609.19583.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+
+  - id: DD-OWNER-004
+    description: Owner decision D-20261217-ai-evidence, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-ai-evidence releases record which agent produced a change
+    status: approved
+    fields:
+      decision: >-
+        Release attestations carry model, plugin version and session from
+        commit trailers, checked in CI; one tool-qualification record treats
+        Claude as a tool.
+      rationale: >-
+        Owner answered card 20261217T102411-e37089 (option both) on
+        2026-12-17, ahead of ISO/IEC TS 22440 (CD, 2026-11-07).
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+
+  - id: DD-OWNER-005
+    description: Owner decision D-20261217-handshakes, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-handshakes machine-checked handshakes across the CPS repos
+    status: approved
+    fields:
+      decision: >-
+        relay, spar, wohl and jess implement Safety Handshakes obligations
+        with proofs: lease fallback, relax-needs-authority, assume-guarantee
+        contracts in spar (spar#749).
+      rationale: >-
+        Owner answered card 20261217T103520-84a708 (option proved-handshakes)
+        on 2026-12-17. arXiv 2612.27056 checks obligations at runtime only.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+
+  - id: DD-OWNER-006
+    description: Owner decision D-20261217-status-board, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261217-status-board warte shows where we are, fed by rivet
+    status: approved
+    fields:
+      decision: >-
+        warte renders release status, experiments, agent work and CI state;
+        rivet holds the data (experiment-card and experiment-verdict).
+      rationale: >-
+        Owner answered card 20261217T075124-e442ee (option rivet-fed) on
+        2026-12-17.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
