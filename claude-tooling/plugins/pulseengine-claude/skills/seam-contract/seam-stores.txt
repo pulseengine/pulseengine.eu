@@ -8,3 +8,4 @@
 pulseengine/ordeal
 pulseengine/plant
 pulseengine/spar
+pulseengine/meld safety/requirements/seams.yaml
