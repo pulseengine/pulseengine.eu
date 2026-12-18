@@ -7,3 +7,4 @@
 # not discovered.
 pulseengine/ordeal
 pulseengine/plant
+pulseengine/spar
