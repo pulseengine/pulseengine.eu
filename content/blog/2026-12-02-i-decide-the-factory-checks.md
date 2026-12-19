@@ -83,8 +83,8 @@ were written at the time.
    ([Mythos slop-hunt: oracle-gated audits in practice](/blog/mythos-slop-hunt/)).
 2. **The verification chain (April to July).** Proofs, coverage and
    architecture models were added and tried on real code:
-   a verified operating system composed onto real silicon
-   ([A verified OS, composed to 3.5 KB on real silicon](/blog/verified-os-on-silicon/)),
+   a small operating system composed from WebAssembly components
+   ([An OS from WebAssembly components, composed to 3.5 KB](/blog/verified-os-on-silicon/)),
    and floating-point maths proved in Rocq
    ([One ulp of doubt](/blog/one-ulp-of-doubt/)).
 3. **Many sessions, one person (October to early November).** Once each repository had its own

@@ -68,9 +68,9 @@ uniform yet.
 **kiln / gale run.** *Mixed.* gale — now composing its verified Zephyr primitives
 toward **gust**, a multi-tenant verified OS — carries machine-checked proofs across
 three provers (Verus, Rocq, Lean), some primitives proven, others still admitted stubs,
-and the same components run in a browser and dissolve, bit-identical, to **real
-silicon** on three chips across two architectures — Cortex-M4 (G474RE), Cortex-M3
-(F100), and RISC-V (ESP32-C3) — demonstrated, and genuinely fun to watch. kiln, the interpreter and
+and its components run in a browser, which is genuinely fun to watch. One dissolved
+function, the mixer `gust_mix`, gives the same results as native code on **real silicon**:
+Cortex-M4 (G474RE), Cortex-M3 (F100) and RISC-V (ESP32-C3). kiln, the interpreter and
 runtime, is earlier — a std interpreter today, not yet running on-target.
 
 **relay / wohl / jess.** *Demonstrated → in progress.* relay's falcon flight stack
@@ -99,3 +99,5 @@ which ones we still do by hand. Closing a seam means moving a joint from *manual
 already has.
 
 *Revisited on 19 December 2026: the post says that scry's soundness is machine-checked over its integer model. The released tool does not live up to that: versions 1.10.0 to 3.4.0 can give wrong results, including wrong "proven safe" verdicts ([warning](https://github.com/pulseengine/scry/issues/284)). Do not rely on them as a guarantee until a fixed release is out.*
+
+*Corrected on 19 December 2026: the post said that gale's components run bit-identical on three chips. The records show that for one function, `gust_mix`.*

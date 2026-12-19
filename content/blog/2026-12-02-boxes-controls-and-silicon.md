@@ -147,10 +147,10 @@ job runs it yet, and no hardware result is committed.
 
 **gale** is a Rust reimplementation of the Zephyr kernel primitives, with
 proofs on its source, and it hosts gust, a small operating system built from
-WebAssembly components. The [July post](/blog/verified-os-on-silicon/) showed
-gust on three boards. What has changed since then is how the evidence is
-produced: the gust Renode job decides before merge, for pull requests that
-change code.
+WebAssembly components. The [July post](/blog/verified-os-on-silicon/) described
+its first build; one of its functions had run on three boards. What has changed
+since then is how the evidence is produced: the gust Renode job decides before
+merge, for pull requests that change code.
 
 | Evidence | Where it runs | Required to merge | What it shows |
 |---|---|---|---|
