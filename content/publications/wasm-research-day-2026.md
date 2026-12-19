@@ -389,7 +389,7 @@ export function read32(addr) {
   <p class="archwhat is-on" data-arch="meld"><b>meld</b> welds many components, joined at their interfaces, into a single module &mdash; so the boundaries stop existing at run time.</p>
   <p class="archwhat" data-arch="loom"><b>loom</b> rewrites the code to be smaller and faster, and reverts any rewrite it cannot prove keeps the same behaviour.</p>
   <p class="archwhat" data-arch="synth"><b>synth</b> turns the wasm into real machine instructions for a real chip, and can check the translation rules it used with a solver.</p>
-  <p class="archwhat" data-arch="scry"><b>scry</b> is <span class="hi">sound abstract interpretation</span> &mdash; it reads the code without running it and is designed to over-approximate, so that what it reports holds on every run. <a href="https://github.com/pulseengine/scry/issues/284">Known faults</a> break that in v3.4.0 and 1.18.0. It records every place it had to give up as data.</p>
+  <p class="archwhat" data-arch="scry"><b>scry</b> is <span class="hi">sound abstract interpretation</span> &mdash; it reads the code without running it and is designed to over-approximate, so that what it reports holds on every run. <a href="https://github.com/pulseengine/scry/issues/284">Known faults</a> break that in versions 1.10.0 to 3.4.0, so no result of theirs counts as a guarantee until a fixed release is out. It records every place it had to give up as data.</p>
   <div class="archset">
     <div class="archr is-on" data-arch="meld">
       <div class="archr__row"><span class="archr__st">in</span><div class="archr__bs">
@@ -487,7 +487,7 @@ export function read32(addr) {
       </div></div>
       <div class="archr__row"><span class="archr__st">out</span><div class="archr__bs">
         <span class="ab">Trap verdicts<small>PROVEN-SAFE | POTENTIAL-TRAP</small></span>
-        <span class="ab ev">Shadow-stack bound<small>read by synth&rsquo;s tests</small></span>
+        <span class="ab ev">Shadow-stack bound<small>can be too small today</small></span>
         <span class="ab ev">Gap report<small>every &top;, as data</small></span>
       </div></div>
     </div>
@@ -711,8 +711,9 @@ backed by a bounded arena instead       <span class="ok">1428 B</span>   <span c
   <ul>
     <li><span class="hi">A proven stack bound.</span> An OS node reserves 2 048 of
     those 8 192 bytes for its shadow stack &mdash; and the compiler's own contract
-    says that budget is <em>asserted</em>, not proven. scry computes the depth;
-    wiring it to the reservation is the named next step, and until it lands the
+    says that budget is <em>asserted</em>, not proven. scry is meant to compute the
+    depth, but its figure <a href="https://github.com/pulseengine/scry/issues/284">can be too small</a> in versions 1.10.0 to
+    3.4.0. A sound figure, wired to the reservation, is the next step; until then the
     number is our word.</li>
     <li>Multi-tenant isolation on real MPU regions — modelled, not yet enforced on silicon.</li>
     <li>Drivers beyond the ones that port cleanly. A verified state machine for one
