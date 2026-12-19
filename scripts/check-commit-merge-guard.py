@@ -362,6 +362,17 @@ def new_rules(E, nonrepo, ok, t_repo):
         checks_fixture(E, "acme/protected", sha, runs)
     checks_fixture(E, "acme/protected", "e" * 40, GREEN, runs_status=500)
 
+    # red on page 1, page 2 answers 500: still red, not "could not read"
+    many = RED + [{"name": "j%d" % i, "status": "completed", "conclusion": "success"} for i in range(98)]
+    one = "repos/acme/protected/commits/%s/check-runs?per_page=100" % ("b" * 40)
+    keep = (E.stub / (one.replace("/", "__") + ".http")).read_text()
+    E.fixture(one, http(200, {"total_count": 101, "check_runs": many}))
+    E.fixture(one + "&page=2", http(500, {"message": "boom"}))
+    E.reset_cache()
+    expect("direct merge, red on page 1, page 2 fails", run(E, ev("gh pr merge 8 -R acme/protected", nonrepo)),
+           "ask", ("red", "Clippy"))
+    E.fixture(one, keep)
+
     # ── merge around the gate ────────────────────────────────────────────────
     E.reset_cache()
     before = E.calls()
@@ -448,7 +459,7 @@ def new_rules(E, nonrepo, ok, t_repo):
     # more than one page of check runs: the red or missing one is past the first 100
     many_green = [{"name": "job %d" % i, "status": "completed", "conclusion": "success"} for i in range(100)]
     for repo_name, page2, kind, needle in (
-            ("manyred", [RED[1]], "ask", "Clippy"), ("manygreen", GREEN, "silent", None),
+            ("manyred", [RED[1]], "ask", "Clippy"), ("manygreen", [dict(GREEN[0], conclusion="skipped")], "silent", None),
             ("manyshort", [], "ask", "100 of 101")):
         d = E.repo(repo_name, "https://github.com/acme/%s.git" % repo_name)
         s = E.commit(d)
