@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -92,7 +93,7 @@ def main() -> int:
     print(f"\nThe plugin changed after v{version} was set, so two different "
           f"trees now carry that version:", file=sys.stderr)
     for f in moved[:12]:
-        print(f"  {f}", file=sys.stderr)
+        print("  " + re.sub(r"[^A-Za-z0-9._/ -]", "?", f), file=sys.stderr)
     if len(moved) > 12:
         print(f"  … and {len(moved) - 12} more", file=sys.stderr)
     print(f"\nBump the version in {MANIFEST.relative_to(ROOT)} and in "
