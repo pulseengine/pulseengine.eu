@@ -520,14 +520,29 @@ def publish_check(what, cwd, env, found, target=None, spec=None):
 
 def checks_state(repo, sha):
     """('green'|'red'|'pending'|'none', detail) or (None, why). Never cached."""
-    st, body = api_get("repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha))
-    if st != 200:
-        return None, body if st is None else "check-runs answered %s" % st
+    # One page holds at most 100 check runs. gale and relay have more on one
+    # commit, so read every page: a red check on page 2 must not read as green.
+    runs, page = [], 1
+    while True:
+        path = "repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha)
+        st, body = api_get(path if page == 1 else "%s&page=%d" % (path, page))
+        if st != 200:
+            return None, body if st is None else "check-runs answered %s" % st
+        try:
+            answer = json.loads(body)
+            got, total = answer.get("check_runs") or [], int(answer.get("total_count") or 0)
+        except (ValueError, TypeError, AttributeError):
+            return None, "the checks endpoints gave no JSON object"
+        runs += got
+        if len(runs) >= total:
+            break
+        if not got:
+            return None, "only %d of %d check runs could be read" % (len(runs), total)
+        page += 1
     st2, body2 = api_get("repos/%s/commits/%s/status" % (repo, sha))
     if st2 != 200:
         return None, body2 if st2 is None else "the status endpoint answered %s" % st2
     try:
-        runs = json.loads(body).get("check_runs") or []
         statuses = json.loads(body2).get("statuses") or []
     except (ValueError, AttributeError):
         return None, "the checks endpoints gave no JSON object"
