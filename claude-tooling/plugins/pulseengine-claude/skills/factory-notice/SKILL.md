@@ -33,6 +33,11 @@ a per-repo `.warte/` directory would lose the inbox or pollute the repo. When
 warte is unset or unreachable, `notice.py` says so once, keeps the notice in
 `outbox/`, and `notice.py sync` (or the SessionEnd hook) sends it later.
 
+If warte refuses one notice's text (HTTP 422), that notice is set aside as
+`outbox/*.refused` with warte's reason and the ones behind it still go out. `post`
+then reports `refused`, and `poll` and the session start name it until a corrected
+revision is sent. The owner does not see a refused revision.
+
 | variable | meaning |
 |---|---|
 | `PULSEENGINE_WARTE_URL` | base URL of warte, ending in `/warte`; unset means local only |
