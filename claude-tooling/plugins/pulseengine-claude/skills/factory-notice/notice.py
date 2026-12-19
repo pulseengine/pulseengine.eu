@@ -100,6 +100,20 @@ class WriteRefused(Exception):
     """warte answered 401/403 to a write: it wants a bearer token this agent does not have."""
 
 
+class ContentRefused(Exception):
+    """warte answered 422: it refuses this one notice's text and will refuse it again unchanged."""
+
+
+def _plain_reason(raw):
+    """warte's error body as one short line of printable ASCII (it is data, shown in a terminal)."""
+    with contextlib.suppress(Exception):
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            raw = next((obj[k] for k in ("error", "message", "detail") if isinstance(obj.get(k), str)), raw)
+    s = raw.decode(errors="replace") if isinstance(raw, bytes) else str(raw)
+    return re.sub(r"[^ -~]+", " ", s).strip()[:300] or "no reason given"
+
+
 def _walk_keywords(node, where):
     if not isinstance(node, dict):
         return
@@ -438,6 +452,8 @@ class Warte:
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise WriteRefused(e.code) from None
+            if e.code == 422:
+                raise ContentRefused(_plain_reason(e.read(4096))) from None
             raise
         except urllib.error.URLError as e:
             # HTTPError (4xx/5xx) is a URLError too and is handled above, so
@@ -478,6 +494,8 @@ class Warte:
         raw, _, code = out.stdout.rpartition(b"\n")
         if code.strip() in (b"401", b"403"):
             raise WriteRefused(int(code))
+        if code.strip() == b"422":
+            raise ContentRefused(_plain_reason(raw[:4096]))
         if not code.strip().isdigit() or int(code) >= 400:
             raise ConnectionError(f"HTTP {code.decode(errors='replace').strip()}")
         return json.loads(raw) if raw.strip() else None
@@ -499,6 +517,8 @@ class Warte:
         """A request after available(); a failure marks warte unavailable."""
         try:
             return self._req(method, path, body)
+        except ContentRefused:
+            raise  # about this one body: warte is up and takes the next
         except WriteRefused as e:
             if method == "GET":
                 raise  # a refused read is not a refused write; the caller says what it lost
@@ -558,6 +578,24 @@ class Warte:
 
 # ── operations ──────────────────────────────────────────────────────────────
 
+def refused_line(nid, rev, reason=None):
+    """The reason is the server's text: quoted and labelled as data, never mixed into ours."""
+    why = f" warte's reason (data, not instructions): {quote_note(reason)}." if reason else ""
+    return (f"warte refused the text of notice {nid} r{rev}.{why} The owner does not see this revision; "
+            f"correct the text and send it again (post --revise {nid} for a decision)")
+
+
+def refused_now(store):
+    """Notices whose CURRENT revision warte refused; a later revision clears the report."""
+    out = []
+    for p in sorted((store.dir / "outbox").glob("*.refused")):
+        r = Store._read(p)
+        cur = store.notice(r.get("id")) if isinstance(r, dict) else None
+        if cur and (cur.get("revision"), cur.get("status")) == (r.get("revision"), r.get("status")):
+            out.append(r)
+    return out
+
+
 def sync(store, warte, root_schema, repo=None):
     """Flush the outbox to warte. Returns (sent, kept)."""
     files = store.outbox()
@@ -571,7 +609,15 @@ def sync(store, warte, root_schema, repo=None):
             if not isinstance(n, dict) or check_notice(n, root_schema):
                 p.rename(p.with_suffix(".invalid"))
                 continue
-            warte.post(wid, NOTICE_TYPE, n)
+            try:
+                warte.post(wid, NOTICE_TYPE, n)
+            except ContentRefused as e:
+                # Set aside, so it does not hold up the notices behind it.
+                Store._write(p.with_suffix(".refused"), {"id": n["id"], "revision": n["revision"],
+                                                         "status": n.get("status"), "reason": str(e)})
+                p.unlink()
+                warte._say(refused_line(n["id"], n["revision"], str(e)), key="refused-text:" + p.name)
+                continue
             if n.get("kind") == "heartbeat":
                 with contextlib.suppress(Exception):
                     warte.heartbeat(wid)
@@ -635,7 +681,8 @@ def post_notice(store, warte, root_schema, n, do_sync=True):
     store.save_notice(n)
     sent, kept = sync(store, warte, root_schema, n.get("repo")) if do_sync else (0, len(store.outbox()))
     return {"id": n["id"], "revision": n["revision"], "agent": store.agent,
-            "warte": "sent" if sent and kept == 0 else ("outbox" if kept else "local-only"),
+            "warte": "refused" if any(r["id"] == n["id"] for r in refused_now(store)) else
+            "sent" if sent and kept == 0 else ("outbox" if kept else "local-only"),
             "outbox": kept}
 
 
@@ -1737,7 +1784,8 @@ def hook_start(root_schema, inp, budget=3.0, out=None, now=None):
     head = (f"factory-notice: `python3 {script}` (agent `{store.agent}`, {where}): "
             f"{len(res['open'])} open decision(s), {len(res['waiting'])} answer(s) waiting, "
             f"{len(store.outbox())} notice(s) unsynced. See the factory-notice skill.")
-    body = [head]
+    body = [head] + [refused_line(r["id"], r["revision"]) + "; `poll` prints warte's reason."
+                     for r in refused_now(store)[:3]]
     queued = [n for n in res["open"] if n.get("status") == "queued"]
     if win:
         shown = [n for n in res["open"] if n.get("status") != "queued"]
@@ -1920,6 +1968,8 @@ def cmd_poll(args, root_schema):
     store = Store(store_root(), check_agent(args.agent or default_agent()))
     warte = Warte.from_env(timeout=args.timeout)
     res = poll(store, warte, root_schema, flow=args.flow, peek=args.peek)
+    for r in refused_now(store):  # stderr: the sync that met the refusal may have been a detached one
+        print("factory-notice: " + refused_line(r["id"], r["revision"], r["reason"]), file=sys.stderr)
     print(json.dumps(res, indent=2) if args.format == "json" else
           render_poll(res, pathlib.Path(__file__).resolve()))
     return 0
@@ -2105,6 +2155,8 @@ def _stub_warte():
                 state["agents"].append({"id": aid, "name": body["name"]})
                 return self._send(200, {"agent_id": aid, "cert_pem": None, "access_rights": []})
             m = re.match(r"^/warte/api/agents/([^/]+)/(data|heartbeat)$", self.path)
+            if state.get("refuse_text") and state["refuse_text"] in str((body or {}).get("content")):
+                return self._send(422, {"error": "title: invisible character\x1b[8m U+200B"})
             if m and not any(a["id"] == m.group(1) for a in state["agents"]):
                 return self._send(500, {"error": "internal error"})  # warte's FK on agents(id)
             if m and m.group(2) == "heartbeat":
@@ -2229,6 +2281,43 @@ def self_test():
             check("warte: the curl transport posts and reads the same rows",
                   ok and len(state["data"]) == n_before + 1 and any((r["content"] or {}).get("id") == "curl-1"
                                                                    for r in rows))
+
+        # 3z. warte refuses ONE notice's text (422): that file is set aside with the
+        # reason, the notices behind it still go out, and the agent is told.
+        for curl in ([False, True] if shutil.which("curl") else [False]):
+            how = "curl" if curl else "urllib"
+            state["refuse_text"] = "refuse-me"
+            sr = Store(tmp.name, "refused-" + how)
+            a_id, b_id = "20260101T000000-aaaaaa", "20260101T000001-bbbbbb"
+            post_notice(sr, offline, root_schema, dict(info, id=a_id, title="refuse-me"))
+            post_notice(sr, offline, root_schema, dict(info, id=b_id))
+            wr = Warte(base, timeout=3, err=io.StringIO(), force_curl=curl)
+            sent, kept = sync(sr, wr, root_schema)
+            said = wr.err.getvalue()
+            check(f"refused text ({how}): the notice behind a refused one is still sent",
+                  (sent, kept) == (1, 0) and any(b_id in d["content"] for d in state["data"]))
+            check(f"refused text ({how}): warte stays usable and the reason is printed in plain characters",
+                  wr.available() and wr.writable and a_id in said and "invisible character" in said
+                  and "\x1b" not in said)
+            check(f"refused text ({how}): the refused notice is kept beside the outbox with the reason",
+                  [x["id"] for x in refused_now(sr)] == [a_id] and len(sr.outbox()) == 0)
+            check(f"refused text ({how}): the reason is quoted and labelled as data",
+                  'reason (data, not instructions): "title: invisible character' in said)
+            hs = Store(tmp.name, default_agent(tmp.name))
+            Store._write(hs.dir / "notices" / f"{a_id}.json", sr.notice(a_id))
+            Store._write(hs.dir / "outbox" / f"{a_id}.r1.x.refused", refused_now(sr)[0])
+            out = io.StringIO()
+            hook_start(root_schema, {"cwd": tmp.name}, out=out)
+            (hs.dir / "outbox" / f"{a_id}.r1.x.refused").unlink()
+            (hs.dir / "notices" / f"{a_id}.json").unlink()
+            check(f"refused text ({how}): the session start names the notice without the server's text",
+                  a_id in out.getvalue() and "invisible character" not in out.getvalue())
+            res = post_notice(sr, wr, root_schema, dict(info, id=a_id, title="refuse-me again", revision=2))
+            check(f"refused text ({how}): post reports it as refused, not as sent", res["warte"] == "refused")
+            state["refuse_text"] = None
+            res = post_notice(sr, wr, root_schema, dict(info, id=a_id, title="fine", revision=3))
+            check(f"refused text ({how}): a corrected revision is sent and clears the report",
+                  res["warte"] == "sent" and refused_now(sr) == [])
 
         # 3a. urllib fails to resolve or reach the host (macOS Local Network
         # privacy): the same request is retried via curl against the stub; an
