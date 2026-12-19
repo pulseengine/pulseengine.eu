@@ -135,10 +135,17 @@ def _paths(files: list) -> list:
 
 
 def fetch_change(fetch, repo: str, pr, sha: str) -> dict:
-    """title, body, files of one change, by PR number or else by commit sha."""
+    """title, body, files of one change, by PR number or else by commit sha.
+
+    A number taken from a commit or PR text may name an issue. /pulls/N answers
+    404 for one and ends the run, so /issues/N is asked: it serves both and
+    marks a PR. An issue falls back to the commit; without a sha it is None.
+    """
     base = f"/repos/{il.ORG}/{repo}"
-    if pr:
-        p = fetch(f"{base}/pulls/{pr}")
+    p = fetch(f"{base}/issues/{pr}") if pr else {}
+    if pr and "pull_request" not in p and not sha:
+        return None
+    if "pull_request" in p:
         files = fetch(f"{base}/pulls/{pr}/files?per_page={MAX_FILES}")
         return {"title": _clip(p.get("title"), TITLE_CHARS), "body": _clip(p.get("body"), BODY_CHARS),
                 "files": _files(files)}
@@ -175,6 +182,8 @@ def gather(u: dict, fetch) -> dict:
         if not pr and not sha:
             continue
         ch = fetch_change(fetch, u["repo"], pr, sha)
+        if ch is None:  # the number is an issue, so it names no change
+            continue
         paths = _paths(ch["files"])
         fixes.append({"kind": kind, "title": ch["title"], "files": ch["files"],
                       "fix_only_touches_tests": bool(paths) and all(is_test_path(p) for p in paths)})
@@ -406,13 +415,13 @@ def stub_client(answer):
 
 
 CANNED = {
-    "/repos/pulseengine/rivet/pulls/10": {"title": "feat: add widget parser", "body": "x" * 2000},
+    "/repos/pulseengine/rivet/issues/10": {"pull_request": {}, "title": "feat: add widget parser", "body": "x" * 2000},
     "/repos/pulseengine/rivet/pulls/10/files?per_page=30": [
         {"filename": "src/widget.rs", "status": "added"}],
-    "/repos/pulseengine/rivet/pulls/11": {"title": "fix: widget parser drops last byte", "body": ""},
+    "/repos/pulseengine/rivet/issues/11": {"pull_request": {}, "title": "fix: widget parser drops last byte", "body": ""},
     "/repos/pulseengine/rivet/pulls/11/files?per_page=30": [
         {"filename": "tests/widget_test.rs", "status": "added"}],
-    "/repos/pulseengine/rivet/pulls/12": {"title": "fix: also this", "body": ""},
+    "/repos/pulseengine/rivet/issues/12": {"pull_request": {}, "title": "fix: also this", "body": ""},
     "/repos/pulseengine/rivet/pulls/12/files?per_page=30": [
         {"filename": "src/widget.rs", "status": "modified"},
         {"filename": "tests/widget_test.rs", "status": "modified"}],
@@ -460,6 +469,28 @@ def self_test() -> int:
     check(nopr["merge"]["title"] == "chore: bump x" and nopr["merge"]["body"] == "long body"
           and nopr["merge"]["files"] == ["modified Cargo.lock"] and nopr["fixes"] == [],
           f"commit-based evidence wrong: {nopr}")
+    # a number that is an issue, not a PR: the API answers 404 under /pulls/
+    def issue_fetch(path):
+        if path.startswith("/repos/pulseengine/spar/pulls/"):
+            raise SystemExit(f"REST {path} HTTP 404")  # as the real client does
+        return {"/repos/pulseengine/spar/issues/464": {"number": 464, "title": "did not publish"},
+                "/repos/pulseengine/spar/commits/" + "b" * 40:
+                    {"commit": {"message": "fix: pin the tool (#464)"}, "files": []}}.get(path) \
+            or canned_fetch(path)
+    try:
+        ev464 = gather(_unit("spar", 464, "b" * 40, [{"kind": "hotfix-ref", "by_pr": [464]}]), issue_fetch)
+        check(ev464["merge"]["title"] == "fix: pin the tool (#464)" and ev464["fixes"] == [],
+              f"an issue number must fall back to the commit and name no fix: {ev464}")
+    except SystemExit as e:
+        check(False, f"an issue number taken for a PR must not end the run: {e}")
+
+    def hidden_fetch(path):
+        raise SystemExit(f"REST {path} HTTP 404")
+    try:
+        gather(_unit("spar", 464, "b" * 40, []), hidden_fetch)
+        check(False, "a 404 that is not an issue (token cannot read the repo) must still fail")
+    except SystemExit:
+        pass
     many = _unit("rivet", 10, "2" * 40, [{"kind": "hotfix-ref", "by_pr": [11, 12, 11, 12, 11]}])
     check(len(fixes_of(many)) == MAX_FIXES, "fixes must be capped")
     check(is_test_path("tests/a.rs") and is_test_path("src/foo_test.go") and is_test_path("a/test_x.py")
