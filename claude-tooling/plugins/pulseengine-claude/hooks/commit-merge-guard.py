@@ -525,7 +525,7 @@ def publish_check(what, cwd, env, found, target=None, spec=None):
 
 
 def checks_state(repo, sha):
-    """('green'|'red'|'pending'|'none', detail) or (None, why). Never cached."""
+    """('green'|'red'|'pending'|'none'|'incomplete', detail) or (None, why). Never cached."""
     # One page holds at most 100 check runs. gale and relay have more on one
     # commit, so read every page: a red check on page 2 must not read as green.
     # A red check already read stays red when a later page cannot be read.
@@ -548,13 +548,18 @@ def checks_state(repo, sha):
         if not got or page == MAX_CHECK_PAGES:
             unread = "only %d of %d check runs could be read" % (len(runs), total)
             break
-    if unread:
-        bad = [str(r.get("name") or "?")[:40] for r in runs
-               if isinstance(r, dict) and r.get("status") == "completed"
-               and r.get("conclusion") in CHECK_BAD]
-        if bad:
-            return "red", ": " + ", ".join(bad[:3])
+    if unread and not runs:
         return None, unread
+    if unread:
+        # Part of the list is known: red, else pending, else incomplete. All ask.
+        known = [r for r in runs if isinstance(r, dict)]
+        for state, some in (
+                ("red", [r for r in known if r.get("status") == "completed"
+                         and r.get("conclusion") in CHECK_BAD]),
+                ("pending", [r for r in known if r.get("status") != "completed"])):
+            if some:
+                return state, ": " + ", ".join(str(r.get("name") or "?")[:40] for r in some[:3])
+        return "incomplete", ": " + unread
     st2, body2 = api_get("repos/%s/commits/%s/status" % (repo, sha))
     if st2 != 200:
         return None, body2 if st2 is None else "the status endpoint answered %s" % st2

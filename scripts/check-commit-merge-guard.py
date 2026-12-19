@@ -362,15 +362,16 @@ def new_rules(E, nonrepo, ok, t_repo):
         checks_fixture(E, "acme/protected", sha, runs)
     checks_fixture(E, "acme/protected", "e" * 40, GREEN, runs_status=500)
 
-    # red on page 1, page 2 answers 500: still red, not "could not read"
-    many = RED + [{"name": "j%d" % i, "status": "completed", "conclusion": "success"} for i in range(98)]
+    # page 2 answers 500: what page 1 showed still counts, and a partial list asks
     one = "repos/acme/protected/commits/%s/check-runs?per_page=100" % ("b" * 40)
     keep = (E.stub / (one.replace("/", "__") + ".http")).read_text()
-    E.fixture(one, http(200, {"total_count": 101, "check_runs": many}))
     E.fixture(one + "&page=2", http(500, {"message": "boom"}))
-    E.reset_cache()
-    expect("direct merge, red on page 1, page 2 fails", run(E, ev("gh pr merge 8 -R acme/protected", nonrepo)),
-           "ask", ("red", "Clippy"))
+    for kind, first, needles in (("red", RED, ("red", "Clippy")), ("pending", PENDING, ("pending", "build")),
+                                 ("green", GREEN, ("incomplete", "500"))):
+        E.fixture(one, http(200, {"total_count": 101, "check_runs": first}))
+        E.reset_cache()
+        expect("direct merge, %s on page 1, page 2 fails" % kind,
+               run(E, ev("gh pr merge 8 -R acme/protected", nonrepo)), "ask", needles)
     E.fixture(one, keep)
 
     # ── merge around the gate ────────────────────────────────────────────────
