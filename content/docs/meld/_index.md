@@ -26,9 +26,6 @@ cd meld && cargo install --path meld-cli
 
 # Fuse two components
 meld fuse component_a.wasm component_b.wasm -o fused.wasm
-
-# With shared memory (default is multi-memory)
-meld fuse --memory shared a.wasm b.wasm -o fused.wasm
 ```
 
 ## How it connects

@@ -10,3 +10,4 @@ pulseengine/plant
 pulseengine/spar
 pulseengine/meld safety/requirements/seams.yaml
 pulseengine/kiln safety/requirements/seams.yaml
+pulseengine/scry
