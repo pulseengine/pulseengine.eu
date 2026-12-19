@@ -21,8 +21,9 @@ underneath is a **~77-line native shim**. Here's how it fits together.
 ## The stack
 
 Every part of `gust` is a verified wasm component, composed by
-[meld](https://github.com/pulseengine/meld) and lowered to a single native image over
-one trusted native base — a thin capability seam and a ~77-line shim, and nothing else.
+[meld](https://github.com/pulseengine/meld) and lowered to native code over one trusted
+native base: a thin capability seam and a ~77-line shim. That is the design. In v0.2 the
+fused image covers the demo app and three primitives; the scheduler is compiled natively.
 
 An **app** component imports the `gale:kernel` interfaces (`sem`, `msgq`, `mutex`,
 `event`). A **gale-kiln** component *exports* them — that's the OS itself:
@@ -54,8 +55,8 @@ driver adds **zero new trusted atoms**.
 So the trusted native base stays small and fixed — a **~77-line Rust shim** with a
 **four-atom trusted base**: MMIO read, MMIO write, IRQ poll, and DMA transfer
 (`dma_program` + `dma_barrier`, the one atom that hands off a buffer). That's the whole
-thing you trust; the uart-only breadth node needs only three. Everything else —
-scheduler, IPC, every driver — is verified wasm above the line.
+thing you trust; the uart-only breadth node needs only three. Everything else (scheduler,
+IPC, every driver) is meant to be verified wasm above the line.
 
 ## How it composes
 
@@ -68,7 +69,7 @@ flowchart TB
   fused["meld fuse → one component<br/>single shared memory"]
   opt["loom · inline across seam + strip<br/>→ 240 B core module"]
   obj["synth compile → cortex-m3<br/>→ 668 B .text"]
-  img["link + ~77-line native TCB<br/>~3.5 KB image · fits F100's 8 KB SRAM"]
+  img["link + ~77-line native TCB<br/>~3.5 KB image · links under an 8 KB SRAM map"]
 
   app ==> fused
   kiln ==> fused
@@ -107,16 +108,18 @@ semantics — not a proof of translation**: the component *logic* is verified
 (Verus/Rocq/Kani), but that the native code matches the wasm is *tested* bit-for-bit,
 not proven.
 
-What ran on real chips is one function, the mixer `gust_mix`. Its results match native
-LLVM code for every input from 0 to 2047, and it takes **1.73×** the cycles on a Cortex-M3
+What ran on all three chips is one function, the mixer `gust_mix`. Its results match native
+LLVM code for every input from 0 to 2047, and it takes **1.73×** the time on a Cortex-M3
 (STM32F100), **1.45×** on a Cortex-M4 (Nucleo G474RE) and **1.84×** on RISC-V (ESP32-C3).
+On the G474RE, gust's natively compiled scheduler also drove a dissolved engine-control
+function for 5,000 ticks.
 
 ## What it buys
 
 The shape of the trust: **verified logic all the way up, a tiny fixed native base at the
 bottom, no runtime in between.** A new peripheral is a new verified-wasm driver over the
 same two-function seam — it doesn't grow what you trust, and because the components
-dissolve to native, it costs nothing at runtime.
+dissolve to native, it adds no runtime layer.
 
 ## The architecture, and where it's headed
 

@@ -28,8 +28,8 @@ It works. The composed `run-demo` component boots bare-metal on an emulated Cort
 `gust:hal` seam keeps its whole protocol in verified wasm with only a ~10-line
 register-poke as trusted code. And on a real STM32F100 (the gale#65 px4io
 failsafe class) the dissolved hot path measures **1.73× native LLVM** with
-**bit-identical output** — the *output* matches across qemu, a real Cortex-M4, and a
-RISC-V ESP32-C3; the *overhead* itself ranges 1.73×–2.21× by target (table below).
+**bit-identical output** for that one function, the mixer `gust_mix`:
+the *output* matches across qemu, a real Cortex-M4, and a RISC-V ESP32-C3; the *overhead* itself ranges 1.73×–2.21× by target (table below).
 (Convention throughout: native LLVM = 1.00×, lower is closer to native — so 1.73× is
 a 73% slowdown, the honest cost of the maximal-wasm choice against the project's
 10–20% goal.)
