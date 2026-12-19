@@ -1,6 +1,6 @@
 +++
-title = "A verified OS, composed to 3.5 KB on real silicon"
-description = "gust is a small RTOS — a cooperative scheduler, the classic primitives (semaphore, mutex, message queue, event), and device drivers — built entirely from verified WebAssembly components. They don't run on a runtime; they compose at build time into one native image of about 3.5 KB, bit-identical on three real chips, over a trusted base of ~77 lines. Here's how it fits together."
+title = "An OS from WebAssembly components, composed to 3.5 KB"
+description = "gust is a small RTOS — a cooperative scheduler, the classic primitives (semaphore, mutex, message queue, event), and device drivers — built entirely from verified WebAssembly components. They don't run on a runtime; they compose at build time into native code. A first image, a demo app with the decision logic of three primitives, takes about 3.5 KB. Here's how it fits together."
 date = 2026-07-18
 draft = false
 ready = true
@@ -12,10 +12,10 @@ tags = ["wasm", "embedded", "verification", "how-it-works"]
 `gust` is a small operating system — a cooperative scheduler, the classic RTOS
 primitives (semaphore, mutex, message queue, event), and device drivers — and every
 part of it is a **verified WebAssembly component**. Those components don't run *on* a
-wasm runtime. They **compose at build time into a single native image of about
-3.5 KB**, running bit-identical on a Cortex-M3, a Cortex-M4, and a RISC-V chip. The
-only thing you have to *trust* underneath is a **~77-line native shim**. Here's how it
-fits together.
+wasm runtime. They **compose at build time into native code**. A first image, a demo app
+with the decision logic of three primitives, takes **about 3.5 KB** and gives the same
+answer in a Cortex-M3 emulator as on wasmtime. The only thing you have to *trust*
+underneath is a **~77-line native shim**. Here's how it fits together.
 {% </insight> %}
 
 ## The stack
@@ -89,22 +89,27 @@ core module**. That last step is where the Component Model earns its keep: once 
 is internal, the canonical-ABI adapters and now-unreachable code strip away — the
 interface boundary costs *nothing* in the shipped image (it's how ~1.8 KB of input
 components fall to a 240-byte core). The result has **no runtime underneath it at all**:
-a 668-byte kernel in a ~3.5 KB image, on the metal.
+668 bytes of composed code in a ~3.5 KB image. That image holds the demo app and the
+decisions of the semaphore, message queue and mutex. The scheduler and the drivers are
+not in it.
 
 ## Does the native code still do what the wasm did?
 
-The demo answers in one number. `run-demo()` runs a fixed sequence of semaphore
-operations and returns a bitfield; the correct answer is **53** (`0b110101` —
-would-block, increment, full). It returns **53** three ways: under `wasmtime` (the
-component composition, interpreted), on **qemu Cortex-M3**, and on a **real STM32F100**
-read out with the hardware cycle counter. The kill-criterion is blunt: *either side
+The demo answers in one number. `run-demo()` runs a fixed sequence of semaphore,
+message-queue and mutex decisions and returns a bitfield; the correct answer is **53** (`0b110101` —
+would-block, increment, full). It returns **53** both ways: under `wasmtime` (the
+component composition, on a host) and as native code on an **emulated Cortex-M3** (qemu).
+The kill-criterion is blunt: *either side
 ≠ 53 falsifies the dissolve.*
 
 Two honest notes. This is a **differential equivalence check against a reference
 semantics — not a proof of translation**: the component *logic* is verified
 (Verus/Rocq/Kani), but that the native code matches the wasm is *tested* bit-for-bit,
-not proven. And it's fast — bit-identical against native LLVM at **1.73×** (Cortex-M3,
-STM32F100), **1.45×** (Cortex-M4, Nucleo G474RE), **1.84×** (RISC-V, ESP32-C3).
+not proven.
+
+What ran on real chips is one function, the mixer `gust_mix`. Its results match native
+LLVM code for every input from 0 to 2047, and it takes **1.73×** the cycles on a Cortex-M3
+(STM32F100), **1.45×** on a Cortex-M4 (Nucleo G474RE) and **1.84×** on RISC-V (ESP32-C3).
 
 ## What it buys
 
@@ -128,7 +133,7 @@ flowchart TB
   os["kiln scheduler + gale primitives<br/>semaphore closed · rest in progress"]
   drv["drivers over gust:hal/mmio<br/>uart · dma today · gpio timer spi proven"]
   tcb["~77-line native TCB · 4 atoms<br/>+ MPU regions (v0.5)"]
-  hw["Cortex-M3 / M4 silicon"]
+  hw["Cortex-M3 / M4"]
   t -.-> seam
   seam -.-> os
   os ==> drv
@@ -141,7 +146,8 @@ flowchart TB
   class t,seam planned
 {% </mermaid> %}
 
-*Green runs today (v0.2 — the composition, uart + dma, the semaphore, on silicon).
+*Green exists today (v0.2 — the composition, uart + dma, the semaphore); the composition
+runs in an emulator.
 Dashed is planned: the `gust:os` syscall seam (v0.4) and mutually-distrusting tenants
 under MPU (v0.5). The trusted base and its two-function seam never change as the stack
 grows.*
@@ -150,8 +156,8 @@ The path there is a ladder, honest about where each rung stands:
 
 - **v0.1 — a primitive, fully closed** *(shipped).* The semaphore, proven end-to-end
   (Verus + Rocq + Kani) and tested on hardware.
-- **v0.2 — the composition, on silicon** *(shipped — everything above).* App +
-  scheduler + primitives + drivers, dissolved to one native image on three chips.
+- **v0.2 — the composition** *(shipped — everything above).* A demo app and the decisions
+  of three primitives, fused into one native image, running in an emulator.
 - **v0.3 — driver breadth** *(drivers proven; fusing).* GPIO, timer, SPI as
   verified-wasm drivers over the same seam (Kani 4/4, 3/3, 6/6); four of them fuse into
   one ~2.4 KB node at **three** trusted atoms and 0 SRAM — the thin-seam model
@@ -211,8 +217,8 @@ already written down — *a crafted tenant writes outside its region without a f
 
 There's really **one compiler and one pipeline**:
 [synth](https://github.com/pulseengine/synth) dissolves wasm components to native at
-build time. That's how the OS reaches silicon today — the hot path, transcoded ahead of
-time into a static native image with nothing dynamic on the device.
+build time. That's how compiled parts reach silicon today: transcoded ahead of time into
+static native code, with nothing dynamic on the device.
 
 The second path doesn't bypass that pipeline; it **runs through it.**
 [kiln](https://github.com/pulseengine/kiln), the interpreter, is *itself* a **`no_std`
@@ -243,7 +249,7 @@ flowchart TB
   os["OS component"]
   kilnw["kiln interpreter<br/>no_std wasm component · planned"]
   synth["synth dissolves → native<br/>one compiler, at build time"]
-  boot["native OS boots on the metal · today"]
+  boot["native code, no runtime · today"]
   onk["kiln, now native, on the device · planned"]
   tenant["tenant wasm components<br/>migratable, loaded at runtime · planned"]
   bounds["scry bounds, sigil-signed<br/>in kiln.resource_limits · planned"]
@@ -262,8 +268,8 @@ flowchart TB
 v0.2 runs and v0.3's drivers are proven; v0.4 and up are typed requirements in
 [rivet](https://github.com/pulseengine/rivet), where readiness is a query over closed
 verification (`rivet release status` goes non-zero until each V closes), not a calendar.
-The shape is fixed and v0.2 runs — a verified OS that dissolves to 3.5 KB on three real
-chips, with a path to a multi-tenant one that never grows what you trust.
+The shape is fixed and v0.2 runs in an emulator, with a path to a multi-tenant OS that
+never grows what you trust.
 
 ---
 
@@ -271,6 +277,8 @@ chips, with a path to a multi-tenant one that never grows what you trust.
 
 *Corrected on 28 October 2026: the dissolve path was called "the certified hot path". Nothing in it is certified; it is the hot path that synth transcodes ahead of time into a static native image.*
 
-*Revisited on 29 October 2026: the title says more than the post shows. Its own table lists one kernel primitive, the semaphore, as shipped with Verus and Rocq proofs and the rest of the scheduler and primitives as in progress; the drivers carry Kani proofs, and the MPU work is a proven model of the region arithmetic that does not yet program an MPU. The title is kept so the link stays stable: read it as an OS composed from components, some of which are verified.*
+*Revisited on 29 October 2026: the title says more than the post shows. Its own table lists one kernel primitive, the semaphore, as shipped with Verus and Rocq proofs and the rest of the scheduler and primitives as in progress; the drivers carry Kani proofs, and the MPU work is a proven model of the region arithmetic that does not yet program an MPU. Read it as an OS composed from components, some of which are verified.*
 
 *Corrected on 19 December 2026: the post said that scry computes the hard bounds. Its worst-case stack size can be too small in versions 1.10.0 to 3.4.0 ([warning](https://github.com/pulseengine/scry/issues/284)), so it cannot serve as a signed limit until a fixed release is out. That part of the design is still planned, as the diagram shows.*
+
+*Corrected on 19 December 2026: the post said that the whole OS, with scheduler and drivers, fits in 3.5 KB and runs bit-identical on three chips, and that the demo returned 53 on a real STM32F100. The records do not show that. The 3.5 KB image contains a demo app and the decision logic of three primitives, and ran in an emulator. What matched native code on all three chips is one function, `gust_mix`. The old title, "A verified OS, composed to 3.5 KB on real silicon", claimed the same and has been replaced; the link is unchanged.*

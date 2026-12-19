@@ -52,14 +52,14 @@ merged-memory core with no runtime `memory.grow` between them.
 [synth](https://github.com/pulseengine/synth) transcodes wasm toward native ARM
 Cortex-M and RISC-V; it doesn't yet lower floating-point or meld-fused multi-memory
 components. And this is the stop that reached **real silicon — three chips across two
-architectures**: gale's `gust` composition (app + kiln-async scheduler + dissolved
-primitives) runs bit-identical on a physical **Cortex-M4** (Nucleo G474RE, via
-probe-rs), a **Cortex-M3** (STM32F100), and — the RISC-V proof point — an **ESP32-C3**
-(RV32IMC), each correctness-matched to native with no wasm runtime left at the bottom.
+architectures**: one function from gale's `gust`, the mixer `gust_mix`, gives the same
+results as native code on a physical **Cortex-M4** (Nucleo G474RE, via probe-rs), a
+**Cortex-M3** (STM32F100), and an **ESP32-C3** (RV32IMC), with no wasm runtime left at the
+bottom. The composition of app, scheduler and primitives runs in an emulator.
 Separately, the [relay](https://github.com/pulseengine/relay) flight stack — falcon's
 control cascade (an Invariant-EKF estimator, geometric SE(3) attitude control, an ADRC
 inner loop) — still flies only in Gazebo SITL and on an **emulated** Cortex-M7. So:
-gale/gust runs on real silicon; the *flight* stack does not yet.
+a first part of gust has run on real silicon; the *flight* stack has not yet.
 
 ## 4 · Onto the drone — the tether is still on
 
@@ -92,9 +92,9 @@ doesn't — but because it lets us name each boundary honestly:
   reference wasm semantics — **not** proven equivalent. gale's own
   verification-honesty ledger insists on exactly this distinction, and so do we.
   It's the boundary where there is still something to verify.
-- **native → real silicon:** gale's `gust` already boots bit-identical on three real
-  chips across two architectures — Cortex-M4 (G474RE), Cortex-M3 (F100), and RISC-V
-  (ESP32-C3). Reached.
+- **native → real silicon:** one function from gale's `gust` matches native code on three
+  real chips across two architectures — Cortex-M4 (G474RE), Cortex-M3 (F100), and RISC-V
+  (ESP32-C3). Reached for that function, not for the whole OS.
 - **silicon → a flying drone** (jess): this is what's still ahead — getting the
   *flight* stack onto real hardware. The tether is on.
 
@@ -109,3 +109,5 @@ every crossing, including the ones that aren't proofs yet.
 [gale demo](https://pulseengine.github.io/gale/) ·
 [relay](https://github.com/pulseengine/relay) ·
 [jess](https://github.com/pulseengine/jess).*
+
+*Corrected on 19 December 2026: the post said that gust's composition of app, scheduler and primitives runs bit-identical on three chips. The records show that for one function, `gust_mix`; the composition ran in an emulator.*

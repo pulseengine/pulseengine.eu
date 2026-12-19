@@ -23,8 +23,8 @@ object by [synth](https://github.com/pulseengine/synth)** — so the OS rides th
 same wasm→ARM toolchain as the application and there is *no resident runtime* on
 the device.
 
-It works. The composed `run-demo` component boots bare-metal on a Cortex-M3 and
-returns the same `53` it returns on wasmtime. A driver added through the new
+It works. The composed `run-demo` component boots bare-metal on an emulated Cortex-M3
+(qemu) and returns the same `53` it returns on wasmtime. A driver added through the new
 `gust:hal` seam keeps its whole protocol in verified wasm with only a ~10-line
 register-poke as trusted code. And on a real STM32F100 (the gale#65 px4io
 failsafe class) the dissolved hot path measures **1.73× native LLVM** with
