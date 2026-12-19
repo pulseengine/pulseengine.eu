@@ -3740,6 +3740,30 @@ claims:
         glob: ['.github/workflows/ci.yml']
         min: 1
 
+  # The shared goal and the day's lines at session start (warte v1.6.86+).
+  # scripts/check-warte-day-note-hook.sh tests behaviour against a stub warte;
+  # this keeps the wiring, the fail-silent contract and the CI step.
+  - id: WARTE-DAY-NOTE-HOOK-WIRED-AND-SILENT
+    doc: claude-tooling/plugins/pulseengine-claude/README.md
+    text: "SessionStart** also runs `hooks/warte-day-note.sh`"
+    evidence:
+      - kind: count-min
+        pattern: '"command": "bash \$\{CLAUDE_PLUGIN_ROOT\}/hooks/warte-day-note\.sh"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/hooks.json']
+        min: 1
+      - kind: count-max
+        pattern: 'exit\s+[1-9]'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/warte-day-note.sh']
+        max: 0
+      - kind: count-min
+        pattern: 'grants no permission and replaces no decision card'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/warte-day-note.sh']
+        min: 1
+      - kind: count-min
+        pattern: 'run: bash scripts/check-warte-day-note-hook\.sh'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
+
   # Owner actions go to warte's queue (seam notice-warte/owner-actions, warte
   # v1.6.69+). Keeps the section, the machine/command/url fields, the checkable
   # done-when, and the coordinator fallback when posting is not possible.
