@@ -227,7 +227,7 @@ build-time compiler in the TCB — the only difference is whether a component is
 
 Interpreting on-device is exactly what makes **load-time trust** matter — and it's where
 [sigil](https://github.com/pulseengine/sigil) comes in.
-[scry](https://github.com/pulseengine/scry) computes the hard bounds — shadow-stack
+[scry](https://github.com/pulseengine/scry) is meant to compute the hard bounds — shadow-stack
 depth, longest execution path — **host-side**, because the target can't recompute them.
 Those bounds ride in kiln's `kiln.resource_limits` section; sigil signs the whole module
 so the bounds are *covered* by the signature; and kiln's loader runs a **`no_std`,
@@ -272,3 +272,5 @@ chips, with a path to a multi-tenant one that never grows what you trust.
 *Corrected on 28 October 2026: the dissolve path was called "the certified hot path". Nothing in it is certified; it is the hot path that synth transcodes ahead of time into a static native image.*
 
 *Revisited on 29 October 2026: the title says more than the post shows. Its own table lists one kernel primitive, the semaphore, as shipped with Verus and Rocq proofs and the rest of the scheduler and primitives as in progress; the drivers carry Kani proofs, and the MPU work is a proven model of the region arithmetic that does not yet program an MPU. The title is kept so the link stays stable: read it as an OS composed from components, some of which are verified.*
+
+*Corrected on 19 December 2026: the post said that scry computes the hard bounds. Its worst-case stack size can be too small in versions 1.10.0 to 3.4.0 ([warning](https://github.com/pulseengine/scry/issues/284)), so it cannot serve as a signed limit until a fixed release is out. That part of the design is still planned, as the diagram shows.*

@@ -154,7 +154,7 @@ change code.
 
 | Evidence | Where it runs | Required to merge | What it shows |
 |---|---|---|---|
-| gust on Renode, 17 Renode test suites across three Cortex-M3 device classes | CI, every pull request that changes code | yes | the dissolved image (one firmware image built from fused components) boots and its scheduler runs to completion on emulated boards |
+| gust on Renode, 17 Renode test suites on emulated Cortex-M3 boards | CI, every pull request that changes code | yes | 14 suites run code transcoded by synth, mostly single drivers, inside a small native test program; the other three, including the scheduler test, run native Rust only |
 | Zephyr semaphore suite on Renode | CI, three boards (M4F, M33, R5) | no | Zephyr's own tests pass with gale's kernel code in place |
 | Engine benchmark on Renode | CI, weekly | no | timing on an emulated board; Renode is not cycle-accurate, so this compares builds against each other |
 | Boards on the desk | by hand, results committed | no | the built code drives real hardware to the real effect; real cycle counts come only from boards |
@@ -191,3 +191,5 @@ Everything here is work in progress, and most of these tools are younger than
 a month. The figures are from the repositories on 2 December 2026; the replays
 ran in November.
 {% </note> %}
+
+*Corrected on 19 December 2026: the gust row said that the required Renode check boots the dissolved image and runs its scheduler to completion. The scheduler in that check is native Rust. Since [gale#495](https://github.com/pulseengine/gale/pull/495) on 12 November the images are built from source, and the source for that one is the native program; before that, the committed image contained the dissolved kernel. At gale commit `bb0480f1`, 14 of the 17 suites run code transcoded by synth inside a native test program, two of them with several components fused by meld. No suite runs a fully dissolved image yet.*
