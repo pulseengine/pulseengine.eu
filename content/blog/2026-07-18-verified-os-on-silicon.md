@@ -175,7 +175,7 @@ The path there is a ladder, honest about where each rung stands:
   runtime.
 - **v0.5 — isolation.** Two mutually-distrusting components in one image, each in its
   own MPU region; a faulting tenant faults instead of corrupting a sibling — hardware
-  enforcement, not a trusted check. The region *arithmetic* is already proven (below);
+  enforcement, not a trusted check. One property of the region *arithmetic* is already proven (below);
   the on-silicon programming is blocked on [synth carrying multiple memories to distinct
   native bases](https://github.com/pulseengine/synth/issues/404).
 - **v1.0 — the OS, cut.** The whole composition, signed, booting the *same* components
@@ -190,10 +190,10 @@ atom appears, the milestone fails.
 ### Isolation, honestly
 
 The v0.5 rung is where "verified OS" has to be most careful about proven versus planned.
-Today gale ships a **formally verified ARMv7-M MPU region model** (`src/mpu.rs`, proven
-in Verus *and* Lean): power-of-two sizing, a 32-byte minimum, base-alignment, and — the
-subtle one, from a hazard analysis finding — that `base + size` can't wrap the address
-space and silently defeat isolation:
+Today gale ships an **ARMv7-M MPU region check** (`src/mpu.rs`): power-of-two sizing, a
+32-byte minimum, base-alignment, and — the subtle one, from a hazard analysis finding —
+that `base + size` can't wrap the address space and silently defeat isolation. Verus
+proves that last property, the one in the `ensures` line:
 
 ```rust
 pub fn validate_region(base: u32, size: u32) -> (result: bool)
@@ -209,10 +209,10 @@ pub fn validate_region(base: u32, size: u32) -> (result: bool)
 ```
 
 That mirrors Zephyr's `mpu_partition_is_valid()` line for line — but read it honestly:
-it's a proven model of the region *arithmetic*. It does not yet *program* an MPU
+it's a check of the region *arithmetic*, with one property proven. It does not yet *program* an MPU
 register or *trap* a faulting tenant on silicon. That step — one MPU region per component
 memory, reprogrammed on context switch — is the v0.5 TCB work, and it's blocked on synth
-lowering multiple linear memories to distinct native bases. So: the region math is
+lowering multiple linear memories to distinct native bases. So: one property of the region math is
 proven; the on-silicon enforcement is designed and unbuilt, with the kill-criterion
 already written down — *a crafted tenant writes outside its region without a fault.*
 

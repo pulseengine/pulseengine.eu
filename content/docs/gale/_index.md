@@ -44,16 +44,16 @@ Each primitive has its own CONFIG guard — adopt incrementally.
 ## How it connects
 
 - **spar:** models the kernel architecture in AADL; scheduling analysis validates timing before implementation
-- **Verus:** SMT checks of requires/ensures contracts on all 39 modules, with a declared trusted base of `external_body` functions
+- **Verus:** SMT checks of requires/ensures contracts on the kernel modules, with a declared trusted base of `external_body` functions
 - **Rocq:** theorem proving over hand-written models, fully proven for 10 modules; `poll` and `thread_lifecycle` are `Admitted` stubs, `sched` is partly proven
-- **Lean:** scheduling theory (RMA bound, priority ceiling, priority-queue ordering), not implementation proofs
+- **Lean:** scheduling theory (RMA bound, priority ceiling, priority-queue ordering) and abstract models such as MPU regions and ring buffers, not implementation proofs
 - **Kani:** bounded model checking; the kernel harnesses hold within stated bounds such as `count <= 20`
 - **rivet:** tracks every requirement, design decision, and verification result; STPA safety analysis managed as rivet artifacts
 - **kiln:** gale and kiln together provide the runtime platform for relay and wohl
 
 ## Limitations
 
-- Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on pull requests that touch proof-relevant paths, on pushes, and weekly. A green run is not "all proven": Rocq accepts `Admitted`, and Verus runs without `--no-cheating`, so its declared trusted base is accepted
+- Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly. A green run is not "all proven": Rocq accepts `Admitted`, and Verus runs without `--no-cheating`, so its declared trusted base is accepted
 - The proofs are about the Rust source and abstract models. The native code the meld, loom and synth pipeline produces from it is differentially tested against a reference semantics, not proven equivalent
 - Functional tests (cargo test, Zephyr integration, Renode) run on every commit
 - The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven vs what is tested

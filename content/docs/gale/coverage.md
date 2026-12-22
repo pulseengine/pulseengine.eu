@@ -17,7 +17,7 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | Status | Meaning |
 |--------|---------|
 | REPLACED | Gale C shim replaces upstream; CONFIG guard excludes original |
-| HELPERS | Gale provides decision helpers with Verus-checked contracts; upstream .c still compiled. Some helpers are not called by the kernel yet; the table says which. |
+| HELPERS | Gale provides decision helpers, most with Verus-checked contracts; upstream .c still compiled. Some helpers are not called by the kernel yet; the table says which. |
 | EXCLUDED | Assessed and intentionally excluded from Gale scope |
 
 ## File Coverage Table
@@ -34,7 +34,7 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 8 | `futex.c` | 105 | REPLACED | `CONFIG_GALE_KERNEL_FUTEX` — verified value comparison |
 | 9 | `timeslicing.c` | 161 | REPLACED | `CONFIG_GALE_KERNEL_TIMESLICE` — verified yield decision when a slice expires |
 | 10 | `kheap.c` | 218 | REPLACED | `CONFIG_GALE_KERNEL_KHEAP` — verified wait/return decision after an allocation attempt |
-| 11 | `fatal.c` | 179 | REPLACED | `CONFIG_GALE_KERNEL_FATAL` — verified error classification |
+| 11 | `fatal.c` | 179 | REPLACED | `CONFIG_GALE_KERNEL_FATAL` — error classification proven in an inner function; the contract of the function the kernel calls covers only unknown codes |
 | 12 | `mempool.c` | 204 | REPLACED | `CONFIG_GALE_KERNEL_MEMPOOL` — verified return/fail decision after an allocation attempt |
 | 13 | `dynamic.c` | 175 | REPLACED | `CONFIG_GALE_KERNEL_DYNAMIC` — verified thread pool tracking |
 | 14 | `smp.c` | 264 | HELPERS | `CONFIG_GALE_KERNEL_SMP_STATE` — verified CPU start/stop counter, not called by the kernel yet |
@@ -43,7 +43,7 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 17 | `mem_slab.c` | 353 | REPLACED | `CONFIG_GALE_KERNEL_MEM_SLAB` — verified block count tracking |
 | 18 | `queue.c` | 498 | REPLACED | `CONFIG_GALE_KERNEL_QUEUE` — verified wake/insert and dequeue/empty decisions |
 | 19 | `mailbox.c` | 461 | REPLACED | `CONFIG_GALE_KERNEL_MBOX` — verified data size (minimum) and match/wait decision |
-| 20 | `condvar.c` | 171 | HELPERS | Verified signal/broadcast/wait decisions, called from gale's C file |
+| 20 | `condvar.c` | 171 | HELPERS | Verified signal/broadcast/wait decisions, called from gale's C file; Zephyr still compiles the upstream file as well |
 | 21 | `work.c` | 1275 | HELPERS | 2 decision helpers, partly specified, not called by the kernel yet; upstream compiled |
 | 22 | `timeout.c` | 351 | HELPERS | Tick arithmetic proven in Rust helpers, not called by the kernel yet; upstream compiled (defines z_abort_timeout) |
 | 23 | `timer.c` | 434 | HELPERS | Status-increment helper verified, not called by the kernel yet; upstream compiled (defines sys_clock_announce) |
@@ -61,7 +61,7 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 35 | `usage.c` | 484 | EXCLUDED | Thread runtime stats (cycle counting), monitoring/debug only |
 | 36 | `obj_core.c` | 287 | EXCLUDED | Object core framework (linked list + stats), debug/introspection only |
 | 37 | `thread_monitor.c` | 110 | EXCLUDED | Thread list iteration (k_thread_foreach), debug/monitoring only |
-| 38 | `spinlock_validate.c` | 52 | EXCLUDED | Debug spinlock validation (CONFIG_SPIN_VALIDATE), debug-only |
+| 38 | `spinlock_validate.c` | 52 | REPLACED | `CONFIG_GALE_KERNEL_SPINLOCK_VALIDATE` — verified lock check; only in debug builds (CONFIG_SPIN_VALIDATE) |
 | 39 | `device.c` | 277 | EXCLUDED | Device model init/lookup, no kernel primitive state |
 | 40 | `init.c` | 652 | EXCLUDED | Kernel boot sequence orchestration, calls into all subsystems |
 | 41 | `idle.c` | 104 | EXCLUDED | Idle thread loop, power management glue, no kernel state |
@@ -70,10 +70,10 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 44 | `ipi.c` | 204 | EXCLUDED | Inter-processor interrupt signaling, SMP hardware glue |
 | 45 | `atomic_c.c` | 414 | EXCLUDED | Software atomic operations fallback, compiler/arch intrinsics |
 | 46 | `mmu.c` | 1837 | EXCLUDED | Memory management unit, arch-specific page table management |
-| 47 | `mem_domain.c` | 424 | EXCLUDED | Memory domain/partition management, userspace infrastructure |
-| 48 | `userspace.c` | 1039 | EXCLUDED | Userspace syscall handling + object permission framework |
+| 47 | `mem_domain.c` | 424 | REPLACED | `CONFIG_GALE_KERNEL_MEM_DOMAIN` — verified size and overlap check for a pair of partitions; the loop over all partitions is not verified |
+| 48 | `userspace.c` | 1039 | REPLACED | `CONFIG_GALE_KERNEL_USERSPACE` — verified access decision, and type and permission errors when an object is validated |
 | 49 | `userspace_handler.c` | 89 | EXCLUDED | Userspace handler stubs, syscall verification helpers |
-| 50 | `cpu_mask.c` | 72 | EXCLUDED | CPU affinity mask get/set, SMP scheduling attribute only |
+| 50 | `cpu_mask.c` | 72 | REPLACED | `CONFIG_GALE_KERNEL_CPU_MASK` — verified change of the CPU mask |
 | 51 | `paging/statistics.c` | 251 | EXCLUDED | Demand paging statistics counters, monitoring only |
 
 ## Exclusion Rationale Summary
@@ -98,7 +98,7 @@ support. Replacing them would add zero safety value.
 | `sys_clock_hw_cycles.c` | Stores hw cycles-per-sec, weak update for runtime frequency changes |
 | `nothread.c` | Fallback k_sleep/k_is_in_isr for single-threaded (!MULTITHREADING) configs |
 
-### Monitoring / Debug (files 35-38)
+### Monitoring / Debug (files 35-37)
 
 These files are compiled only under optional debug/monitoring Kconfig
 options. They observe kernel state but do not participate in scheduling,
@@ -109,12 +109,11 @@ synchronization, or resource management decisions.
 | `usage.c` | Thread/CPU cycle accounting for runtime stats; read-only observation |
 | `obj_core.c` | Object core registry (linked list + stats); introspection framework |
 | `thread_monitor.c` | Thread list walk (k_thread_foreach); debug iteration only |
-| `spinlock_validate.c` | Debug-only spinlock owner tracking (CONFIG_SPIN_VALIDATE) |
 
-### Infrastructure / Platform (files 39-51)
+### Infrastructure / Platform (the excluded files from 39 on)
 
 These files provide kernel infrastructure (boot, device model, memory
-management, userspace) that operates below or outside the kernel primitive
+management) that operates below or outside the kernel primitive
 layer that Gale targets.
 
 | File | Rationale |
@@ -127,32 +126,30 @@ layer that Gale targets.
 | `ipi.c` | Inter-processor interrupt signaling for SMP |
 | `atomic_c.c` | Software fallback for atomic operations (compiler intrinsic replacement) |
 | `mmu.c` | Page table management, virtual memory mapping |
-| `mem_domain.c` | Memory domain/partition management for userspace isolation |
-| `userspace.c` | Syscall dispatch, object permission tables, userspace framework |
 | `userspace_handler.c` | Syscall verification handler stubs |
-| `cpu_mask.c` | CPU affinity bitmask for SMP thread pinning |
 | `paging/statistics.c` | Demand paging hit/miss/eviction counters |
 
 ## Coverage Summary
 
 | Category | Files | Lines |
 |----------|------:|------:|
-| REPLACED (CONFIG guard active) | 18 | 8,254 |
+| REPLACED (CONFIG guard active) | 22 | 9,841 |
 | HELPERS (decision helpers) | 5 | 2,495 |
-| **Total files gale touches** | **23** | **10,749** |
+| **Total files gale touches** | **27** | **12,336** |
 | EXCLUDED (trivial/boilerplate) | 11 | 648 |
-| EXCLUDED (monitoring/debug) | 4 | 933 |
-| EXCLUDED (infrastructure/platform) | 13 | 5,431 |
-| **Total excluded** | **28** | **7,012** |
+| EXCLUDED (monitoring/debug) | 3 | 881 |
+| EXCLUDED (infrastructure/platform) | 10 | 3,896 |
+| **Total excluded** | **24** | **5,425** |
 | **Grand total** | **51** | **17,761** |
 
-**gale touches 23 of 51 files (45%). In 17 of them the C code calls functions with Verus-checked contracts.** Line counts are the size of the upstream files, not of verified code.
+**gale touches 27 of 51 files (53%). In 21 of them gale's C code calls functions with Verus-checked contracts.** Line counts are the size of the upstream files when this table was made, not of verified code; they differ between Zephyr versions.
 
-The 28 excluded files fall into three categories: boilerplate, debug and
+The 24 excluded files fall into three categories: boilerplate, debug and
 monitoring, or platform infrastructure below the kernel primitive layer.
 
-The 23 files span the kernel's synchronization primitives
+The 27 files span the kernel's synchronization primitives
 (semaphore, mutex, condvar, message queue, stack, pipe, event, poll, futex),
 resource management (memory slab, kheap, mempool, queue, mailbox, work),
 and scheduling/lifecycle (scheduler, thread, timer, timeout, timeslice,
-fatal, dynamic, SMP state).
+fatal, dynamic, SMP state, CPU mask), and userspace (memory domains, object
+permissions).

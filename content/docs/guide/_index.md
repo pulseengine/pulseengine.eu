@@ -55,7 +55,7 @@ Each layer catches different classes of bugs. Formal proofs catch logical errors
 
 [gale](https://github.com/pulseengine/gale) is the first project built entirely within this ecosystem. It replaces the C kernel primitives of Zephyr RTOS with Rust whose source carries Verus contracts — semaphores, mutexes, scheduler, message queues, memory slabs, pipes, condition variables, event flags, polling, timeslicing, and more.
 
-The Zephyr kernel has 51 source files. Gale replaces 19 of them completely, provides verified decision helpers for 4 more, and documents why the remaining 28 are excluded (boot glue, debug infrastructure, hardware drivers — no kernel state mutation, no safety impact).
+The Zephyr kernel has 51 source files. Gale replaces 22 of them, provides decision helpers for 5 more, and documents why the remaining 24 are excluded. Replacing a file does not mean that everything in it is proven; the [coverage page](/docs/gale/coverage/) says what is verified in each.
 
 **How it verifies:**
 
@@ -78,7 +78,7 @@ rivet tracks every requirement, design decision, and verification result. The ST
 
 **The honest status:**
 
-Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on pull requests that touch proof-relevant paths, on pushes, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and three modules are still stubs, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The functional tests (cargo test, Zephyr integration, Renode) run on every commit. The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven, what is tested, and where the gaps are.
+Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and three modules still contain unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The functional tests (cargo test, Zephyr integration, Renode) run on every commit. The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven, what is tested, and where the gaps are.
 
 gale is targeting ASIL-D. The verification infrastructure exists because it has to.
 
