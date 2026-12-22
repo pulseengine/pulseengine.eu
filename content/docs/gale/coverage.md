@@ -1,7 +1,7 @@
 +++
 title = "Kernel Coverage"
 template = "docs.html"
-description = "Which Zephyr kernel primitives are implemented and verified"
+description = "Which Zephyr kernel files gale replaces or helps, and what is verified in each"
 weight = 3
 +++
 
@@ -17,7 +17,7 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | Status | Meaning |
 |--------|---------|
 | REPLACED | Gale C shim replaces upstream; CONFIG guard excludes original |
-| HELPERS | Gale provides verified decision helpers; upstream .c still compiled |
+| HELPERS | Gale provides decision helpers with Verus-checked contracts; upstream .c still compiled. Some helpers are not called by the kernel yet; the table says which. |
 | EXCLUDED | Assessed and intentionally excluded from Gale scope |
 
 ## File Coverage Table
@@ -28,25 +28,25 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 2 | `mutex.c` | 337 | REPLACED | `CONFIG_GALE_KERNEL_MUTEX` — verified ownership + lock_count |
 | 3 | `msg_q.c` | 516 | REPLACED | `CONFIG_GALE_KERNEL_MSGQ` — verified ring buffer index arithmetic |
 | 4 | `stack.c` | 222 | REPLACED | `CONFIG_GALE_KERNEL_STACK` — verified LIFO count/capacity |
-| 5 | `pipe.c` | 358 | REPLACED | `CONFIG_GALE_KERNEL_PIPE` — verified state machine + byte count |
-| 6 | `events.c` | 448 | REPLACED | `CONFIG_GALE_KERNEL_EVENT` — verified bitmask operations |
-| 7 | `poll.c` | 810 | REPLACED | `CONFIG_GALE_KERNEL_POLL` — verified event state machine |
-| 8 | `futex.c` | 105 | REPLACED | `CONFIG_GALE_KERNEL_FUTEX` — verified value comparison + wake count |
-| 9 | `timeslicing.c` | 161 | REPLACED | `CONFIG_GALE_KERNEL_TIMESLICE` — verified tick accounting |
-| 10 | `kheap.c` | 218 | REPLACED | `CONFIG_GALE_KERNEL_KHEAP` — verified byte-level allocation tracking |
+| 5 | `pipe.c` | 358 | REPLACED | `CONFIG_GALE_KERNEL_PIPE` — verified reset and closed-pipe errors when writing; byte counts proven only on a model |
+| 6 | `events.c` | 448 | REPLACED | `CONFIG_GALE_KERNEL_EVENT` — verified post/set/clear; wait-any/all condition checked with Kani |
+| 7 | `poll.c` | 810 | REPLACED | `CONFIG_GALE_KERNEL_POLL` — verified signal-raise decision |
+| 8 | `futex.c` | 105 | REPLACED | `CONFIG_GALE_KERNEL_FUTEX` — verified value comparison |
+| 9 | `timeslicing.c` | 161 | REPLACED | `CONFIG_GALE_KERNEL_TIMESLICE` — verified yield decision when a slice expires |
+| 10 | `kheap.c` | 218 | REPLACED | `CONFIG_GALE_KERNEL_KHEAP` — verified wait/return decision after an allocation attempt |
 | 11 | `fatal.c` | 179 | REPLACED | `CONFIG_GALE_KERNEL_FATAL` — verified error classification |
-| 12 | `mempool.c` | 204 | REPLACED | `CONFIG_GALE_KERNEL_MEMPOOL` — verified block pool allocation |
+| 12 | `mempool.c` | 204 | REPLACED | `CONFIG_GALE_KERNEL_MEMPOOL` — verified return/fail decision after an allocation attempt |
 | 13 | `dynamic.c` | 175 | REPLACED | `CONFIG_GALE_KERNEL_DYNAMIC` — verified thread pool tracking |
-| 14 | `smp.c` | 264 | REPLACED | `CONFIG_GALE_KERNEL_SMP_STATE` — verified CPU start/stop count |
-| 15 | `sched.c` | 1605 | REPLACED | `CONFIG_GALE_KERNEL_SCHED` — verified next_up + preemption |
-| 16 | `thread.c` | 1367 | REPLACED | `CONFIG_GALE_KERNEL_THREAD_LIFECYCLE` — verified create/exit counting |
+| 14 | `smp.c` | 264 | HELPERS | `CONFIG_GALE_KERNEL_SMP_STATE` — verified CPU start/stop counter, not called by the kernel yet |
+| 15 | `sched.c` | 1605 | REPLACED | `CONFIG_GALE_KERNEL_SCHED` — upstream scheduler C in gale's file; Rust preemption decision proven but not switched on |
+| 16 | `thread.c` | 1367 | REPLACED | `CONFIG_GALE_KERNEL_THREAD_LIFECYCLE` — upstream thread C in gale's file; counting proven only in a separate Rust model |
 | 17 | `mem_slab.c` | 353 | REPLACED | `CONFIG_GALE_KERNEL_MEM_SLAB` — verified block count tracking |
-| 18 | `queue.c` | 498 | REPLACED | `CONFIG_GALE_KERNEL_QUEUE` — verified unbounded queue counter |
-| 19 | `mailbox.c` | 461 | REPLACED | `CONFIG_GALE_KERNEL_MBOX` — verified send validation + ID matching |
-| 20 | `condvar.c` | 171 | HELPERS | Verified by composition (pure wait queue wrapper, no FFI) |
-| 21 | `work.c` | 1275 | HELPERS | 2 decision helpers (submit/cancel state flags); upstream compiled |
-| 22 | `timeout.c` | 351 | HELPERS | Verified tick arithmetic; upstream compiled (defines z_abort_timeout) |
-| 23 | `timer.c` | 434 | HELPERS | Verified status counter; upstream compiled (defines sys_clock_announce) |
+| 18 | `queue.c` | 498 | REPLACED | `CONFIG_GALE_KERNEL_QUEUE` — verified wake/insert and dequeue/empty decisions |
+| 19 | `mailbox.c` | 461 | REPLACED | `CONFIG_GALE_KERNEL_MBOX` — verified data size (minimum) and match/wait decision |
+| 20 | `condvar.c` | 171 | HELPERS | Verified signal/broadcast/wait decisions, called from gale's C file |
+| 21 | `work.c` | 1275 | HELPERS | 2 decision helpers, partly specified, not called by the kernel yet; upstream compiled |
+| 22 | `timeout.c` | 351 | HELPERS | Tick arithmetic proven in Rust helpers, not called by the kernel yet; upstream compiled (defines z_abort_timeout) |
+| 23 | `timer.c` | 434 | HELPERS | Status-increment helper verified, not called by the kernel yet; upstream compiled (defines sys_clock_announce) |
 | 24 | `banner.c` | 48 | EXCLUDED | Prints startup text, no kernel state, no safety impact |
 | 25 | `version.c` | 21 | EXCLUDED | Returns compile-time constant KERNELVERSION, no logic |
 | 26 | `main_weak.c` | 30 | EXCLUDED | Weak default main() stub, linker fallback only |
@@ -137,24 +137,22 @@ layer that Gale targets.
 
 | Category | Files | Lines |
 |----------|------:|------:|
-| REPLACED (CONFIG guard active) | 19 | 8,518 |
-| HELPERS (verified decision logic) | 4 | 2,231 |
-| **Total Gale-covered** | **23** | **10,749** |
+| REPLACED (CONFIG guard active) | 18 | 8,254 |
+| HELPERS (decision helpers) | 5 | 2,495 |
+| **Total files gale touches** | **23** | **10,749** |
 | EXCLUDED (trivial/boilerplate) | 11 | 648 |
 | EXCLUDED (monitoring/debug) | 4 | 933 |
 | EXCLUDED (infrastructure/platform) | 13 | 5,431 |
 | **Total excluded** | **28** | **7,012** |
 | **Grand total** | **51** | **17,761** |
 
-**Coverage: 23 / 51 files = 45% by file count, 10,749 / 17,761 lines = 61% by line count.**
+**gale touches 23 of 51 files (45%). In 17 of them the C code calls functions with Verus-checked contracts.** Line counts are the size of the upstream files, not of verified code.
 
-All 28 excluded files have been individually assessed and confirmed to
-contain no safety-critical kernel primitive logic. They fall into three
-categories: trivial boilerplate (no state), debug/monitoring (read-only
-observation), or platform infrastructure (below the kernel primitive layer).
+The 28 excluded files fall into three categories: boilerplate, debug and
+monitoring, or platform infrastructure below the kernel primitive layer.
 
-The 23 Gale-covered files account for all kernel synchronization primitives
+The 23 files span the kernel's synchronization primitives
 (semaphore, mutex, condvar, message queue, stack, pipe, event, poll, futex),
-all resource management (memory slab, kheap, mempool, queue, mailbox, work),
-and all scheduling/lifecycle (scheduler, thread, timer, timeout, timeslice,
+resource management (memory slab, kheap, mempool, queue, mailbox, work),
+and scheduling/lifecycle (scheduler, thread, timer, timeout, timeslice,
 fatal, dynamic, SMP state).

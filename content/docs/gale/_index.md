@@ -45,7 +45,7 @@ Each primitive has its own CONFIG guard — adopt incrementally.
 
 - **spar:** models the kernel architecture in AADL; scheduling analysis validates timing before implementation
 - **Verus:** SMT checks of requires/ensures contracts on all 39 modules, with a declared trusted base of `external_body` functions
-- **Rocq:** theorem proving over hand-written models, fully proven for 10 modules; `poll`, `sched` and `thread_lifecycle` are `Admitted` stubs
+- **Rocq:** theorem proving over hand-written models, fully proven for 10 modules; `poll` and `thread_lifecycle` are `Admitted` stubs, `sched` is partly proven
 - **Lean:** scheduling theory (RMA bound, priority ceiling, priority-queue ordering), not implementation proofs
 - **Kani:** bounded model checking; the kernel harnesses hold within stated bounds such as `count <= 20`
 - **rivet:** tracks every requirement, design decision, and verification result; STPA safety analysis managed as rivet artifacts
