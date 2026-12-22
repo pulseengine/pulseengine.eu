@@ -23,7 +23,7 @@ Part of the [PulseEngine](https://github.com/pulseengine) toolchain.
 
 ## Modules
 
-gale has 56 Rust modules in its Verus target (gale 49e0ceec, 2026-12-22); the tables below list the 39 counted in May 2026, and the [coverage page](/docs/gale/coverage/) lists what they replace. All 39 passed Verus SMT verification (805 verified, 0 errors, as recorded in gale's ledger on 2026-05-03). "Verified" in the tables below means the bodies Verus checked against their requires/ensures contracts; the `external_body` shims are trusted, not checked. A contract can say less than the property listed beside it, so read a range as the intended properties, not as proven ones:
+gale has 56 Rust modules in its Verus target (gale 49e0ceec, 2026-12-22); the tables below list 38 of them, and the [coverage page](/docs/gale/coverage/) covers those that stand for a file in Zephyr's `kernel/`. gale's ledger of 2026-05-03 records "39/39 modules, 805 verified, 0 errors"; the target already held 50 modules then. "Verified" in the tables below means the bodies Verus checked against their requires/ensures contracts; the `external_body` shims are trusted, not checked. A contract can say less than the property listed beside it, so read a range as the intended properties, not as proven ones:
 
 **Synchronization**
 
@@ -117,14 +117,14 @@ src/*.rs          Verus-annotated Rust (single source of truth)
 
 ### Formal verification (via Bazel + Nix, in the Formal Verification workflow):
 
-- **Verus (SMT/Z3):** 39 of the then 39 modules, 805 properties verified by Z3 (0 errors) per gale's ledger dated 2026-05-03, with 135 `external_body` functions and 2 `assume_specification` calls trusted rather than checked (gale @ a097ff6, counted 2026-10-29). CI does not pass `--no-cheating`.
+- **Verus (SMT/Z3):** gale's ledger dated 2026-05-03 records 39/39 modules and 805 properties verified by Z3 (0 errors), with 135 `external_body` functions and 2 `assume_specification` calls trusted rather than checked (gale @ a097ff6, counted 2026-10-29). CI does not pass `--no-cheating`.
 - **Rocq:** 10 fully proven abstract invariant modules over Z-valued math; 64 theorems in `poll`, `sched` and `thread_lifecycle` are `Admitted`, which Rocq accepts, so a green Rocq job does not mean they are proven. NOT connected to the Rust code: the proofs reason about hand-written mathematical models. Only the semaphore file also imports the rocq-of-rust translation, for structural checks such as constants and argument counts.
 - **Lean 4:** 8 files: scheduling theory (RMA bound, priority ceiling, priority-queue ordering) and abstract models such as MPU regions and ring buffers. Not implementation proofs.
 - **Kani BMC:** up to 531 bounded model checking harnesses (counted in the source at gale 49e0ceec, 2026-12-22), run in CI. Many kernel harnesses assume a bound (`count <= 20`, `capacity <= 100`), so they hold up to that bound, not for all inputs.
 
 ### Functional testing (CI-enforced on every commit):
 
-- **cargo test:** ~1015 runtime tests on stripped (non-Verus) code
+- **cargo test:** ~995 runtime tests on stripped (non-Verus) code
 - **Zephyr integration:** 36 upstream test suites on QEMU (M3 + MPS2/AN385 with MPU)
 - **Renode emulation:** 3 boards (Cortex-M4F, M33, R5)
 - **Coverage:** Rust + Zephyr C line coverage → Codecov

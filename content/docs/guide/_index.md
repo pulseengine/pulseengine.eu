@@ -55,7 +55,7 @@ Each layer catches different classes of bugs. Formal proofs catch logical errors
 
 [gale](https://github.com/pulseengine/gale) is the first project built entirely within this ecosystem. It replaces the C kernel primitives of Zephyr RTOS with Rust whose source carries Verus contracts — semaphores, mutexes, scheduler, message queues, memory slabs, pipes, condition variables, event flags, polling, timeslicing, and more.
 
-The Zephyr kernel has 51 source files. Gale replaces 22 of them, provides decision helpers for 5 more, and documents why the remaining 24 are excluded. Replacing a file does not mean that everything in it is proven; the [coverage page](/docs/gale/coverage/) says what is verified in each.
+The Zephyr kernel has 51 source files. Gale replaces 22 of them, provides decision helpers for 6 more, and documents why the remaining 23 are excluded. Replacing a file does not mean that everything in it is proven; the [coverage page](/docs/gale/coverage/) says what is verified in each.
 
 **How it verifies:**
 

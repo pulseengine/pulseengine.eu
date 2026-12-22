@@ -61,13 +61,13 @@ Total kernel source files: 51 (excluding `dynamic_disabled.c`, which is the
 | 35 | `usage.c` | 484 | EXCLUDED | Thread runtime stats (cycle counting), monitoring/debug only |
 | 36 | `obj_core.c` | 287 | EXCLUDED | Object core framework (linked list + stats), debug/introspection only |
 | 37 | `thread_monitor.c` | 110 | EXCLUDED | Thread list iteration (k_thread_foreach), debug/monitoring only |
-| 38 | `spinlock_validate.c` | 52 | REPLACED | `CONFIG_GALE_KERNEL_SPINLOCK_VALIDATE` — verified lock check; only in debug builds (CONFIG_SPIN_VALIDATE) |
+| 38 | `spinlock_validate.c` | 52 | REPLACED | `CONFIG_GALE_KERNEL_SPINLOCK_VALIDATE` — verified lock, unlock and owner checks; only on SMP builds, for spinlock validation |
 | 39 | `device.c` | 277 | EXCLUDED | Device model init/lookup, no kernel primitive state |
 | 40 | `init.c` | 652 | EXCLUDED | Kernel boot sequence orchestration, calls into all subsystems |
 | 41 | `idle.c` | 104 | EXCLUDED | Idle thread loop, power management glue, no kernel state |
 | 42 | `system_work_q.c` | 38 | EXCLUDED | Defines single system workqueue thread, trivial init |
 | 43 | `priority_queues.c` | 30 | EXCLUDED | Red-black tree wrappers for CONFIG_SCHED_SCALABLE, data structure glue |
-| 44 | `ipi.c` | 204 | EXCLUDED | Inter-processor interrupt signaling, SMP hardware glue |
+| 44 | `ipi.c` | 204 | HELPERS | IPI mask computed in Rust and called from gale's scheduler file on SMP builds; its result is not specified in Verus; upstream compiled |
 | 45 | `atomic_c.c` | 414 | EXCLUDED | Software atomic operations fallback, compiler/arch intrinsics |
 | 46 | `mmu.c` | 1837 | EXCLUDED | Memory management unit, arch-specific page table management |
 | 47 | `mem_domain.c` | 424 | REPLACED | `CONFIG_GALE_KERNEL_MEM_DOMAIN` — verified size and overlap check for a pair of partitions; the loop over all partitions is not verified |
@@ -123,7 +123,6 @@ layer that Gale targets.
 | `idle.c` | Idle thread loop and power management hooks |
 | `system_work_q.c` | System workqueue thread creation (3 lines of init code) |
 | `priority_queues.c` | Red-black tree node wrappers for scalable run queues |
-| `ipi.c` | Inter-processor interrupt signaling for SMP |
 | `atomic_c.c` | Software fallback for atomic operations (compiler intrinsic replacement) |
 | `mmu.c` | Page table management, virtual memory mapping |
 | `userspace_handler.c` | Syscall verification handler stubs |
@@ -134,22 +133,23 @@ layer that Gale targets.
 | Category | Files | Lines |
 |----------|------:|------:|
 | REPLACED (CONFIG guard active) | 22 | 9,841 |
-| HELPERS (decision helpers) | 5 | 2,495 |
-| **Total files gale touches** | **27** | **12,336** |
+| HELPERS (decision helpers) | 6 | 2,699 |
+| **Total files gale touches** | **28** | **12,540** |
 | EXCLUDED (trivial/boilerplate) | 11 | 648 |
 | EXCLUDED (monitoring/debug) | 3 | 881 |
-| EXCLUDED (infrastructure/platform) | 10 | 3,896 |
-| **Total excluded** | **24** | **5,425** |
+| EXCLUDED (infrastructure/platform) | 9 | 3,692 |
+| **Total excluded** | **23** | **5,221** |
 | **Grand total** | **51** | **17,761** |
 
-**gale touches 27 of 51 files (53%). In 21 of them gale's C code calls functions with Verus-checked contracts.** Line counts are the size of the upstream files when this table was made, not of verified code; they differ between Zephyr versions.
+**gale touches 28 of 51 files (55%). In 21 of them gale's C code calls functions with Verus-checked contracts.** Line counts are the size of the upstream files when this table was made, not of verified code; they differ between Zephyr versions.
 
-The 24 excluded files fall into three categories: boilerplate, debug and
+The 23 excluded files fall into three categories: boilerplate, debug and
 monitoring, or platform infrastructure below the kernel primitive layer.
+Optional shims for `usage.c`, `mmu.c` and `atomic_c.c` exist but are off by default.
 
-The 27 files span the kernel's synchronization primitives
+The 28 files span the kernel's synchronization primitives
 (semaphore, mutex, condvar, message queue, stack, pipe, event, poll, futex),
 resource management (memory slab, kheap, mempool, queue, mailbox, work),
 and scheduling/lifecycle (scheduler, thread, timer, timeout, timeslice,
-fatal, dynamic, SMP state, CPU mask), and userspace (memory domains, object
+fatal, dynamic, SMP state, CPU mask, IPI mask, spinlock validation), and userspace (memory domains, object
 permissions).

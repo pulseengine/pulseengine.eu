@@ -8,7 +8,7 @@ weight = 40
 
 ## What it does
 
-gale replaces Zephyr RTOS kernel C source files with Rust equivalents. Verus checks the Rust source against its contracts, Rocq proves invariants of abstract models of some primitives, and Lean proves scheduling theory. Your Zephyr application code does not change. The C API stays the same: gale provides the implementation behind it through an FFI layer that Kani bounded-checks and differential tests compare against the Rust model. The FFI shims Verus does not look inside are reviewed by eye against the C they replace.
+gale replaces Zephyr RTOS kernel C source files with Rust equivalents. Verus checks the Rust source against its contracts, Rocq proves invariants of abstract models of some primitives, and Lean proves scheduling theory and properties of further abstract models. Your Zephyr application code does not change. The C API stays the same: gale provides the implementation behind it through an FFI layer that Kani bounded-checks and differential tests compare against the Rust model. The FFI shims Verus does not look inside are reviewed by eye against the C they replace.
 
 **Input:** a Zephyr project using standard kernel APIs (semaphores, mutexes, message queues, etc.).
 **Output:** the same Zephyr application, running on gale's Rust kernel primitives instead of the original C.
