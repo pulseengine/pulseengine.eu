@@ -523,7 +523,11 @@ class Warte:
             if method == "GET":
                 raise  # a refused read is not a refused write; the caller says what it lost
             self.writable = False
-            if self._token:
+            if self._token and str(e) == "403":
+                self._say("warte refused the write (HTTP 403): this session's token is valid, but not for this agent "
+                          "or not for this write; each agent sends its own outbox from its own session; reads still "
+                          "work, notices stay in the outbox", key="refused")
+            elif self._token:
                 self._say(f"warte refused the write (HTTP {e}): it did not accept the bearer token "
                           "(expired, or minted from another seed?); reads still work, notices stay in the outbox",
                           key="refused")
@@ -2169,6 +2173,8 @@ def _stub_warte():
             if state.get("require_auth") and (not auth or (
                     state.get("token") and auth != "Bearer " + state["token"])):
                 return self._send(401)  # the deployed warte's auth middleware on every write
+            if state.get("write_403"):  # a valid token bound to another agent
+                return self._send(403)
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"null")
             if self.path == "/warte/api/agents/register":
                 state["n"] += 1
@@ -2468,6 +2474,14 @@ def self_test():
             rw = post_notice(at, ww, root_schema, dict(info, id=new_notice_id(), agent="tokentest"))
             check("token: a wrong token is refused too and kept in the outbox",
                   rw["warte"] == "outbox" and "did not accept the bearer token" in errw.getvalue())
+            # 403: a valid token of another agent is not called expired
+            state["write_403"], errf = True, io.StringIO()
+            rf = post_notice(at, Warte(base, timeout=3, err=errf, token=secret), root_schema,
+                             dict(info, id=new_notice_id(), agent="tokentest"))
+            state["write_403"] = False
+            check("token: a 403 says the token is another agent's, not that it expired",
+                  rf["warte"] == "outbox" and "not for this agent" in errf.getvalue()
+                  and "expired" not in errf.getvalue())
             # a refused READ in the owner view is said, not swallowed (warte 1.6.44 agents:read)
             state["read_403"], errg = True, io.StringIO()
             wg = Warte(base, timeout=3, err=errg)
