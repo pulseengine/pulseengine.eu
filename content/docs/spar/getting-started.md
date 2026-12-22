@@ -76,7 +76,7 @@ spar allocate --root Pkg::System.Impl vehicle.aadl platform.aadl
 spar render --root Pkg::System.Impl -o arch.svg vehicle.aadl platform.aadl
 
 # Run verification assertions
-spar verify --root Pkg::System.Impl --rules rules.toml vehicle.aadl
+spar verify --root Pkg::System.Impl rules.toml vehicle.aadl
 ```
 
 ## CLI Commands
