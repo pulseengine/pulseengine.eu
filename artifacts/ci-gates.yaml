@@ -511,6 +511,29 @@ artifacts:
       - type: verifies
         target: REQ-DAY-NOTE-AT-START
 
+  - id: REQ-NOTICE-OUTBOX-ON-BEAT
+    type: requirement
+    title: a notice that did not reach warte goes out with the next heartbeat
+    description: >-
+      On 2026-12-22 a decision card sat in one session's outbox for over two hours: the outbox was retried only on the next post, on `sync` or at session end. `notice.py beat`, which the hooks run at most every 10 minutes, now flushes the agent's own outbox and then reports in the heartbeat how many notices are left and since when, or 0. `post` outside a repository without an agent name is refused, because such a notice was stored under "unknown" and never sent. A session that cannot reach warte still keeps its notices.
+    status: implemented
+    release: 0.86.2
+    category: functional
+    priority: should
+
+  - id: VER-NOTICE-OUTBOX-ON-BEAT
+    type: verification
+    title: notice.py --self-test, cases "heartbeat:" and "post: a directory without a repository name"
+    description: >-
+      Five new self-test cases against an in-process stub of warte. Negative controls 2026-12-22: without the flush one case fails, without the zero one fails, and without the name check one fails. Not run against the deployed warte; status stays implemented until a stuck notice has gone out there.
+    status: implemented
+    release: 0.86.2
+    method: automated-test
+    test-location: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py
+    links:
+      - type: verifies
+        target: REQ-NOTICE-OUTBOX-ON-BEAT
+
   - id: REQ-NO-BUILD-ARTIFACTS
     type: requirement
     title: git tracks no build artifact
