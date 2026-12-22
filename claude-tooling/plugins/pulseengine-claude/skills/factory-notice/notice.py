@@ -2697,14 +2697,15 @@ def self_test():
               and state["beats"][-1] == {"unsent": 0})
         nowhere = pathlib.Path(tmp.name) / "nowhere"
         nowhere.mkdir()
+        own = pathlib.Path(tmp.name) / "nowhere-store"  # earlier cases may have made "unknown" in the shared one
         r_un = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve()), "post", "--kind", "info",
                                "--title", "x"], cwd=nowhere, capture_output=True, text=True,
                               env={**{k: v for k, v in os.environ.items()
                                       if k not in ("PULSEENGINE_AGENT_ID", "PULSEENGINE_WARTE_URL")},
-                                   "GIT_CEILING_DIRECTORIES": tmp.name})
+                                   "GIT_CEILING_DIRECTORIES": tmp.name, "PULSEENGINE_NOTICE_DIR": str(own)})
         check("post: a directory without a repository name is refused, not stored as \"unknown\"",
               r_un.returncode == 1 and "--agent" in r_un.stderr
-              and not (pathlib.Path(os.environ["PULSEENGINE_NOTICE_DIR"]) / "unknown").exists())
+              and not (own / "unknown").exists())
 
         # 10. attention budget: config, flow cap, windows, digest, tick, review (fake clock, no network)
         def local(h, m, day=28):
