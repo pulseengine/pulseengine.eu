@@ -112,6 +112,7 @@ CACHE_TTL_S = 24 * 3600
 GIT_TIMEOUT_S = 3
 API_TIMEOUT_S = 4
 DEADLINE_S = 12
+MAX_CHECK_PAGES = 10
 SEPARATORS = {";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "\n"}
 WRAPPERS = {"command", "builtin", "exec", "nohup", "time", "nice"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
@@ -139,6 +140,11 @@ START = time.monotonic()
 
 def out_of_time():
     return time.monotonic() - START > DEADLINE_S
+
+
+def call_timeout():
+    """Seconds one API call may take: never past the hook's own deadline."""
+    return max(0.1, min(API_TIMEOUT_S, DEADLINE_S - (time.monotonic() - START)))
 
 
 # ── command parsing ──────────────────────────────────────────────────────────
@@ -519,15 +525,45 @@ def publish_check(what, cwd, env, found, target=None, spec=None):
 
 
 def checks_state(repo, sha):
-    """('green'|'red'|'pending'|'none', detail) or (None, why). Never cached."""
-    st, body = api_get("repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha))
-    if st != 200:
-        return None, body if st is None else "check-runs answered %s" % st
+    """('green'|'red'|'pending'|'none'|'incomplete', detail) or (None, why). Never cached."""
+    # One page holds at most 100 check runs. gale and relay have more on one
+    # commit, so read every page: a red check on page 2 must not read as green.
+    # A red check already read stays red when a later page cannot be read.
+    runs, unread = [], None
+    for page in range(1, MAX_CHECK_PAGES + 1):
+        path = "repos/%s/commits/%s/check-runs?per_page=100" % (repo, sha)
+        st, body = api_get(path if page == 1 else "%s&page=%d" % (path, page))
+        if st != 200:
+            unread = body if st is None else "check-runs answered %s" % st
+            break
+        try:
+            answer = json.loads(body)
+            got, total = answer.get("check_runs") or [], int(answer.get("total_count") or 0)
+        except (ValueError, TypeError, AttributeError):
+            unread = "the checks endpoints gave no JSON object"
+            break
+        runs += got
+        if len(runs) >= total:
+            break
+        if not got or page == MAX_CHECK_PAGES:
+            unread = "only %d of %d check runs could be read" % (len(runs), total)
+            break
+    if unread and not runs:
+        return None, unread
+    if unread:
+        # Part of the list is known: red, else pending, else incomplete. All ask.
+        known = [r for r in runs if isinstance(r, dict)]
+        for state, some in (
+                ("red", [r for r in known if r.get("status") == "completed"
+                         and r.get("conclusion") in CHECK_BAD]),
+                ("pending", [r for r in known if r.get("status") != "completed"])):
+            if some:
+                return state, ": " + ", ".join(str(r.get("name") or "?")[:40] for r in some[:3])
+        return "incomplete", ": " + unread
     st2, body2 = api_get("repos/%s/commits/%s/status" % (repo, sha))
     if st2 != 200:
         return None, body2 if st2 is None else "the status endpoint answered %s" % st2
     try:
-        runs = json.loads(body).get("check_runs") or []
         statuses = json.loads(body2).get("statuses") or []
     except (ValueError, AttributeError):
         return None, "the checks endpoints gave no JSON object"
@@ -960,7 +996,7 @@ def api_get(path):
         return None, "hook time budget spent"
     try:
         r = subprocess.run(["gh", "api", "-i", "--method", "GET", path],
-                           capture_output=True, text=True, timeout=API_TIMEOUT_S)
+                           capture_output=True, text=True, timeout=call_timeout())
         head, _, body = r.stdout.replace("\r\n", "\n").partition("\n\n")
         m = re.match(r"HTTP/\S+\s+(\d{3})", head)
         if m:
@@ -978,7 +1014,7 @@ def api_get(path):
         "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
         "User-Agent": "pulseengine-claude-commit-merge-guard"})
     try:
-        with urllib.request.urlopen(req, timeout=API_TIMEOUT_S) as resp:
+        with urllib.request.urlopen(req, timeout=call_timeout()) as resp:
             return resp.status, resp.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode("utf-8", "replace")

@@ -1,6 +1,6 @@
 # Owner decisions recorded in rivet. Each design-decision carries the owner's
-# decision id (D-YYYYMMDD-slug) as a whole token in its title; plant relax
-# reads this file at the PR's base ref, so a PR cannot cite an id it adds.
+# decision id (D-YYYYMMDD-slug) as a whole token in its title. A PR cites only
+# ids that are already here on the base branch, never one it adds itself.
 # An entry lands only after the owner answered the card named in it.
 artifacts:
   - id: REQ-OWNER-DECISIONS-LOGGED
@@ -9,26 +9,11 @@ artifacts:
     status: approved
     category: functional
     priority: should
-    verification-criteria: plant relax exits 1 on a relaxing diff that cites an id absent from this file at the base ref (planted control in the pilot)
+    verification-criteria: Review of a relaxing pull request finds the cited id in this file at the base ref; no automated check since plant relax was dropped (D-20261219-relax-dropped)
     description: >-
       Every owner decision id a pull request cites to relax a gate appears in
       artifacts/decisions.yaml on the base branch, as a design-decision that
       names the factory-notice card it was answered on.
-
-  - id: REQ-RELAX-PILOT
-    type: requirement
-    title: pulseengine.eu runs plant relax on every pull request (pilot)
-    status: draft
-    category: interface
-    priority: should
-    upstream-ref: "seam:plant/relax"
-    description: >-
-      pulseengine.eu binds to plant's relax seam: a pull-request job runs
-      plant relax --base origin/<base_ref> with PLANT_PR_BODY passed through
-      env, and plant-relax.yaml lists artifacts/decisions.yaml as the decision
-      log. Draft until the owner pushes the workflow step. Each flag the pilot
-      raises is logged as a true or false positive; above about 30% false
-      positives the guard is dropped or redesigned (D-20261217-relax-guard).
 
   - id: DD-OWNER-001
     description: Owner decision D-20261217-relax-guard, answered on a factory-notice card; see rationale.
@@ -44,12 +29,11 @@ artifacts:
         Owner answered factory-notice card 20261217T103127-b047a4 (option
         guard) on 2026-12-17. Source: Safety Handshakes, arXiv 2612.27056,
         section III: relaxing an obligation needs authority, evidence alone
-        never relaxes.
+        never relaxes. The tool part ended with D-20261219-relax-dropped; the
+        rule that a relaxation needs a logged decision stays.
     links:
       - type: satisfies
         target: REQ-OWNER-DECISIONS-LOGGED
-      - type: satisfies
-        target: REQ-RELAX-PILOT
 
   - id: DD-OWNER-002
     description: Owner decision D-20261217-spec-cover, answered on a factory-notice card; see rationale.
@@ -132,6 +116,23 @@ artifacts:
       rationale: >-
         Owner answered card 20261217T075124-e442ee (option rivet-fed) on
         2026-12-17.
+    links:
+      - type: satisfies
+        target: REQ-OWNER-DECISIONS-LOGGED
+
+  - id: DD-OWNER-007
+    description: Owner decision D-20261219-relax-dropped, answered on a factory-notice card; see rationale.
+    type: design-decision
+    title: D-20261219-relax-dropped plant relax is dropped
+    status: approved
+    fields:
+      decision: >-
+        plant drops plant relax and its seam; the pilot here ends before its
+        CI step was ever added, and plant-relax.yaml is removed.
+      rationale: >-
+        Owner answered plant's card 20261219T034821-062a6b (option drop) on
+        2026-12-19, as reported by plant. The redesigned command had missed
+        the bar set for the pilot.
     links:
       - type: satisfies
         target: REQ-OWNER-DECISIONS-LOGGED

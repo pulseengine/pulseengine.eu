@@ -409,6 +409,11 @@ jobs:
       - name: Check the warte inbox hook
         run: bash scripts/check-warte-inbox-hook.sh
 
+      # hooks/warte-day-note.sh against a stub warte: shows a goal, a note or
+      # the weekly-questions line, also from the kept copy; silent otherwise.
+      - name: Check the warte day-note hook
+        run: bash scripts/check-warte-day-note-hook.sh
+
       # The friction x model harness (docs/experiments/2026-10-friction-x-model.md):
       # the loop, the argv, hidden-file isolation, the frozen harnesses and the
       # decision rules, with a stub model. No API call, no toolchain.

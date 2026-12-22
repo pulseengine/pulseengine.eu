@@ -362,6 +362,18 @@ def new_rules(E, nonrepo, ok, t_repo):
         checks_fixture(E, "acme/protected", sha, runs)
     checks_fixture(E, "acme/protected", "e" * 40, GREEN, runs_status=500)
 
+    # page 2 answers 500: what page 1 showed still counts, and a partial list asks
+    one = "repos/acme/protected/commits/%s/check-runs?per_page=100" % ("b" * 40)
+    keep = (E.stub / (one.replace("/", "__") + ".http")).read_text()
+    E.fixture(one + "&page=2", http(500, {"message": "boom"}))
+    for kind, first, needles in (("red", RED, ("red", "Clippy")), ("pending", PENDING, ("pending", "build")),
+                                 ("green", GREEN, ("incomplete", "500"))):
+        E.fixture(one, http(200, {"total_count": 101, "check_runs": first}))
+        E.reset_cache()
+        expect("direct merge, %s on page 1, page 2 fails" % kind,
+               run(E, ev("gh pr merge 8 -R acme/protected", nonrepo)), "ask", needles)
+    E.fixture(one, keep)
+
     # ── merge around the gate ────────────────────────────────────────────────
     E.reset_cache()
     before = E.calls()
@@ -445,6 +457,20 @@ def new_rules(E, nonrepo, ok, t_repo):
     rtip = E.commit(red)
     E.git(red, "update-ref", "refs/remotes/origin/main", rtip)
     checks_fixture(E, "acme/redrel", rtip, RED)
+    # more than one page of check runs: the red or missing one is past the first 100
+    many_green = [{"name": "job %d" % i, "status": "completed", "conclusion": "success"} for i in range(100)]
+    for repo_name, page2, kind, needle in (
+            ("manyred", [RED[1]], "ask", "Clippy"), ("manygreen", [dict(GREEN[0], conclusion="skipped")], "silent", None),
+            ("manyshort", [], "ask", "100 of 101")):
+        d = E.repo(repo_name, "https://github.com/acme/%s.git" % repo_name)
+        s = E.commit(d)
+        E.git(d, "update-ref", "refs/remotes/origin/main", s)
+        checks_fixture(E, "acme/" + repo_name, s, many_green)
+        one = "repos/acme/%s/commits/%s/check-runs?per_page=100" % (repo_name, s)
+        E.fixture(one, http(200, {"total_count": 101, "check_runs": many_green}))
+        E.fixture(one + "&page=2", http(200, {"total_count": 101, "check_runs": page2}))
+        expect("git tag, 101 check runs, %s" % repo_name, run(E, ev("git tag v1.2.3", d)), kind,
+               (needle,) if needle else ())
     broken = E.repo("relbroken", "https://github.com/acme/brokenrel.git")
     btip = E.commit(broken)
     E.git(broken, "update-ref", "refs/remotes/origin/main", btip)
