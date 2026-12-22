@@ -523,7 +523,7 @@ artifacts:
 
   - id: VER-NOTICE-OUTBOX-ON-BEAT
     type: verification
-    title: notice.py --self-test, cases "heartbeat:" and "post: a directory without a repository name"
+    title: notice.py --self-test, the heartbeat cases and the post case without a repository name
     description: >-
       Five new self-test cases against an in-process stub of warte. Negative controls 2026-12-22: without the flush one case fails, without the zero one fails, and without the name check one fails. Not run against the deployed warte; status stays implemented until a stuck notice has gone out there.
     status: implemented
