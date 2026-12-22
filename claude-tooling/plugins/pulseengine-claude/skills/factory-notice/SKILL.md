@@ -87,6 +87,9 @@ turn, each from a detached process that never blocks the session. A session on
 the mini runs for days, so start and end alone say nothing about whether it is
 alive. The stamp `<store>/<agent>/last-heartbeat` records the last attempt;
 `notice.py beat` sends one by hand and exits 1 when warte did not accept it.
+Each one first sends what is still in this agent's `outbox/`, then reports how many
+notices could not be sent and since when (`unsent`, `unsent_since`; 0 when none). A session that
+cannot reach warte at all sends neither: check `outbox/` there.
 
 Every notice carries lineage: `agent`, `session`, `parent` (the orchestrator, if
 any), `repo`, `flow` (the task or loop this belongs to) and `links`. The schema is

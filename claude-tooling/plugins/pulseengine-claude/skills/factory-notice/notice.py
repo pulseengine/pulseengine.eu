@@ -523,7 +523,11 @@ class Warte:
             if method == "GET":
                 raise  # a refused read is not a refused write; the caller says what it lost
             self.writable = False
-            if self._token:
+            if self._token and str(e) == "403":
+                self._say("warte refused the write (HTTP 403): this session's token is valid, but not for this agent "
+                          "or not for this write; each agent sends its own outbox from its own session; reads still "
+                          "work, notices stay in the outbox", key="refused")
+            elif self._token:
                 self._say(f"warte refused the write (HTTP {e}): it did not accept the bearer token "
                           "(expired, or minted from another seed?); reads still work, notices stay in the outbox",
                           key="refused")
@@ -572,8 +576,8 @@ class Warte:
             out.append({"row_id": row.get("id"), "captured_at": row.get("captured_at"), "content": content})
         return out
 
-    def heartbeat(self, wid):
-        self.call("POST", f"/api/agents/{urllib.parse.quote(wid)}/heartbeat")
+    def heartbeat(self, wid, body=None):
+        self.call("POST", f"/api/agents/{urllib.parse.quote(wid)}/heartbeat", body)
 
 
 # ── operations ──────────────────────────────────────────────────────────────
@@ -661,12 +665,30 @@ def spawn_beat(store, cwd):
     return True
 
 
-def beat(store, warte, repo=None):
-    """POST /api/agents/{id}/heartbeat. Returns True when warte accepted it."""
+def unsent(store):
+    """{"unsent": n, "unsent_since": unix seconds} for the heartbeat; {"unsent": 0} when nothing waits.
+
+    The zero matters: warte keeps an agent's last number until it is told otherwise.
+    """
+    times = []
+    for p in store.outbox():
+        with contextlib.suppress(OSError):  # sent by another process meanwhile
+            times.append(p.stat().st_mtime)
+    return {"unsent": len(times), "unsent_since": int(min(times))} if times else {"unsent": 0}
+
+
+def beat(store, warte, repo=None, root_schema=None):
+    """Flush this agent's outbox (needs the schema), then POST /api/agents/{id}/heartbeat with what is left.
+
+    Returns True when warte accepted the heartbeat. Without the flush, a notice whose
+    first attempt failed waited for the next post or the session's end.
+    """
     if not warte.available():
         return False
     try:
-        warte.heartbeat(warte.resolve(store, repo))
+        if root_schema is not None:
+            sync(store, warte, root_schema, repo)
+        warte.heartbeat(warte.resolve(store, repo), unsent(store))
         return True
     except Exception:
         return False
@@ -1884,6 +1906,9 @@ def _load_json_arg(v):
 
 def cmd_post(args, root_schema):
     agent = check_agent(args.agent or default_agent())
+    if not args.agent and agent == "unknown":
+        raise ValueError("no agent name: this directory is not a git repository and PULSEENGINE_AGENT_ID is "
+                         "unset, so the owner would never see the notice; pass --agent NAME")
     store = Store(store_root(), agent)
     warte = Warte.from_env(timeout=args.timeout)
     extra = _load_json_arg(args.json)
@@ -2148,6 +2173,8 @@ def _stub_warte():
             if state.get("require_auth") and (not auth or (
                     state.get("token") and auth != "Bearer " + state["token"])):
                 return self._send(401)  # the deployed warte's auth middleware on every write
+            if state.get("write_403"):  # a valid token bound to another agent
+                return self._send(403)
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"null")
             if self.path == "/warte/api/agents/register":
                 state["n"] += 1
@@ -2160,6 +2187,7 @@ def _stub_warte():
             if m and not any(a["id"] == m.group(1) for a in state["agents"]):
                 return self._send(500, {"error": "internal error"})  # warte's FK on agents(id)
             if m and m.group(2) == "heartbeat":
+                state.setdefault("beats", []).append(body)
                 return self._send(204)
             if m:
                 state["n"] += 1
@@ -2446,6 +2474,14 @@ def self_test():
             rw = post_notice(at, ww, root_schema, dict(info, id=new_notice_id(), agent="tokentest"))
             check("token: a wrong token is refused too and kept in the outbox",
                   rw["warte"] == "outbox" and "did not accept the bearer token" in errw.getvalue())
+            # 403: a valid token of another agent is not called expired
+            state["write_403"], errf = True, io.StringIO()
+            rf = post_notice(at, Warte(base, timeout=3, err=errf, token=secret), root_schema,
+                             dict(info, id=new_notice_id(), agent="tokentest"))
+            state["write_403"] = False
+            check("token: a 403 says the token is another agent's, not that it expired",
+                  rf["warte"] == "outbox" and "not for this agent" in errf.getvalue()
+                  and "expired" not in errf.getvalue())
             # a refused READ in the owner view is said, not swallowed (warte 1.6.44 agents:read)
             state["read_403"], errg = True, io.StringIO()
             wg = Warte(base, timeout=3, err=errg)
@@ -2654,6 +2690,36 @@ def self_test():
         check("heartbeat: due 10 minutes after an attempt", beat_due(bs, now=t0 + 600))
         check("heartbeat: an unreachable warte is a failed beat, not an exception",
               beat(bs, Warte("%s://%s:%d/warte" % ("http", "127.0.0.1", 9), timeout=0.5, err=io.StringIO())) is False)
+
+        # 9c. a notice whose first attempt failed goes out with the next heartbeat
+        os_ = Store(tmp.name, "stucktest")
+        down = Warte("%s://%s:%d/warte" % ("http", "127.0.0.1", 9), timeout=0.5, err=io.StringIO())
+        stuck = post_notice(os_, down, root_schema, {"schema_version": 1, "id": new_notice_id(), "kind": "info",
+                            "revision": 1, "created_at": now_iso(), "agent": "stucktest", "title": "stuck"})
+        old = os_.outbox()[0]
+        os.utime(old, (1_700_000_000, 1_700_000_000))
+        check("heartbeat: a failed post stays in the outbox", stuck["outbox"] == 1)
+        check("heartbeat: an unreachable warte leaves the outbox alone",
+              not beat(os_, down, None, root_schema) and len(os_.outbox()) == 1)
+        state["require_auth"] = False
+        up = Warte(base, timeout=2, err=io.StringIO())
+        check("heartbeat: names how many notices wait and since when",
+              beat(os_, up) and state["beats"][-1] == {"unsent": 1, "unsent_since": 1_700_000_000})
+        check("heartbeat: with the schema it sends them, once, and reports that none is left",
+              beat(os_, up, None, root_schema) and os_.outbox() == []
+              and len([d for d in state["data"] if "stuck" in str(d["content"])]) == 1
+              and state["beats"][-1] == {"unsent": 0})
+        nowhere = pathlib.Path(tmp.name) / "nowhere"
+        nowhere.mkdir()
+        own = pathlib.Path(tmp.name) / "nowhere-store"  # earlier cases may have made "unknown" in the shared one
+        r_un = subprocess.run([sys.executable, str(pathlib.Path(__file__).resolve()), "post", "--kind", "info",
+                               "--title", "x"], cwd=nowhere, capture_output=True, text=True,
+                              env={**{k: v for k, v in os.environ.items()
+                                      if k not in ("PULSEENGINE_AGENT_ID", "PULSEENGINE_WARTE_URL")},
+                                   "GIT_CEILING_DIRECTORIES": tmp.name, "PULSEENGINE_NOTICE_DIR": str(own)})
+        check("post: a directory without a repository name is refused, not stored as \"unknown\"",
+              r_un.returncode == 1 and "--agent" in r_un.stderr
+              and not (own / "unknown").exists())
 
         # 10. attention budget: config, flow cap, windows, digest, tick, review (fake clock, no network)
         def local(h, m, day=28):
@@ -3171,7 +3237,8 @@ def main(argv=None):
         return 0
     if args.cmd == "beat":
         store = Store(store_root(), args.agent or default_agent())
-        ok = beat(store, Warte.from_env(timeout=args.timeout, err=io.StringIO()), repo_slug(os.getcwd()))
+        ok = beat(store, Warte.from_env(timeout=args.timeout, err=io.StringIO()), repo_slug(os.getcwd()),
+                  load_schema())
         return 0 if ok else 1
     if args.cmd in ("hook-start", "hook-end"):
         try:
