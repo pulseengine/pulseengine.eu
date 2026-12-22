@@ -494,7 +494,7 @@ artifacts:
     description: >-
       Agents lose the goal in daily work, and on 2026-12-19 the first briefing went out as 27 hand-written messages. The owner wants warte to carry it. A SessionStart hook, which also fires after a compaction, now shows `warte agent day-note` (warte 1.6.86): the owner-confirmed goal and up to five direction lines, marked as information that grants no permission and replaces no decision card. It is silent when there is nothing to show and never fails a session start. A running session sees a new note only at its next start or compaction.
     status: implemented
-    release: 0.86.0
+    release: 0.86.1
     category: interface
     priority: should
 
@@ -504,7 +504,7 @@ artifacts:
     description: >-
       14 cases against a stub warte: goal, note or weekly line shown on exit 0, kept copy shown on exit 1 and 2, silence without warte, URL, token or note and with an older warte, exit 0 and no stderr on every path. Negative controls 2026-12-19: a hook that stops on a non-zero warte exit fails cases, and so does a hook that always speaks. Not yet run against a real warte with the command; status stays implemented until it has.
     status: implemented
-    release: 0.86.0
+    release: 0.86.1
     method: automated-test
     test-location: scripts/check-warte-day-note-hook.sh
     links:
