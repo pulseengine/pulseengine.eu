@@ -175,7 +175,7 @@ The path there is a ladder, honest about where each rung stands:
   runtime.
 - **v0.5 — isolation.** Two mutually-distrusting components in one image, each in its
   own MPU region; a faulting tenant faults instead of corrupting a sibling — hardware
-  enforcement, not a trusted check. The region *arithmetic* is already proven (below);
+  enforcement, not a trusted check. One property of the region *arithmetic* is already proven (below);
   the on-silicon programming is blocked on [synth carrying multiple memories to distinct
   native bases](https://github.com/pulseengine/synth/issues/404).
 - **v1.0 — the OS, cut.** The whole composition, signed, booting the *same* components
@@ -190,10 +190,10 @@ atom appears, the milestone fails.
 ### Isolation, honestly
 
 The v0.5 rung is where "verified OS" has to be most careful about proven versus planned.
-Today gale ships a **formally verified ARMv7-M MPU region model** (`src/mpu.rs`, proven
-in Verus *and* Lean): power-of-two sizing, a 32-byte minimum, base-alignment, and — the
-subtle one, from a hazard analysis finding — that `base + size` can't wrap the address
-space and silently defeat isolation:
+Today gale ships an **ARMv7-M MPU region check** (`src/mpu.rs`): power-of-two sizing, a
+32-byte minimum, base-alignment, and — the subtle one, from a hazard analysis finding —
+that `base + size` can't wrap the address space and silently defeat isolation. Verus
+proves that last property, the one in the `ensures` line:
 
 ```rust
 pub fn validate_region(base: u32, size: u32) -> (result: bool)
@@ -209,10 +209,10 @@ pub fn validate_region(base: u32, size: u32) -> (result: bool)
 ```
 
 That mirrors Zephyr's `mpu_partition_is_valid()` line for line — but read it honestly:
-it's a proven model of the region *arithmetic*. It does not yet *program* an MPU
+it's a check of the region *arithmetic*, with one property proven. It does not yet *program* an MPU
 register or *trap* a faulting tenant on silicon. That step — one MPU region per component
 memory, reprogrammed on context switch — is the v0.5 TCB work, and it's blocked on synth
-lowering multiple linear memories to distinct native bases. So: the region math is
+lowering multiple linear memories to distinct native bases. So: one property of the region math is
 proven; the on-silicon enforcement is designed and unbuilt, with the kill-criterion
 already written down — *a crafted tenant writes outside its region without a fault.*
 
@@ -285,3 +285,5 @@ never grows what you trust.
 *Corrected on 19 December 2026: the post said that scry computes the hard bounds. Its worst-case stack size can be too small in versions 1.10.0 to 3.4.0 ([warning](https://github.com/pulseengine/scry/issues/284)), so it cannot serve as a signed limit until a fixed release is out. That part of the design is still planned, as the diagram shows.*
 
 *Corrected on 19 December 2026: the post said that the whole OS, with scheduler and drivers, fits in 3.5 KB and runs bit-identical on three chips, and that the demo returned 53 on a real STM32F100. The records do not show that. The 3.5 KB image contains a demo app and the decision logic of three primitives, and ran in an emulator. What matched native code on all three chips is one function, `gust_mix`. The old title, "A verified OS, composed to 3.5 KB on real silicon", claimed the same and has been replaced; the link is unchanged.*
+
+*Corrected on 22 December 2026: the post called the MPU region check proven in Verus and Lean. For the function shown, Verus proves one property, that an accepted region cannot wrap the address space. The size, minimum and alignment checks are in its code but not in its proof; Lean covers a separate abstract model. This also corrects the note of 29 October.*

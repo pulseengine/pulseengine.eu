@@ -15,15 +15,15 @@ weight = 1
 [Formal Verification](https://github.com/pulseengine/gale/actions/workflows/formal-verification.yml)
 *— badge images removed; click links for live status. (No third-party `<img>` loads on this page.)*
 
-Rust replacement for Zephyr RTOS kernel primitives, ASIL-D targeted. Three proof tools run on the source: Verus (SMT/Z3) checks contracts on all 39 modules, Rocq proves invariants of abstract models, fully for 10 modules, and Lean proves scheduling theory. Kani bounded-checks the kernel and FFI.
+Rust replacement for Zephyr RTOS kernel primitives, ASIL-D targeted. Three proof tools run on the source: Verus (SMT/Z3) checks contracts on the kernel modules, which cover part of each module's intended behaviour, Rocq proves invariants of abstract models, fully for 10 modules, and Lean proves scheduling theory and properties of further abstract models. Kani bounded-checks the kernel and FFI.
 
-> **What "verified" covers here** (full claims ledger: [verification-honesty.md](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md)): the proofs are about the Rust and wasm **source**. Verus runs with 135 `external_body` functions and 2 `assume_specification` calls in its trusted base (gale @ a097ff6, counted 2026-10-29). Rocq and Lean reason about abstract models, not the Rust directly, and `poll`, `sched` and `thread_lifecycle` are still `Admitted` stubs in Rocq. The native code that meld, loom and synth produce for the wasm line is differentially tested against a reference wasm semantics, not proven equivalent, so an end-to-end verified pipeline is not claimed.
+> **What "verified" covers here** (full claims ledger: [verification-honesty.md](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md)): the proofs are about the Rust and wasm **source**. Verus runs with 135 `external_body` functions and 2 `assume_specification` calls in its trusted base (gale @ a097ff6, counted 2026-10-29). Rocq and Lean reason about abstract models, apart from structural checks on the translated semaphore code, and in Rocq, `poll` and `thread_lifecycle` are still `Admitted` stubs and `sched` is only partly proven. The native code that meld, loom and synth produce for the wasm line is differentially tested against a reference wasm semantics, not proven equivalent, so an end-to-end verified pipeline is not claimed.
 
 Part of the [PulseEngine](https://github.com/pulseengine) toolchain.
 
 ## Modules
 
-39 Rust modules covering the full Zephyr kernel surface. All 39 pass Verus SMT verification (805 verified, 0 errors, as recorded in gale's ledger on 2026-05-03). "Verified" in the tables below means the bodies Verus checked against their requires/ensures contracts; the `external_body` shims are trusted, not checked:
+gale has 56 Rust modules in its Verus target (gale 49e0ceec, 2026-12-22); the tables below list 38 of them, and the [coverage page](/docs/gale/coverage/) covers those that stand for a file in Zephyr's `kernel/`. gale's ledger of 2026-05-03 records "39/39 modules, 805 verified, 0 errors"; the target already held 50 modules then. "Verified" in the tables below means the bodies Verus checked against their requires/ensures contracts; the `external_body` shims are trusted, not checked. A contract can say less than the property listed beside it, so read a range as the intended properties, not as proven ones:
 
 **Synchronization**
 
@@ -96,19 +96,19 @@ Part of the [PulseEngine](https://github.com/pulseengine) toolchain.
 ## Architecture
 
 ```
-src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
+src/*.rs          Verus-annotated Rust (single source of truth)
     |
-    +---> Verus verification (39/39 modules, 805 verified, SMT/Z3)
+    +---> Verus verification (SMT/Z3)
     |
     +---> verus-strip ---> plain/src/*.rs (auto-generated plain Rust)
     |       |                |
     |       |                +---> cargo test (unit + integration + proptest)
-    |       |                +---> Kani BMC (185 harnesses)
+    |       |                +---> Kani BMC (147 harnesses here; 531 with FFI and drivers)
     |       |                +---> clippy ASIL-D lint profile
     |       |
-    |       +--standalone--> plain/*.rs ---> Rocq proofs (10 proven, 3 Admitted stubs)
+    |       +--standalone--> plain/*.rs ---> Rocq proofs (10 proven, 3 with Admitted)
     |
-    +---> proofs/lean/*.lean ---> Lean 4 proofs (3 files, scheduler + priority)
+    +---> proofs/lean/*.lean ---> Lean 4 proofs (8 files, scheduling + abstract models)
     |
     +---> ffi/ ---> C shim ---> Zephyr kernel (qemu_cortex_m3/m4f/m33)
 ```
@@ -117,20 +117,20 @@ src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
 
 ### Formal verification (via Bazel + Nix, in the Formal Verification workflow):
 
-- **Verus (SMT/Z3):** 39/39 modules, 805 properties verified by Z3 (0 errors) per gale's ledger dated 2026-05-03, with 135 `external_body` functions and 2 `assume_specification` calls trusted rather than checked (gale @ a097ff6, counted 2026-10-29). CI does not pass `--no-cheating`.
-- **Rocq:** 10 fully proven abstract invariant modules over Z-valued math; `poll`, `sched` and `thread_lifecycle` are `Admitted` stubs (74 theorems), which Rocq accepts, so a green Rocq job does not mean they are proven. NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation.
-- **Lean 4:** 3 mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering. Pure scheduling theory, not implementation proofs.
-- **Kani BMC:** 185 bounded model checking harnesses (87 model + 98 FFI), run in CI. Most kernel harnesses assume a bound (`count <= 20`, `capacity <= 100`), so they hold up to that bound, not for all inputs.
+- **Verus (SMT/Z3):** gale's ledger dated 2026-05-03 records 39/39 modules and 805 properties verified by Z3 (0 errors), with 135 `external_body` functions and 2 `assume_specification` calls trusted rather than checked (gale @ a097ff6, counted 2026-10-29). CI does not pass `--no-cheating`.
+- **Rocq:** 10 fully proven abstract invariant modules over Z-valued math; 64 theorems in `poll`, `sched` and `thread_lifecycle` are `Admitted`, which Rocq accepts, so a green Rocq job does not mean they are proven. NOT connected to the Rust code: the proofs reason about hand-written mathematical models. Only the semaphore file also imports the rocq-of-rust translation, for structural checks such as constants and argument counts.
+- **Lean 4:** 8 files: scheduling theory (RMA bound, priority ceiling, priority-queue ordering) and abstract models such as MPU regions and ring buffers. Not implementation proofs.
+- **Kani BMC:** up to 531 bounded model checking harnesses (counted in the source at gale 49e0ceec, 2026-12-22), run in CI. Many kernel harnesses assume a bound (`count <= 20`, `capacity <= 100`), so they hold up to that bound, not for all inputs.
 
 ### Functional testing (CI-enforced on every commit):
 
-- **cargo test:** ~1015 runtime tests on stripped (non-Verus) code
+- **cargo test:** ~995 runtime tests on stripped (non-Verus) code
 - **Zephyr integration:** 36 upstream test suites on QEMU (M3 + MPS2/AN385 with MPU)
 - **Renode emulation:** 3 boards (Cortex-M4F, M33, R5)
 - **Coverage:** Rust + Zephyr C line coverage → Codecov
 
 > **Honesty note:** Formal verification requires Bazel + Nix and runs via the Formal Verification
-> workflow (pull requests that touch proof-relevant paths, pushes, and a weekly cron). Functional tests run on every commit.
+> workflow (every pull request, the merge queue, pushes to main, and a weekly cron). Functional tests run on every commit.
 > See [verification honesty assessment](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md) for the full gap analysis.
 - **Differential testing:** POSIX/FreeRTOS reference models validate spec independence
 - **Property-based testing:** Proptest with random operation sequences

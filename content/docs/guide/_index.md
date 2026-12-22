@@ -55,7 +55,7 @@ Each layer catches different classes of bugs. Formal proofs catch logical errors
 
 [gale](https://github.com/pulseengine/gale) is the first project built entirely within this ecosystem. It replaces the C kernel primitives of Zephyr RTOS with Rust whose source carries Verus contracts — semaphores, mutexes, scheduler, message queues, memory slabs, pipes, condition variables, event flags, polling, timeslicing, and more.
 
-The Zephyr kernel has 51 source files. Gale replaces 19 of them completely, provides verified decision helpers for 4 more, and documents why the remaining 28 are excluded (boot glue, debug infrastructure, hardware drivers — no kernel state mutation, no safety impact).
+The Zephyr kernel has 51 source files. Gale replaces 22 of them, provides decision helpers for 6 more, and documents why the remaining 23 are excluded. Replacing a file does not mean that everything in it is proven; the [coverage page](/docs/gale/coverage/) says what is verified in each.
 
 **How it verifies:**
 
@@ -78,13 +78,13 @@ rivet tracks every requirement, design decision, and verification result. The ST
 
 **The honest status:**
 
-Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on pull requests that touch proof-relevant paths, on pushes, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and three modules are still stubs, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The functional tests (cargo test, Zephyr integration, Renode) run on every commit. The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven, what is tested, and where the gaps are.
+Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and three modules still contain unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The functional tests (cargo test, Zephyr integration, Renode) run on every commit. The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven, what is tested, and where the gaps are.
 
 gale is targeting ASIL-D. The verification infrastructure exists because it has to.
 
 ## How relay uses this
 
-[relay](https://github.com/pulseengine/relay) is a set of flight-software components for WebAssembly, inspired by NASA's cFS. It carries formal proofs of specific safety properties, not of the whole system. Verus checks contracts on the cFS mission-layer crates, Kani model-checks the per-cycle output bounds and error handling of their engines, Rocq proves properties of models of five of those engines, and Lean proves the attitude controller's Lyapunov algebra and the WCET composition. The estimator in the control cascade is property-tested, not proven, and MC/DC on the composed flight pipeline is 0 of 2713 branches until the coverage harness can drive its stream export ([relay#202](https://github.com/pulseengine/relay/issues/202)). It uses the same ecosystem:
+[relay](https://github.com/pulseengine/relay) is a set of flight-software components for WebAssembly, inspired by NASA's cFS. It carries formal proofs of specific safety properties, not of the whole system. Verus checks contracts on the Verus source of the cFS mission-layer crates (the shipped engines are separate copies, 3 of 16 of them held to that source by a check), Kani model-checks the per-cycle output bounds and error handling of their engines, Rocq proves properties of models of five of those engines, and Lean proves the attitude controller's Lyapunov algebra and the WCET composition. The estimator in the control cascade is property-tested, not proven, and MC/DC on the composed flight pipeline is 0 of 2713 branches until the coverage harness can drive its stream export ([relay#202](https://github.com/pulseengine/relay/issues/202)). It uses the same ecosystem:
 
 - spar models the flight software architecture
 - The pipeline builds and signs the components

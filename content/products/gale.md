@@ -43,7 +43,8 @@ parts it runs today.
   ([silicon results](https://github.com/pulseengine/gale/tree/main/os/gust/silicon)).
 - **Browser, today.** A WebAssembly module of about 5 KB runs gale's
   verified decision functions for semaphores, message queues, mutexes and
-  events, together with the kiln-async scheduler, which is not a verified gale
+  events (waiting on events is checked with Kani, not proven in Verus),
+  together with the kiln-async scheduler, which is not a verified gale
   primitive, plus small unverified demo apps
   ([try it](https://pulseengine.github.io/gale/),
   [source](https://github.com/pulseengine/gale/tree/main/os/gust/browser)).
