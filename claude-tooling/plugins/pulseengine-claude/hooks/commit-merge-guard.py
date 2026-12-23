@@ -78,6 +78,13 @@
    one case-insensitive regex per line, # comments). A match asks, naming only
    the line number. No file, nothing silently.
 
+9. Ending processes picked by name (0.88.0). `pkill`, `killall`, and `kill`
+   fed by pgrep, pidof or a ps listing (in $(), backticks, a variable, xargs or
+   a read loop) are denied: sessions share the user account, so a pattern also matches other
+   sessions' processes, and macOS pkill reads options after the pattern as more
+   patterns. `kill <number>`, `kill $!`, `kill %1` and `kill -0` pass. It looks
+   into `bash -c`, `eval` and `ssh host '...'`, not into scripts or heredocs.
+
 Outputs: a deny (hookSpecificOutput.permissionDecision "deny" with a reason),
 an ask (permissionDecision "ask", which in a headless `claude -p` session
 refuses the call like a deny), a warning or advice (additionalContext only),
@@ -291,6 +298,138 @@ def coarse(cmd, cwd, env, found):
     if not found.deny and re.search(r"\bgh\s+pr\s+merge\b[^\n;&|]*--auto\b", cmd):
         r = re.search(r"(?:-R|--repo)[= ]\s*(\S+)", cmd)
         merge_check(r.group(1).strip("'\"") if r else None, cwd, env, found)
+
+
+# ── rule 9: processes picked by name ─────────────────────────────────────────
+
+DENY_KILL = (
+    "Blocked: %s picks processes by name or pattern. Other sessions run under the same user, so it "
+    "can end their work too, and on macOS pkill reads options after the pattern as more patterns. "
+    "End only what you started: TaskStop for a background task, or `kill <number>` with the number "
+    "you noted at the start ($!), after `ps -o lstart=,command= -p <number>` shows it is still the "
+    "same command. If you don't have the number, leave the process alone and ask its owner.")
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!", "{", "$"}
+KILLERS = {"pkill", "killall"}
+FINDERS = {"pgrep", "pidof"}
+KILL_LITERAL = re.compile(r"^(?:-?\d+|%\S*|\$!|\$\{!\}|-.*)$")
+SUBST = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+PS_PIPED = re.compile(r"(?:^|[;&|(\n])\s*ps\s[^\n;&]*\|\s*(?:xargs|while\s+read)\b")
+SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
+# Commands that run another command: their options that take a value, and how
+# many words of their own come before that command.
+RUNNERS = {
+    "sudo": ({"-u", "-g", "-h", "-p", "-C", "-U", "-T", "-r", "-t", "-D", "-R"}, 0),
+    "env": ({"-u", "-C", "-S"}, 0), "nice": ({"-n"}, 0), "exec": ({"-a"}, 0),
+    "timeout": ({"-s", "-k"}, 1), "gtimeout": ({"-s", "-k"}, 1), "stdbuf": ({"-i", "-o", "-e"}, 0),
+    "caffeinate": ({"-t", "-w"}, 0), "setsid": (set(), 0), "command": (set(), 0),
+    "builtin": (set(), 0), "nohup": (set(), 0), "time": (set(), 0)}
+
+
+def live_text(cmd):
+    """The command without comments, and with the '...' strings emptied: a
+    shell expands nothing inside them. Returns (without comments, emptied)."""
+    kept, out, i, dq = [], [], 0, False
+    while i < len(cmd):
+        c = cmd[i]
+        if c == "\\":
+            step = cmd[i:i + 2]
+        elif c == "#" and not dq and (i == 0 or cmd[i - 1] in " \t\n;&|("):
+            end = cmd.find("\n", i)
+            i = len(cmd) if end < 0 else end
+            continue
+        elif c == "'" and not dq and cmd.find("'", i + 1) > 0:
+            end = cmd.find("'", i + 1)
+            kept.append(cmd[i:end + 1])
+            out.append("''")
+            i = end + 1
+            continue
+        else:
+            step = c
+            if c == '"':
+                dq = not dq
+        kept.append(step)
+        out.append(step)
+        i += len(step)
+    return "".join(kept), "".join(out)
+
+
+def strip_runners(words):
+    """Drop keywords, assignments and runners such as sudo -u x or timeout 5."""
+    while words:
+        w = os.path.basename(words[0])
+        if words[0] in KEYWORDS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+            words = words[1:]
+        elif w in RUNNERS:
+            valued, own = RUNNERS[w]
+            words = words[1:]
+            while words and words[0].startswith("-"):
+                words = words[2:] if words[0] in valued else words[1:]
+            words = words[own:]
+        else:
+            break
+    return words
+
+
+def kill_scan(cmd, seen, depth=0, subst=False):
+    """Collect killers, lookups by name and kills with a computed target."""
+    if depth > 3:
+        return
+    cmd, live = live_text(join_continuations(strip_heredocs(cmd)))
+    if PS_PIPED.search(live):
+        seen["finder"] = "ps"
+    for a, b in SUBST.findall(live):
+        kill_scan(a or b, seen, depth + 1, True)
+    try:
+        segs = list(segments(tokenize(cmd)))
+    except ValueError:
+        segs = [part.split() for part in re.split(r"[;&|()\n]", cmd)]
+    for words in segs:
+        words = strip_runners(words)
+        if not words:
+            continue
+        prog, args = os.path.basename(words[0]), words[1:]
+        if prog in KILLERS:
+            if args not in (["--help"], ["--version"]) and (prog, args) != ("killall", ["-l"]):
+                seen["killer"] = prog
+        elif prog in FINDERS:
+            # pgrep -P <number> alone lists children, it matches no name
+            if not (prog == "pgrep" and len(args) == 2 and args[0] == "-P"):
+                seen["finder"] = prog
+        elif prog == "ps":
+            if subst and not any(a.startswith(("-p", "--pid")) for a in args):
+                seen["finder"] = "ps"
+        elif prog == "kill":
+            if "-0" not in args and any(not KILL_LITERAL.match(a) for a in args):
+                seen["computed"] = True
+        elif prog == "xargs":
+            names = {os.path.basename(a) for a in args}
+            for k in KILLERS & names:
+                seen["killer"] = k
+            if "kill" in names:
+                seen["computed"] = True
+        elif prog in SHELLS:
+            at = [i for i, a in enumerate(args) if SHELL_C.match(a)]
+            rest = [a for a in args[at[0] + 1:] if not a.startswith("-")] if at else []
+            if rest:
+                kill_scan(rest[0], seen, depth + 1)
+        elif prog == "eval":
+            kill_scan(" ".join(args), seen, depth + 1)
+        elif prog == "ssh":
+            for a in args:
+                if " " in a:
+                    kill_scan(a, seen, depth + 1)
+            tail = [a for a in args[1:] if os.path.basename(a) in KILLERS]
+            if tail:
+                seen["killer"] = os.path.basename(tail[0])
+
+
+def kill_check(cmd, found):
+    seen = {}
+    kill_scan(cmd, seen)
+    if seen.get("killer"):
+        found.deny = DENY_KILL % ("`%s`" % seen["killer"])
+    elif seen.get("computed") and seen.get("finder"):
+        found.deny = DENY_KILL % ("`kill` fed by `%s`" % seen["finder"])
 
 
 # ── rule 1: commit identity ──────────────────────────────────────────────────
@@ -1125,6 +1264,8 @@ def decide(event):
     cwd = event.get("cwd") if isinstance(event.get("cwd"), str) and event.get("cwd") else os.getcwd()
     found = Finding()
     walk(cmd, cwd, {}, found)
+    if not found.deny:
+        kill_check(cmd, found)
     if not found.deny:
         text_checks(cmd, found)
         term_checks(cmd, found)
