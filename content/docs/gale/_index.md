@@ -6,6 +6,8 @@ sort_by = "weight"
 weight = 40
 +++
 
+**Security notice:** gale's Zephyr support lacks the security fixes that Zephyr has released since v4.4.0. Don't use it with untrusted programs or networks until a fixed release is out. [What to do](https://github.com/pulseengine/gale/security/advisories/GHSA-j67m-4x4j-7q6m)
+
 ## What it does
 
 gale replaces Zephyr RTOS kernel C source files with Rust equivalents. Verus checks the Rust source against its contracts, Rocq proves invariants of abstract models of some primitives, and Lean proves scheduling theory and properties of further abstract models. Your Zephyr application code does not change. The C API stays the same: gale provides the implementation behind it through an FFI layer that Kani bounded-checks and differential tests compare against the Rust model. The FFI shims Verus does not look inside are reviewed by eye against the C they replace.
