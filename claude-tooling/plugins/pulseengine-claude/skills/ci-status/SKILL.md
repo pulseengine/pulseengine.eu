@@ -25,6 +25,10 @@ claim in `claims.yaml` fails the build if one appears under `claude-tooling/`.
 |---|---|
 | `PULSEENGINE_CI_STATUS_URL` | base URL of the status API (warte's agent API), ending in `/warte` |
 | `PULSEENGINE_CI_STATUS_CACERT` | path to the CA certificate that signs it (optional if the host has a public certificate) |
+| `PULSEENGINE_WARTE_TOKEN_FILE` | a 0600 file whose first line is this agent's own warte token, the one `factory-notice` uses (`PULSEENGINE_WARTE_TOKEN` works too) |
+
+The token tells warte which agent is asking. Without one the calls below still
+work and get the general answer, so send it whenever the session has one.
 
 Since 0.57.0 the base ends in `/warte`, not `/ci`. The old `/ci` surface is
 removed once every consumer has moved; `/api/queue` and `/api/admission` exist
@@ -40,12 +44,25 @@ a host.
 One URL per `curl` call. In zsh, `for x in $list` does not word-split, so a loop
 over a variable runs once with the whole string. For the same reason pass the CA
 as an array: `${VAR:+--cacert "$VAR"}` stays ONE word in zsh, curl rejects it, and
-the call falls back silently (seen 2026-11-08). The array form works in zsh and bash:
+the call falls back silently (seen 2026-11-08). The array form works in zsh and bash.
+`warte_auth` hands curl the token on standard input (`-H @-`): a token never goes
+into the URL, onto a command line or into a log, and it leaves the machine over
+https only. Do not add `-L`.
 
 ```sh
 ca=(); [ -n "$PULSEENGINE_CI_STATUS_CACERT" ] && ca=(--cacert "$PULSEENGINE_CI_STATUS_CACERT")
-curl -s "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/eta?repo=<repo>&pr=<n>"     # this PR
-curl -s "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/queue?repo=<repo>"          # the fleet
+warte_auth() {
+  case "$PULSEENGINE_CI_STATUS_URL" in   # https, or this machine; anything else gets no token
+    *@*) return 0 ;;
+    https:[/][/]*|http:[/][/]127.0.0.1[:/]*|http:[/][/]localhost[:/]*) ;;
+    *) return 0 ;;
+  esac
+  local t="$PULSEENGINE_WARTE_TOKEN"
+  [ -z "$t" ] && [ -r "$PULSEENGINE_WARTE_TOKEN_FILE" ] && IFS= read -r t < "$PULSEENGINE_WARTE_TOKEN_FILE"
+  [ -z "$t" ] || printf 'Authorization: Bearer %s\n' "$t"
+}
+warte_auth | curl -s -H @- "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/eta?repo=<repo>&pr=<n>"     # this PR
+warte_auth | curl -s -H @- "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/queue?repo=<repo>"          # the fleet
 ```
 
 `repo` is the name **without** the organisation (`spar`, not `pulseengine/spar`).
@@ -112,6 +129,7 @@ wait).
   `needs:` appear only once their parents finish.
 - **Or long-poll instead of a wake-up:** `/api/watch?repo=<repo>&pr=<n>&timeout=<s>`
   holds until the PR's CI state changes or `timeout` passes (`changed: false`).
+  Send the token here as well.
   Pass the answer's `cursor` as `since=` on the next call so no change is missed.
   `status` is spelled as in `/api/eta`; only the cursor prefix writes
   `running-queued`. The default `timeout` is 300 s, longer than a foreground
@@ -143,8 +161,8 @@ tidy-ups), `fix`, `feature`, `security`, or `red-main` (a fix that turns a red
 **Source 1: warte's admission verdict.**
 
 ```sh
-ca=(); [ -n "$PULSEENGINE_CI_STATUS_CACERT" ] && ca=(--cacert "$PULSEENGINE_CI_STATUS_CACERT")
-curl -sf -m 10 "${ca[@]}" \
+# ca and warte_auth as under "Asking": define them again, functions do not survive between calls
+warte_auth | curl -sf -m 10 -H @- "${ca[@]}" \
   "$PULSEENGINE_CI_STATUS_URL/api/admission?repo=<repo>&kind=<kind>"   # {verdict, reason, recheck_s}
 ```
 

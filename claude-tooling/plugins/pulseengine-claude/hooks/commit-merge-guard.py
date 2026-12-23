@@ -61,7 +61,8 @@
    `gh pr create|edit` --title/--body are scanned with private_hosts.py; a
    host-shaped value asks. On `gh pr create` warte's agent API
    ($PULSEENGINE_CI_STATUS_URL, ending in /warte; CA in
-   $PULSEENGINE_CI_STATUS_CACERT) is asked GET /api/admission?repo=&kind= and
+   $PULSEENGINE_CI_STATUS_CACERT) is asked GET /api/admission?repo=&kind=, with
+   this agent's own warte token in the Authorization header if it has one, and
    its verdict and reason are added as context (0.57.0; before, the snapshot of
    the old /ci surface). The kind comes from the --title's conventional-commit
    prefix (docs, fix, feat -> feature, security/sec); with no title or another
@@ -1247,6 +1248,27 @@ def pr_kind(title):
     return ADMISSION_FALLBACK_KIND, "assumed: the title has no docs, fix, feat or security prefix"
 
 
+def warte_token(base):
+    """This agent's own warte token for a read, or None. Never logged or printed.
+
+    It tells warte which agent is asking; without one the hook still asks and
+    gets the general answer. It goes out over https, or to this machine, only."""
+    u = urllib.parse.urlsplit(base)
+    if u.scheme != "https" and u.hostname not in ("127.0.0.1", "::1", "localhost"):
+        return None
+    tok = (os.environ.get("PULSEENGINE_WARTE_TOKEN") or "").strip()
+    path = os.environ.get("PULSEENGINE_WARTE_TOKEN_FILE")
+    if not tok and path:
+        try:
+            with open(path, "r", encoding="ascii") as f:
+                tok = f.readline().strip()
+        except (OSError, UnicodeDecodeError):
+            return None
+    if not (tok.isascii() and tok.isprintable()) or any(c.isspace() for c in tok):
+        return None
+    return tok or None
+
+
 def admission(spec, cwd, found, title=None):
     """ci-status "Before opening a PR": warte's admission verdict, as advice only."""
     repo = parse_repo(spec) if spec else repo_from_cwd(cwd, {})
@@ -1268,6 +1290,9 @@ def admission(spec, cwd, found, title=None):
         ctx = ssl.create_default_context(cafile=ca) if ca else None
         url = base + "/api/admission?" + urllib.parse.urlencode({"repo": name, "kind": kind})
         req = urllib.request.Request(url, headers={"User-Agent": "pulseengine-claude-admission"})
+        tok = warte_token(base)
+        if tok:  # unredirected: urllib would otherwise repeat it to a redirect's target
+            req.add_unredirected_header("Authorization", "Bearer " + tok)
         with urllib.request.urlopen(req, timeout=API_TIMEOUT_S, context=ctx) as resp:
             a = json.loads(resp.read().decode("utf-8", "replace"))
         verdict = a.get("verdict")
