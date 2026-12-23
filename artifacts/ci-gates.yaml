@@ -1641,6 +1641,31 @@ artifacts:
       - type: verifies
         target: REQ-CI-STATUS-OWN-TOKEN
 
+  - id: REQ-GUARD-KILL-BY-NAME
+    type: requirement
+    title: The Bash guard refuses to end processes picked by name or pattern
+    description: >-
+      Sessions on one machine run under the same user. On 2026-12-23 a pkill meant for one sleep ended the background commands of at least nine sessions, because macOS pkill reads options after the pattern as further patterns. The commit-merge-guard hook therefore denies pkill, killall, and kill fed by pgrep, pidof or ps, in a command, in $() or backticks, through a variable, xargs or a read loop, behind sudo, nice or timeout, and inside bash -c, eval and ssh. The reason names TaskStop and kill by a number noted at the start. kill by number, $!, job or pid file, kill -0 and the children of a noted number pass, and so does text that only mentions the words. The hook sees the command line only, not scripts or heredocs.
+    status: verified
+    release: 0.88.0
+    category: functional
+    priority: should
+    fields:
+      category: functional
+
+  - id: VER-GUARD-KILL-BY-NAME
+    type: verification
+    title: scripts/check-commit-merge-guard.py, kill_rules(), plus claim GUARD-KILL-BY-NAME
+    description: >-
+      The script runs the real wrapper on 35 commands that must be denied, the one of 2026-12-23 first, and on 22 that must stay silent (kill by number, $!, job and pid file, kill -0, the children of a noted number, pgrep alone, and the words in a grep, an echo, a heredoc, a commit message and single-quoted text). Negative-controlled 2026-12-23: 29 faults planted one at a time in the hook and its wrapper each turned a kill case red, and the files were restored after each. Not covered: a pkill inside a script file or in a heredoc fed to a shell or ssh, and other tools that pick a process by port or path (lsof, fuser).
+    status: verified
+    release: 0.88.0
+    method: automated-test
+    test-location: scripts/check-commit-merge-guard.py
+    links:
+      - type: verifies
+        target: REQ-GUARD-KILL-BY-NAME
+
   - id: REQ-CORE-EFFORT
     type: requirement
     title: The core contract says sessions and subagents run at medium effort and raise it to high per task for debugging and verification work

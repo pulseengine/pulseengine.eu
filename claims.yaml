@@ -1270,6 +1270,28 @@ claims:
         glob: ['scripts/check-commit-merge-guard.py']
         min: 3
 
+  # ── The Bash guard refuses to end processes picked by name ──────────────────
+  # REQ-GUARD-KILL-BY-NAME (0.88.0). One pkill ended nine sessions' work. The
+  # behaviour is tested in scripts/check-commit-merge-guard.py; this keeps the
+  # check called, the wrapper letting such commands through to it, and the
+  # command of 2026-12-23 in the test.
+  - id: GUARD-KILL-BY-NAME
+    doc: claude-tooling/plugins/pulseengine-claude/README.md
+    text: "`pkill`, `killall`, and `kill` fed by `pgrep`, `pidof` or `ps | …` (in `$()`, backticks, a variable or `xargs`) are denied"
+    evidence:
+      - kind: count-min
+        pattern: '\n        kill_check\(cmd, found\)\n'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/commit-merge-guard.py']
+        min: 1
+      - kind: count-min
+        pattern: '\n  \*pkill\*\|\*killall\*\|\*pgrep\*\|\*pidof\*\|\*xargs\*\) ;;\n'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/commit-merge-guard.sh']
+        min: 1
+      - kind: count-min
+        pattern: '\("the 2026-12-23 command", "pkill -f '
+        glob: ['scripts/check-commit-merge-guard.py']
+        min: 1
+
   # ── Trivial changes batch: one PR per repo per session ──────────────────────
   # Strict up-to-date protection re-runs every other open PR after each merge,
   # so k small PRs cost about k(k+1)/2 runs. The rule lives in the always-on

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # rivet: verifies REQ-COMMIT-MERGE-GUARD
 # rivet: verifies REQ-GUARDS-050
+# rivet: verifies REQ-GUARD-KILL-BY-NAME
 """Check the PreToolUse(Bash) commit-merge-guard hook.
 
 Runs the real wrapper, hooks/commit-merge-guard.sh, under bash with each case's
@@ -67,6 +68,12 @@ directory of symlinks (git, python3, bash, cat, dirname) plus the stub.
             without a verdict are silent and logged;
   probe     signing-probe.sh is silent when email, key and gpgsign are set and
             prints one line under 400 chars naming what is missing otherwise.
+
+0.88.0 (REQ-GUARD-KILL-BY-NAME), in kill_rules():
+  kill      pkill, killall and kill fed by pgrep, pidof or ps deny in every
+            shape listed there, INC 2026-12-23's own command first; a kill by
+            number, $!, a job or a pid file, -0, and text that only names pkill
+            are silent.
 
 Exit: 0 all hold · 1 a check failed · 2 cannot check (no bash or git, no hook).
 """
@@ -310,6 +317,72 @@ def run(env, event, path_dir=None, **over):
     if dt > SLOWEST[0]:
         SLOWEST[:] = [dt, stdin[:60]]
     return r
+
+
+def kill_rules(E, repo):
+    for name, cmd in [
+        ("the 2026-12-23 command", "pkill -f 'sleep .*' -P $(pgrep -f 'Alarm at 08:35' | head -1)"),
+        ("pkill after &&", "cd /tmp && pkill -9 node"),
+        ("pkill by path, sudo", "sudo /usr/bin/pkill -f server"),
+        ("pkill with env prefix", "LC_ALL=C pkill -f server"),
+        ("killall", "killall cargo"),
+        ("pkill in a loop", "for i in 1 2; do pkill -f server; sleep 1; done"),
+        ("pkill after if", "if true; then pkill -f server; fi"),
+        ("pkill in bash -c", "bash -c 'pkill -f server'"),
+        ("pkill over ssh, quoted", "ssh -4 host.example 'cd /x; pkill -f server'"),
+        ("pkill over ssh, bare", "ssh host.example pkill -f server"),
+        ("pkill in $()", 'echo "$(pkill -f server)"'),
+        ("pkill, unbalanced quote", "pkill -f server; echo it's"),
+        ("kill $(pgrep)", "kill $(pgrep -f server)"),
+        ("kill -9 quoted $(pgrep)", 'kill -9 "$(pgrep -f server)"'),
+        ("kill `pgrep`", "kill `pgrep -f server`"),
+        ("backticks in double quotes", 'echo "x `pkill -f server`"'),
+        ("kill via a variable", "pids=$(pgrep -f server); kill $pids"),
+        ("kill in a read loop", "pgrep -f server | while read p; do kill $p; done"),
+        ("pgrep | xargs kill", "pgrep -f server | xargs -n1 kill -9"),
+        ("kill $(pidof)", "kill $(pidof server)"),
+        ("kill $(ps | awk)", "kill $(ps aux | grep server | awk '{print $2}')"),
+        ("kill via a variable from ps", "P=$(ps aux | grep server | awk '{print $2}'); kill $P"),
+        ("ps in a read loop", "ps aux | grep server | awk '{print $2}' | while read p; do kill $p; done"),
+        ("pkill -l with a pattern", "pkill -l -f server"),
+        ("killall -l with a name", "killall -l server"),
+        ("pkill in bash -lc", "bash -lc 'pkill -f server'"),
+        ("pkill in sh -ec", "sh -ec 'pkill -f server'"),
+        ("sudo -u x pkill", "sudo -u runner pkill -f server"),
+        ("nice -n 5 pkill", "nice -n 5 pkill -f server"),
+        ("timeout 5 pkill", "timeout -k 1 5 pkill -f server"),
+        ("env -u X pkill", "env -u X pkill -f server"),
+        ("apostrophe in a comment", "kill $(pgrep -f server)  # it's ours"),
+        ("kill $(pgrep), unbalanced quote", "kill $(pgrep -f server); echo it's"),
+        ("pgrep -P with a pattern", "kill $(pgrep -P 1 -f server)"),
+        ("ps | xargs kill", "ps aux | grep server | awk '{print $2}' | xargs kill"),
+    ]:
+        expect("kill: " + name, run(E, ev(cmd, repo)), "deny", ["name or pattern", "TaskStop"])
+    for name, cmd in [
+        ("by number", "kill 4711"),
+        ("-9 by number", "kill -9 4711 4712"),
+        ("$!", "sleep 60 & kill $!"),
+        ("a job", "kill %1"),
+        ("a noted number", 'kill "$PID"'),
+        ("a pid file", "kill $(cat server.pid)"),
+        ("-0 with pgrep nearby", "pgrep -f server; kill -0 $PID"),
+        ("number with ps nearby", "ps -o command= -p 4711; kill 4711"),
+        ("a noted number with ps nearby", 'ps -o command= -p "$PID"; kill "$PID"'),
+        ("children of a noted number", "kill $(pgrep -P 4711)"),
+        ("a comment about pkill", "ls  # never use pkill -f x\n# pkill -f y\nls"),
+        ("a comment with pkill in $()", "ls  # never $(pkill -f x) or `killall y`"),
+        ("ps -p in $() nearby", 'c=$(ps -o command= -p "$PID"); kill "$PID"'),
+        ("sudo on another program", "sudo -u runner grep pkill notes.md | xargs echo"),
+        ("pgrep alone", "pgrep -fl server"),
+        ("killall -l", "killall -l"),
+        ("grep for the word", "grep -rn 'pkill' docs | xargs echo"),
+        ("echo of the word", "echo 'never use pkill or killall'"),
+        ("heredoc text", "cat > n.md <<'EOF'\nDon't use\npkill -f x\nEOF"),
+        ("commit message", "git commit -m 'docs: no pkill by pattern'"),
+        ("backticks in single quotes", "git commit -m 'docs: no `pkill -f x`, no $(pgrep x)'"),
+        ("a pid from single-quoted text", "kill 4711; echo 'not kill $(pgrep x)'"),
+    ]:
+        expect("kill: silent on " + name, run(E, ev(cmd, repo)), "silent")
 
 
 def ev(command, cwd, tool="Bash"):
@@ -890,6 +963,7 @@ def main():
             fail("quiet cases called gh")
 
         new_rules(E, nonrepo, ok, t_repo)
+        kill_rules(E, ok)
 
         # ── wrapper fails open ───────────────────────────────────────────────
         for name, d in (("no python3", E.nopy), ("crashing python3", E.crash)):
