@@ -1190,9 +1190,14 @@ claims:
         text: "\"$PULSEENGINE_CI_STATUS_URL/api/admission?repo=<repo>&kind=<kind>\""
       # Every call carries the base's own CA through the zsh-safe array form
       # (0.58.1: `${VAR:+--cacert "$VAR"}` is one word in zsh and curl rejects
-      # it), and no retired surface remains.
+      # it), sends the agent's token on stdin and never on a command line
+      # (REQ-CI-STATUS-OWN-TOKEN, 0.87.0), and no retired surface remains.
+      - kind: count-max
+        pattern: 'curl [^\n]*(?:Bearer|WARTE_TOKEN)'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
+        max: 0
       - kind: count-min
-        pattern: 'curl -sf?(?: -m 10)? "\$\{ca\[@\]\}" (?:\\\n\s*)?"\$PULSEENGINE_CI_STATUS_URL/api/(eta|queue|admission)\?'
+        pattern: 'warte_auth \| curl -sf?(?: -m 10)? -H @- "\$\{ca\[@\]\}" (?:\\\n\s*)?"\$PULSEENGINE_CI_STATUS_URL/api/(eta|queue|admission)\?'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
         min: 3
       - kind: count-max
@@ -1200,7 +1205,8 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
         max: 0
       - kind: count-max
-        pattern: 'PULSEENGINE_WARTE_|/api/state|status\.md|warte#55'
+        # The token variables are allowed (0.87.0); the retired address ones are not.
+        pattern: 'PULSEENGINE_WARTE_(?!TOKEN)|/api/state|status\.md|warte#55'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
         max: 0
       - kind: verbatim
@@ -1248,6 +1254,10 @@ claims:
         max: 0
       - kind: count-min
         pattern: '\nADMISSION_FALLBACK_KIND = "fix"\n'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/commit-merge-guard.py']
+        min: 1
+      - kind: count-min
+        pattern: 'req\.add_unredirected_header\("Authorization", "Bearer " \+ tok\)'
         glob: ['claude-tooling/plugins/pulseengine-claude/hooks/commit-merge-guard.py']
         min: 1
       - kind: count-min

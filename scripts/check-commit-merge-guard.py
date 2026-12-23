@@ -257,10 +257,17 @@ PENDING = [{"name": "build", "status": "in_progress", "conclusion": None}]
 
 class State(http_server.BaseHTTPRequestHandler):
     """Stub of warte's agent API under /warte: only /api/admission answers."""
-    MODE = "ok"   # ok | 503 | empty
+    MODE = "ok"   # ok | 503 | empty | redirect
+    AUTH = []     # (path, Authorization header or None) of every request
 
     def do_GET(self):  # noqa: N802
+        State.AUTH.append((self.path.split("?", 1)[0], self.headers.get("Authorization")))
         u = urllib.parse.urlsplit(self.path)
+        if State.MODE == "redirect" and u.path == "/warte/api/admission":
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere?" + u.query)
+            self.end_headers()
+            return
         q = dict(urllib.parse.parse_qsl(u.query))
         good = (u.path == "/warte/api/admission" and q.get("repo") == "protected"
                 and q.get("kind") in ("docs", "fix", "feature", "security", "red-main"))
@@ -625,6 +632,34 @@ def new_rules(E, nonrepo, ok, t_repo):
         expect("admission: old /ci base (404) is silent",
                run(E, ev("gh pr create --fill", ok), PULSEENGINE_CI_STATUS_URL=url[:-len("/warte")] + "/ci"),
                "silent")
+        # The agent's own token travels in the header, from the variable or the file.
+        secret = "tok.abc.123"
+        tf = E.tmp / "warte-token"
+        tf.write_text(secret + "\nsecond line\n")
+        two = E.tmp / "warte-token-blank"
+        two.write_text("a b\n")
+        for name, env, want in [
+            ("no token sends no header", {}, None),
+            ("token from the variable", {"PULSEENGINE_WARTE_TOKEN": secret}, "Bearer " + secret),
+            ("token from the file's first line", {"PULSEENGINE_WARTE_TOKEN_FILE": str(tf)}, "Bearer " + secret),
+            ("a token with a space is not sent", {"PULSEENGINE_WARTE_TOKEN_FILE": str(two)}, None),
+            ("an unreadable token file still asks", {"PULSEENGINE_WARTE_TOKEN_FILE": str(tf) + ".none"}, None),
+        ]:
+            del State.AUTH[:]
+            r = run(E, ev("gh pr create --fill", ok), PULSEENGINE_CI_STATUS_URL=url, **env)
+            expect("admission: " + name, r, "warn", ("stub kind=fix",), (secret,))
+            if State.AUTH != [("/warte/api/admission", want)]:
+                fail("admission: %s: the header is not what was expected" % name)
+        State.MODE = "redirect"
+        del State.AUTH[:]
+        run(E, ev("gh pr create --fill", ok), PULSEENGINE_CI_STATUS_URL=url, PULSEENGINE_WARTE_TOKEN=secret)
+        if [a for p, a in State.AUTH] != ["Bearer " + secret, None]:
+            fail("admission: the token must not follow a redirect")
+        else:
+            print("ok   admission: the token does not follow a redirect")
+        State.MODE = "ok"
+        if log.is_file() and secret in log.read_text():
+            fail("admission.log holds the token")
         State.MODE = "503"
         expect("admission: 503 is silent", run(E, ev("gh pr create --fill", ok), PULSEENGINE_CI_STATUS_URL=url),
                "silent")
