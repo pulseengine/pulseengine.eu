@@ -46,11 +46,21 @@ over a variable runs once with the whole string. For the same reason pass the CA
 as an array: `${VAR:+--cacert "$VAR"}` stays ONE word in zsh, curl rejects it, and
 the call falls back silently (seen 2026-11-08). The array form works in zsh and bash.
 `warte_auth` hands curl the token on standard input (`-H @-`): a token never goes
-into the URL, onto a command line or into a log. Do not add `-L`.
+into the URL, onto a command line or into a log, and it leaves the machine over
+https only. Do not add `-L`.
 
 ```sh
 ca=(); [ -n "$PULSEENGINE_CI_STATUS_CACERT" ] && ca=(--cacert "$PULSEENGINE_CI_STATUS_CACERT")
-warte_auth() { local t="$PULSEENGINE_WARTE_TOKEN"; [ -z "$t" ] && [ -r "$PULSEENGINE_WARTE_TOKEN_FILE" ] && IFS= read -r t < "$PULSEENGINE_WARTE_TOKEN_FILE"; [ -z "$t" ] || printf 'Authorization: Bearer %s\n' "$t"; }
+warte_auth() {
+  case "$PULSEENGINE_CI_STATUS_URL" in   # https, or this machine; anything else gets no token
+    *@*) return 0 ;;
+    https:[/][/]*|http:[/][/]127.0.0.1[:/]*|http:[/][/]localhost[:/]*) ;;
+    *) return 0 ;;
+  esac
+  local t="$PULSEENGINE_WARTE_TOKEN"
+  [ -z "$t" ] && [ -r "$PULSEENGINE_WARTE_TOKEN_FILE" ] && IFS= read -r t < "$PULSEENGINE_WARTE_TOKEN_FILE"
+  [ -z "$t" ] || printf 'Authorization: Bearer %s\n' "$t"
+}
 warte_auth | curl -s -H @- "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/eta?repo=<repo>&pr=<n>"     # this PR
 warte_auth | curl -s -H @- "${ca[@]}" "$PULSEENGINE_CI_STATUS_URL/api/queue?repo=<repo>"          # the fleet
 ```

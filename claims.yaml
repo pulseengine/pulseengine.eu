@@ -1196,6 +1196,11 @@ claims:
         pattern: 'curl [^\n]*(?:Bearer|WARTE_TOKEN)'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
         max: 0
+      # No token over plain http to another machine, nor to a URL with userinfo.
+      - kind: count-min
+        pattern: '\*@\*\) return 0 ;;\n    https:\[/\]\[/\]\*\|http:\[/\]\[/\]127\.0\.0\.1\[:/\]\*\|http:\[/\]\[/\]localhost\[:/\]\*\) ;;\n    \*\) return 0 ;;'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
+        min: 1
       - kind: count-min
         pattern: 'warte_auth \| curl -sf?(?: -m 10)? -H @- "\$\{ca\[@\]\}" (?:\\\n\s*)?"\$PULSEENGINE_CI_STATUS_URL/api/(eta|queue|admission)\?'
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/ci-status/SKILL.md']
