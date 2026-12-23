@@ -1622,7 +1622,7 @@ artifacts:
     description: >-
       A status question should say which agent asks, so that warte can answer for that agent's repo. The commit-merge-guard hook and the commands in the ci-status skill therefore send the agent's own warte token (PULSEENGINE_WARTE_TOKEN, else the first line of PULSEENGINE_WARTE_TOKEN_FILE) as a bearer header. The token goes out over https or to the same machine only, does not follow a redirect, and appears in no URL, command line, log or advice text. Without a usable token the question is asked as before.
     status: verified
-    release: 0.87.0
+    release: 0.87.1
     category: functional
     priority: should
     fields:
@@ -1634,7 +1634,7 @@ artifacts:
     description: >-
       The stub records the Authorization header of every request. Six cases cover no token, the variable, the file's first line, a token with a space, an unreadable file, and a redirect; the token must be absent from the advice text and from admission.log. Without the hook change three of the cases fail. The claims require the token on curl's standard input in the skill, forbid it on a curl command line, and still forbid the retired address variables.
     status: verified
-    release: 0.87.0
+    release: 0.87.1
     method: automated-test
     test-location: scripts/check-commit-merge-guard.py
     links:
