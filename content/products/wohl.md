@@ -51,7 +51,8 @@ component.
 
 **An evidence bundle that checks offline.** v0.7.0 (13 November 2026) ships an evidence
 bundle with the rivet trace, the witness MC/DC report and the sigil
-attestation. One command checks its signatures and contents offline, with the `wsc` binary from a
+attestation. The witness report found no decisions to measure (0 of 0), so it is
+no evidence of test coverage. One command checks its signatures and contents offline, with the `wsc` binary from a
 sigil release. The release notes also state
 what would prove the release wrong: the bundle failing its own check, a control that
 should fail passing, or a Kani harness that proves its property only under an
@@ -72,10 +73,10 @@ Renode. The plan states that an emulated run is not hardware evidence.
   hand-written executable copy of that model.
 - **Tests and fuzzing.** proptest suites, a cargo-fuzz smoke run on every
   change and a nightly fuzz job (advisory, not a required check).
-- **The Matter seam, checked twice.**
-  [witness](https://github.com/pulseengine/witness) measures its MC/DC coverage,
-  and [scry](https://github.com/pulseengine/scry) runs its static analysis on
-  it. scry's results are [not a guarantee](https://github.com/pulseengine/scry/issues/284) until a fixed release is out.
+- **The Matter seam.** [scry](https://github.com/pulseengine/scry) runs its
+  static analysis on it. A
+  [witness](https://github.com/pulseengine/witness) MC/DC run is in place, but
+  in v0.7.0 it found no decisions to measure. scry's results are [not a guarantee](https://github.com/pulseengine/scry/issues/284) until a fixed release is out.
 - **A ledger of assumptions.** A required check scans the harnesses and
   proofs for assumptions that narrow their inputs, compares the result with a
   committed list, and fails if an assumption is added or the list is stale.
