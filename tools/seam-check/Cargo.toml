@@ -14,7 +14,7 @@ license = "Apache-2.0"
 # moving to. Not on crates.io yet (rivet#1099), so a git pin at an exact rev
 # of rivet main (2026-11-19); it becomes a tag pin once rivet v0.43.0 exists.
 # No other dependency: HTTPS is curl's job, as in the Python script.
-rivet-yaml = { git = "https://github.com/pulseengine/rivet", rev = "5072986f55c3457b27c7f8a4afd79a952fb0ab58" }
+rivet-yaml = { git = "https://github.com/pulseengine/rivet", rev = "0ab5ee10ecdd3a6b9e92f1116a984f65e9c7cb7d" }
 
 [profile.release]
 opt-level = "s"
