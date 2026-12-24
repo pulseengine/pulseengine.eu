@@ -1716,6 +1716,31 @@ artifacts:
       - type: verifies
         target: REQ-SEAM-CHECK-VERSION
 
+  - id: REQ-NOTICE-RECONFIRM
+    type: requirement
+    title: A quick answer is confirmed once before a step that cannot be undone
+    description: >-
+      Owner decision of 2026-12-10 (issue 467, provider warte 1.6.82). When the owner answers faster than the card takes to read, `poll` prints QUICK and the command to use. `notice.py post --reconfirm ID --step TEXT` asks the same question once more, names the one step, and tags the revision `reconfirm`. The answer to that revision is final, however fast it was. The command refuses an open decision, an answer that was not quick, a missing step and a second confirmation. notice.py cannot see which command an agent runs, so asking before an irreversible step stays a rule in the skill.
+    status: verified
+    release: 0.89.0
+    category: functional
+    priority: must
+    fields:
+      category: functional
+
+  - id: VER-NOTICE-RECONFIRM
+    type: verification
+    title: notice.py --self-test, the nine reconfirm cases
+    description: >-
+      Runs in CI. Four planted faults each turned one case red on 2026-12-24: the answer to a confirmation counts as quick again, a second confirmation is allowed, an answer that was not quick is accepted, a changed question keeps the tag. Not covered: the banner warte shows, and an agent that never asks.
+    status: verified
+    release: 0.89.0
+    method: automated-test
+    test-location: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py
+    links:
+      - type: verifies
+        target: REQ-NOTICE-RECONFIRM
+
   - id: REQ-CORE-EFFORT
     type: requirement
     title: The core contract says sessions and subagents run at medium effort and raise it to high per task for debugging and verification work
