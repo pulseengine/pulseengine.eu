@@ -1292,6 +1292,31 @@ claims:
         glob: ['scripts/check-commit-merge-guard.py']
         min: 1
 
+  # ── A killed save keeps the session notes ───────────────────────────────────
+  # REQ-SAVE-CONTEXT-WHOLE (0.88.2, issues 488 and 489). The behaviour is tested
+  # by scripts/check-save-working-context.sh; this keeps the check called, its
+  # 40 kills counted, and the hook writing beside the file.
+  - id: SAVE-CONTEXT-WHOLE
+    doc: claude-tooling/plugins/pulseengine-claude/README.md
+    text: "a save that is killed halfway leaves the old notes whole"
+    evidence:
+      - kind: count-min
+        pattern: '\nmv -f -- "\$tmp" "\$file"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/save-working-context.sh']
+        min: 1
+      - kind: count-max
+        pattern: '\} > "\$file"'
+        glob: ['claude-tooling/plugins/pulseengine-claude/hooks/save-working-context.sh']
+        max: 0
+      - kind: count-min
+        pattern: '\[ "\$runs" -eq 40 \] && \[ "\$killed" -gt 0 \] && \[ "\$lost" -eq 0 \]'
+        glob: ['scripts/check-save-working-context.sh']
+        min: 1
+      - kind: count-min
+        pattern: 'bash scripts/check-save-working-context\.sh'
+        glob: ['.github/workflows/ci.yml']
+        min: 1
+
   # ── Trivial changes batch: one PR per repo per session ──────────────────────
   # Strict up-to-date protection re-runs every other open PR after each merge,
   # so k small PRs cost about k(k+1)/2 runs. The rule lives in the always-on

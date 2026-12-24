@@ -6,26 +6,31 @@ use crate::check::{run_args, Args, Fail};
 use crate::pyval::Crash;
 use crate::transport::{resolve_token, Fixtures, GitHub, Rivet, Source, GITHUB_API};
 
-pub const USAGE: &str = "usage: seam-check.py [-h] [--org ORG] [--label LABEL] [--issue OWNER/REPO#N]
-                     [--block FILE] [--party OWNER/REPO] [--fixtures DIR]
-                     [--api API] [--http {auto,curl,urllib}]
-                     [--format {text,json}] [--stale-days STALE_DAYS]
-                     [--strict] [--now NOW] [--self-test]
-                     [--transport {rivet,issues}] [--stores FILE]
+/// What `--version` prints: the binary's name and the crate version. seam-check.py
+/// has no such option; it and the program name are the two differences from it.
+pub const VERSION: &str = concat!("seam-check ", env!("CARGO_PKG_VERSION"), "\n");
+
+pub const USAGE: &str = "usage: seam-check [-h] [--org ORG] [--label LABEL] [--issue OWNER/REPO#N]
+                  [--block FILE] [--party OWNER/REPO] [--fixtures DIR]
+                  [--api API] [--http {auto,curl,urllib}]
+                  [--format {text,json}] [--stale-days STALE_DAYS]
+                  [--strict] [--now NOW] [--self-test]
+                  [--transport {rivet,issues}] [--stores FILE] [--version]
 ";
 
 /// argparse's help at 80 columns (Python 3.14).
-pub const HELP: &str = "usage: seam-check.py [-h] [--org ORG] [--label LABEL] [--issue OWNER/REPO#N]
-                     [--block FILE] [--party OWNER/REPO] [--fixtures DIR]
-                     [--api API] [--http {auto,curl,urllib}]
-                     [--format {text,json}] [--stale-days STALE_DAYS]
-                     [--strict] [--now NOW] [--self-test]
-                     [--transport {rivet,issues}] [--stores FILE]
+pub const HELP: &str = "usage: seam-check [-h] [--org ORG] [--label LABEL] [--issue OWNER/REPO#N]
+                  [--block FILE] [--party OWNER/REPO] [--fixtures DIR]
+                  [--api API] [--http {auto,curl,urllib}]
+                  [--format {text,json}] [--stale-days STALE_DAYS]
+                  [--strict] [--now NOW] [--self-test]
+                  [--transport {rivet,issues}] [--stores FILE] [--version]
 
 Check seam contract blocks.
 
 options:
   -h, --help            show this help message and exit
+  -V, --version         show the program's version and exit
   --org ORG
   --label LABEL
   --issue OWNER/REPO#N
@@ -43,16 +48,17 @@ options:
   --stores FILE
 ";
 
-const FLAGS: [&str; 3] = ["--strict", "--self-test", "--help"];
+const FLAGS: [&str; 4] = ["--strict", "--self-test", "--help", "--version"];
 /// argparse's own order (add_argument order), for an ambiguous-prefix message.
-const ORDER: [&str; 16] = [
+const ORDER: [&str; 17] = [
     "--help", "--org", "--label", "--issue", "--block", "--party", "--fixtures", "--api", "--http", "--format",
-    "--stale-days", "--strict", "--now", "--self-test", "--transport", "--stores",
+    "--stale-days", "--strict", "--now", "--self-test", "--transport", "--stores", "--version",
 ];
 
 pub enum Parsed {
     Run(Args, bool),
     Help,
+    Version,
     Error(String),
 }
 
@@ -102,6 +108,9 @@ fn classify(arg: &str) -> Result<Option<(Option<&'static str>, Option<String>)>,
     let opts = all_options();
     if arg == "-h" {
         return Ok(Some((Some("--help"), None)));
+    }
+    if arg == "-V" {
+        return Ok(Some((Some("--version"), None)));
     }
     if let Some(o) = opts.iter().find(|o| **o == arg) {
         return Ok(Some((Some(o), None)));
@@ -192,6 +201,7 @@ pub fn parse(argv: &[String]) -> Parsed {
             }
             match opt {
                 "--help" => return Parsed::Help,
+                "--version" => return Parsed::Version,
                 "--strict" => a.strict = true,
                 _ => self_test = true,
             }
@@ -259,9 +269,13 @@ pub fn run(argv: &[String], out: &mut String) -> Result<i32, Crash> {
             out.push_str(HELP);
             Ok(0)
         }
+        Parsed::Version => {
+            out.push_str(VERSION);
+            Ok(0)
+        }
         Parsed::Error(e) => {
             eprint!("{}", USAGE);
-            eprintln!("seam-check.py: error: {}", e);
+            eprintln!("seam-check: error: {}", e);
             Ok(2)
         }
         Parsed::Run(_, true) => Ok(crate::selftest::self_test(out)),

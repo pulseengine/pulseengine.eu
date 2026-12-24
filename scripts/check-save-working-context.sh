@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Kills hooks/save-working-context.sh at 40 moments of a save: the session notes
-# must survive every time. The version before 0.89.0 lost them in 22 of 40 runs.
+# must survive every time. The version before 0.88.2 lost them in 22 of 40 runs.
 set -u
 hook=${1:-"$(cd "$(dirname "$0")/.." && pwd)/claude-tooling/plugins/pulseengine-claude/hooks/save-working-context.sh"}
 work=$(mktemp -d) || exit 2

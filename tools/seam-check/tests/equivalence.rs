@@ -376,7 +376,11 @@ fn compare(py: &str, script: &Path, tmp: &Path) -> Tally {
         drop(stub);
         t.total += 1;
         let (pn, rn) = if c.first_line_only {
-            (po.lines().next().unwrap_or("").to_string(), ro.lines().next().unwrap_or("").to_string())
+            // The binary goes by its own name (pulseengine.eu#486); nothing else may differ.
+            (
+                po.lines().next().unwrap_or("").replacen("usage: seam-check.py ", "usage: seam-check ", 1),
+                ro.lines().next().unwrap_or("").to_string(),
+            )
         } else {
             (normalize(&po), normalize(&ro))
         };
@@ -469,4 +473,27 @@ fn documented_yaml_divergences_still_differ() {
     }
     println!("documented divergences: {} listed, {} still differ", known.len(), known.len() - same.len());
     assert!(same.is_empty(), "now equivalent, move them into the gate: {:?}", same);
+}
+
+/// The CLI baseline (pulseengine.eu#486): `--version` and `-V` print the binary's
+/// own name and the crate version, and no message calls it seam-check.py.
+#[test]
+fn version_and_usage_name_the_binary() {
+    let bin = env!("CARGO_BIN_EXE_seam-check");
+    let run = |args: &[&str]| {
+        let o = Command::new(bin).args(args).output().expect("spawn");
+        (o.status.code(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    let want = format!("seam-check {}\n", env!("CARGO_PKG_VERSION"));
+    for flag in ["--version", "-V"] {
+        assert_eq!(run(&[flag]), (Some(0), want.clone(), String::new()), "{}", flag);
+    }
+    let (code, help, _) = run(&["--help"]);
+    assert_eq!(code, Some(0));
+    assert!(help.starts_with("usage: seam-check [-h]") && help.contains("--version"), "{}", help);
+    assert!(!help.contains("seam-check.py"), "{}", help);
+    let (code, out, err) = run(&["--no-such-flag"]);
+    assert_eq!((code, out.as_str()), (Some(2), ""));
+    assert!(err.starts_with("usage: seam-check [-h]") && err.contains("\nseam-check: error: "), "{}", err);
+    assert!(!err.contains("seam-check.py"), "{}", err);
 }

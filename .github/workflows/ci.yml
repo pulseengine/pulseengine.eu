@@ -621,6 +621,13 @@ jobs:
           set -euo pipefail
           python3 scripts/check-hook-context-size.py
 
+      # A save killed halfway once left a cut file, and the next save kept only
+      # that (#488, #489). Kills the hook at 40 moments; the notes must survive.
+      - name: Check a killed save keeps the session notes
+        run: |
+          set -euo pipefail
+          bash scripts/check-save-working-context.sh
+
       # External review of #232 found a compiled .pyc in that PR and a second
       # one tracked for longer, with all ten gates green over both: each asked
       # whether a claim matched the tree, none asked what was in it.
