@@ -1666,6 +1666,56 @@ artifacts:
       - type: verifies
         target: REQ-GUARD-KILL-BY-NAME
 
+  - id: REQ-SAVE-CONTEXT-WHOLE
+    type: requirement
+    title: A save of the working context that is killed halfway keeps the session notes
+    description: >-
+      hooks/save-working-context.sh runs when a session ends or is compacted, and can be killed at any moment. Until 0.88.1 it wrote straight over working-context.md, so a killed save left a cut file, and the next save kept only what was left of the agent's notes (issues 488 and 489). It now writes the new text beside the file, compares the notes in it with the old ones, and renames it over the file only when they are equal.
+    status: verified
+    release: 0.88.2
+    category: functional
+    priority: must
+    fields:
+      category: functional
+
+  - id: VER-SAVE-CONTEXT-WHOLE
+    type: verification
+    title: scripts/check-save-working-context.sh, plus claim SAVE-CONTEXT-WHOLE
+    description: >-
+      The script kills the hook at 40 moments of a save, 10 to 595 ms after its start, over a file with 4,000 lines of notes, and compares the notes each time; then one full save must work. Negative-controlled on 2026-12-24: the hook of 0.88.1 loses the notes and the script exits 1. Not covered: a power cut, and two sessions saving in one folder at the same moment.
+    status: verified
+    release: 0.88.2
+    method: automated-test
+    test-location: scripts/check-save-working-context.sh
+    links:
+      - type: verifies
+        target: REQ-SAVE-CONTEXT-WHOLE
+
+  - id: REQ-SEAM-CHECK-VERSION
+    type: requirement
+    title: The seam-check binary prints its version and calls itself by its own name
+    description: >-
+      The CLI baseline asks every tool for `--version` and `-V`, printing the binary's name and its version with exit 0. The Rust seam-check refused both and called itself seam-check.py in its usage text and errors (issue 486). These two are now the only intended differences from seam-check.py on the command line; the equivalence test allows the name in the first usage line and nothing else.
+    status: verified
+    release: 0.88.2
+    category: functional
+    priority: should
+    fields:
+      category: functional
+
+  - id: VER-SEAM-CHECK-VERSION
+    type: verification
+    title: tools/seam-check/tests/equivalence.rs, version_and_usage_name_the_binary
+    description: >-
+      Runs the built binary: `--version` and `-V` print "seam-check" and the crate version and nothing else; the help and an unknown flag start with "usage: seam-check" and never say seam-check.py; an unknown flag exits 2. Red on the code before the change, 2026-12-24.
+    status: verified
+    release: 0.88.2
+    method: automated-test
+    test-location: tools/seam-check/tests/equivalence.rs
+    links:
+      - type: verifies
+        target: REQ-SEAM-CHECK-VERSION
+
   - id: REQ-CORE-EFFORT
     type: requirement
     title: The core contract says sessions and subagents run at medium effort and raise it to high per task for debugging and verification work

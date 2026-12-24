@@ -155,7 +155,7 @@ python3 $S --issue pulseengine/jess#167     # legacy: one issue
 **Without Python.** The same check is a Rust binary, `seam-check`, built from
 `tools/seam-check` in pulseengine.eu. It needs no python3 and no PyYAML, and
 it reads blocks with rivet's own YAML parser, rivet-yaml. It takes the same
-flags, prints the same lines and exits with the same codes as seam-check.py.
+flags, prints the same lines and exits with the same codes as seam-check.py. Only the binary has `--version`.
 CI runs both on the same cases and requires identical output. Use it where
 python3 has no PyYAML, which makes the script exit 2:
 
