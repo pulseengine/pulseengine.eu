@@ -6,7 +6,7 @@ sort_by = "weight"
 weight = 40
 +++
 
-**Security notice:** gale's Zephyr support lacks the security fixes that Zephyr has released since v4.4.0. Don't use it with untrusted programs or networks until a fixed release is out. [What to do](https://github.com/pulseengine/gale/security/advisories/GHSA-j67m-4x4j-7q6m)
+**Security notice:** Zephyr support in gale has ended, and there will be no fixed release. Don't use gale with Zephyr: use an unmodified Zephyr v4.4.3 or newer, without gale. [What to do](https://github.com/pulseengine/gale/security/advisories/GHSA-j67m-4x4j-7q6m)
 
 ## What it does
 
