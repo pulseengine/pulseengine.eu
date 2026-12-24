@@ -39,7 +39,7 @@ graph LR
     SG -.->|seal| K
 {% </mermaid> %}
 
-kiln interprets and executes components directly. synth transcodes them to native ARM when you need bare metal. meld fuses multiple components into one before any of that happens, and loom optimizes at every level. sigil signs the artifacts the pipeline produces. Attestations for each transformation, and a chain a reader can verify end to end, are still being built.
+kiln interprets and executes core modules and components that meld has fused; some components also run without fusing. synth transcodes them to native ARM when you need bare metal. meld fuses multiple components into one before any of that happens, and loom optimizes at every level. sigil signs the artifacts the pipeline produces. Attestations for each transformation, and a chain a reader can verify end to end, are still being built.
 
 ## Stay in the loop
 
@@ -48,3 +48,5 @@ Subscribe to the [Atom feed](/atom.xml) to get new posts in your reader. Or chec
 *Corrected on 27 October 2026: the opening no longer claims a mathematical proof that each transformation is correct or a qualification products inherit today, and the engine paragraph no longer says sigil attests every transformation end to end.*
 
 *Revisited on 29 October 2026: none of the posts since this one is a "This Week in PulseEngine" roundup. The month-by-month [timeline](@/timeline.md) now records what changed across the org between posts.*
+
+*Corrected on 24 December 2026: this post said that kiln executes components directly. Components that meld has fused run; without fusing only some do, and the ones a current Rust compiler makes do not yet.*
