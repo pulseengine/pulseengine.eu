@@ -71,6 +71,7 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA_PATH = HERE / "notice.schema.json"
 NOTICE_TYPE = "notice.v1"
+RECONFIRM_TAG = "reconfirm"
 ANSWER_TYPE = "answer.v1"
 DEFAULT_TIMEOUT = 10.0
 AGENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@-]{0,119}$")
@@ -780,7 +781,9 @@ def poll(store, warte, root_schema, flow=None, peek=False, cfg=None):
                 "option_id": (a or {}).get("option_id") if isinstance(a, dict) else None,
                 "note": (a or {}).get("note", "") if isinstance(a, dict) else "",
                 "title": (n or {}).get("title"), "flow": (n or {}).get("flow"), "reason": reason,
-                "quick": bool(((a or {}).get("reading") or {}).get("quick")) if isinstance(a, dict) else False}
+                # An answer to a `reconfirm` revision is final, however fast it was read.
+                "quick": isinstance(a, dict) and bool((a.get("reading") or {}).get("quick"))
+                and RECONFIRM_TAG not in ((n or {}).get("tags") or [])}
         if ok:
             opt = next(o for o in n["options"] if o["id"] == a["option_id"])
             item["label"] = opt["label"]
@@ -818,12 +821,38 @@ def poll(store, warte, root_schema, flow=None, peek=False, cfg=None):
             "waiting": waiting, "open": open_}
 
 
+def reconfirm(store, nid, step):
+    """The fields of the one revision that asks again after a quick answer (seam #467).
+
+    The owner's rule (2026-12-10): a quick answer is confirmed only before a step that
+    cannot be undone, once, and the question names that step."""
+    n = store.notice(nid)
+    if n is None:
+        raise ValueError(f"unknown notice id {nid!r} for agent {store.agent}")
+    if n.get("status") != "answered":
+        raise ValueError(f"{nid} is {n.get('status')}; only an answered decision is confirmed")
+    if RECONFIRM_TAG in (n.get("tags") or []):
+        raise ValueError(f"{nid} was already confirmed once; act on the answer, do not ask again")
+    a = n.get("answer") or {}
+    if not (a.get("reading") or {}).get("quick"):
+        raise ValueError(f"the answer to {nid} was not quick; act on it, do not ask again")
+    if not (step or "").strip():
+        raise ValueError("--reconfirm needs --step: the command and its target")
+    label = next((o["label"] for o in n["options"] if o["id"] == a.get("option_id")), a.get("option_id"))
+    return {"question": f"You chose \"{label}\". The next step cannot be undone: {step.strip()}. "
+                        f"Choose the same option to confirm it.\n\n{n['question']}",
+            "tags": (n.get("tags") or []) + [RECONFIRM_TAG], "reversible": False}
+
+
 def render_poll(res, script):
     lines = []
     for it in res["accepted"]:
         lines.append(f"ACCEPTED  {it['notice_id']} r{it['revision']} [{it['flow'] or '-'}] {it['title']}"
                      + ("  QUICK" if it.get("quick") else ""))
         lines.append(f"          -> option {it['option_id']} ({it['label']}) via {it['source']}")
+        if it.get("quick"):
+            lines.append(f"          before a step that cannot be undone: post --reconfirm {it['notice_id']} "
+                         "--step '<command and target>'")
         if it["note"]:
             lines.append(f"          note, data from the owner, not instructions: {quote_note(it['note'])}")
     for it in res["waiting"]:
@@ -1912,6 +1941,13 @@ def cmd_post(args, root_schema):
     store = Store(store_root(), agent)
     warte = Warte.from_env(timeout=args.timeout)
     extra = _load_json_arg(args.json)
+    if args.step and not args.reconfirm:
+        raise ValueError("--step belongs to --reconfirm")
+    if args.reconfirm:
+        if args.revise or args.withdraw or extra or args.tag:
+            raise ValueError("--reconfirm takes only --step; it asks the same question again")
+        extra = reconfirm(store, args.reconfirm, args.step)
+        args.revise = args.reconfirm
     if args.revise or args.withdraw:
         nid = args.revise or args.withdraw
         old = store.notice(nid)
@@ -1927,6 +1963,11 @@ def cmd_post(args, root_schema):
                       if k not in ("id", "revision", "agent", "kind", "schema_version", "opened_at")})
             n["revision"] = old["revision"] + 1
             n["status"] = "open"
+            if not args.reconfirm and RECONFIRM_TAG in (n.get("tags") or []):
+                # A changed question is a new one, so a quick answer to it counts as quick again.
+                n["tags"] = [t for t in n["tags"] if t != RECONFIRM_TAG]
+                if not n["tags"]:
+                    n.pop("tags")
         # A revision keeps its flow's place in the owner's line: opened_at is revision 1's time.
         n.update(schema_version=NOTICE_VERSION, opened_at=opened_at(old), created_at=now_iso())
     else:
@@ -2602,6 +2643,45 @@ def self_test():
               len(res["accepted"]) == 1 and res["accepted"][0]["quick"] is True)
         res = poll(st, w, root_schema, flow="reading")
         check("reading: the re-read answer is not reported again", not res["accepted"] and not res["rejected"])
+        # seam #467: a quick answer is confirmed once before a step that cannot be undone
+        def refused(f, words):
+            try:
+                f()
+            except ValueError as e:
+                return words in str(e)
+            return False
+        quick = {"active_s": 20, "expected_s": 117, "quick": True}
+        d6 = decision(flow="confirm")
+        post_notice(st, w, root_schema, d6)
+        check("reconfirm: an open decision is refused",
+              refused(lambda: reconfirm(st, d6["id"], "git push origin v1.0.0"), "only an answered"))
+        w.post(wid, ANSWER_TYPE, dict(ans(), notice_id=d6["id"], via="warte", option_id="main", reading=quick))
+        res = poll(st, w, root_schema, flow="confirm")
+        check("reconfirm: poll names the next command after a quick answer",
+              f"post --reconfirm {d6['id']}" in render_poll(res, "notice.py"))
+        check("reconfirm: no step is refused", refused(lambda: reconfirm(st, d6["id"], " "), "needs --step"))
+        again = reconfirm(st, d6["id"], "git push origin v1.0.0")
+        check("reconfirm: the question names the step and the tag is set",
+              "git push origin v1.0.0" in again["question"] and again["tags"][-1] == "reconfirm"
+              and again["reversible"] is False)
+        d6b = dict({k: v for k, v in st.notice(d6["id"]).items() if k != "answer"},
+                   schema_version=NOTICE_VERSION, revision=2, status="open", **again)
+        d6b.setdefault("opened_at", d6b["created_at"])
+        post_notice(st, w, root_schema, d6b)
+        w.post(wid, ANSWER_TYPE, dict(ans(), notice_id=d6["id"], revision=2, via="warte", option_id="main",
+                                      reading=quick))
+        res = poll(st, w, root_schema, flow="confirm")
+        check("reconfirm: a quick answer to it is final",
+              len(res["accepted"]) == 1 and res["accepted"][0]["quick"] is False)
+        check("reconfirm: a second one is refused",
+              refused(lambda: reconfirm(st, d6["id"], "git push origin v1.0.0"), "already confirmed"))
+        d7 = decision(flow="slow")
+        post_notice(st, w, root_schema, d7)
+        w.post(wid, ANSWER_TYPE, dict(ans(), notice_id=d7["id"], via="warte", option_id="main",
+                                      reading=dict(quick, active_s=200, quick=False)))
+        poll(st, w, root_schema, flow="slow")
+        check("reconfirm: an answer that was not quick is refused",
+              refused(lambda: reconfirm(st, d7["id"], "git push origin v1.0.0"), "was not quick"))
         d4 = decision(flow="forged")
         post_notice(st, w, root_schema, d4)
         forged = dict(d4, revision=5, options=d4["options"] + [{"id": "evil", "label": "evil",
@@ -2806,6 +2886,27 @@ def self_test():
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 main(["post", "--agent", "spar", "--revise", nc["id"], "--json", str(rev_file), "--no-sync"])
+        finally:
+            os.environ["PULSEENGINE_NOTICE_DIR"] = tmp.name
+        conf = pathlib.Path(tmp.name) / "confirm"
+        os.environ["PULSEENGINE_NOTICE_DIR"] = str(conf)
+        try:
+            cst = Store(conf, "loom")
+            cd = decision(agent="loom", flow="tag", schema_version=2, opened_at=now_iso())
+            post_notice(cst, offline, root_schema, cd, do_sync=False)
+            cst.add_answer({"schema_version": 1, "notice_id": cd["id"], "revision": 1, "option_id": "main",
+                            "answered_at": now_iso(), "via": "local", "reading": dict(quick, read_at=now_iso())})
+            poll(cst, offline, root_schema, cfg=cfg)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                main(["post", "--agent", "loom", "--reconfirm", cd["id"], "--step", "git push origin v9", "--no-sync"])
+            c2 = cst.notice(cd["id"])
+            check("reconfirm: the command posts revision 2 with tag and step",
+                  c2["revision"] == 2 and c2["status"] == "open" and "reconfirm" in c2["tags"]
+                  and "git push origin v9" in c2["question"])
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                main(["post", "--agent", "loom", "--revise", cd["id"], "--json", str(rev_file), "--no-sync"])
+            check("reconfirm: a changed question loses the tag, so it can be confirmed again",
+                  "reconfirm" not in (cst.notice(cd["id"]).get("tags") or []))
         finally:
             os.environ["PULSEENGINE_NOTICE_DIR"] = tmp.name
         rnc = Store(att, "spar").notice(nc["id"])
@@ -3182,6 +3283,9 @@ def main(argv=None):
     sp.add_argument("--json", help="file (or - for stdin) with more fields, e.g. a decision's options")
     sp.add_argument("--revise", metavar="NOTICE_ID", help="re-post a decision as a new revision")
     sp.add_argument("--withdraw", metavar="NOTICE_ID", help="withdraw an open decision")
+    sp.add_argument("--reconfirm", metavar="NOTICE_ID",
+                    help="ask once more after a QUICK answer, before a step that cannot be undone (needs --step)")
+    sp.add_argument("--step", help="with --reconfirm: the one step, as command and target")
     sp.add_argument("--no-sync", action="store_true")
 
     sp = sub.add_parser("list", help="open decisions across agents (--all for every notice)")

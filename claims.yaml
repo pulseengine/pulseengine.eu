@@ -1701,6 +1701,16 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
         min: 3
 
+  # ── Quick answers are confirmed once (owner, 2026-12-10, issue 467) ─────────
+  - id: NOTICE-RECONFIRM-ONCE
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "The answer to that is final, however fast it was."
+    evidence:
+      - kind: count-min
+        pattern: 'check\("reconfirm: '
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
+        min: 9
+
   # ── Night is a dark-factory window (owner, 2026-11-18) ──────────────────────
   - id: CORE-NIGHT-DARK-FACTORY
     doc: claude-tooling/plugins/pulseengine-claude/core/pulseengine-core.md

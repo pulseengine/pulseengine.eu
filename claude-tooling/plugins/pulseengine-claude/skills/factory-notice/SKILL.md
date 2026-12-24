@@ -162,8 +162,9 @@ Then:
    changed in the meantime, the answer to the old revision is rejected and you
    ask again; see below. **An answer read faster than its text takes to read prints
    `QUICK`** (warte's `reading` block, seam #467): a reversible step goes ahead, and
-   before an irreversible one you post a revision that names that step and ask again,
-   once.
+   before an irreversible one (merge, tag, publish, delete, force-push, a ruleset or
+   repository setting) you ask again, once: `python3 $N post --reconfirm <id> --step
+   '<command and target>'`. The answer to that is final, however fast it was.
    **With nothing independent left, wait on warte instead of ending the turn**
    (warte 1.6.84+, REQ-DECIDE-011): run `warte agent answers wait --flow <flow>
    --timeout 600` as a background command, then `poll` when it returns. Exit 0
