@@ -186,7 +186,7 @@
         {
           "required_check": "Dependency audit",
           "planted_fault": "a lock file with a library that has a known vulnerability (RUSTSEC-2021-0003)",
-          "control": "Planted controls",
+          "control": "planted controls failed as they must",
           "seen_red": "2026-12-23",
           "run": "https://github.com/pulseengine/warte/actions/runs/51319433931"
         }
