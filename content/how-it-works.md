@@ -15,6 +15,9 @@ results can be published as they come out. The numbers on this page are read
 from data files each time the site is built, and a poor number stays on the
 page until the work behind it improves.
 
+The rules behind this, for people and agents alike, are in
+[How we work with AI](/ai-policy/).
+
 ## The loop {#loop}
 
 <!-- how:loop -->

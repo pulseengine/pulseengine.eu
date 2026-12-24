@@ -37,7 +37,8 @@ format, and four of its six monitor cores build on relay engines.
 [warte](https://github.com/pulseengine/warte), the factory's own
 control tower, frames its telemetry with `relay-ccsds` and, on its newer QUIC
 transport, seals it with `relay-sec`. Underneath, relay's components are
-designed to run on [gale](@/products/gale.md)'s kernel primitives.
+designed to run on gust, the small operating system built from
+[gale](@/products/gale.md)'s parts.
 
 ## What it does today
 

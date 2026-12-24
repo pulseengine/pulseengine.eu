@@ -43,8 +43,8 @@ proof_label = "What the proofs cover"
 
 [[products]]
 name = "gale"
-kind = "RTOS kernel"
-text = "A Rust reimplementation of the Zephyr RTOS kernel primitives (semaphores, mutexes, queues, the scheduler). Not certified; aimed at ASIL-D. Verus checks contracts on the Rust source of most modules. Some functions and a few whole modules are trusted rather than checked. Rocq proves properties of abstract models, not of the Rust itself: ten files are fully proven, the scheduler file partly, and the poll and thread-lifecycle files are stubs with admitted proofs. Lean covers scheduling theory over abstract models. Native code that the WebAssembly pipeline (meld, loom, synth) produces is tested against a reference, not proven equivalent."
+kind = "operating system parts"
+text = "Operating system parts for microcontrollers, in Rust and WebAssembly: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues and drivers. gust, a small operating system without a WebAssembly runtime on the device, is built from them. Not certified; aimed at ASIL D. Verus checks contracts on the Rust source, apart from a few trusted functions. Rocq and Lean reason about abstract models, not the Rust itself, and the Rocq file for polling holds only admitted stubs. Native code that the WebAssembly pipeline (meld, loom, synth) produces is tested against a reference, not proven equivalent."
 badges = ["work in progress", "proofs on the source, with stated limits"]
 repo = "https://github.com/pulseengine/gale"
 proof = "https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md"

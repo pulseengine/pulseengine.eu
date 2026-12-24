@@ -1,5 +1,8 @@
 # Contributing to pulseengine.eu
 
+The rules for working with AI, the same for us and for you, are on
+[pulseengine.eu/ai-policy](https://pulseengine.eu/ai-policy/).
+
 ## Prerequisites
 
 - [Zola](https://www.getzola.org/) 0.22+ (`brew install zola`)

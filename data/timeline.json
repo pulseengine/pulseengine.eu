@@ -7,7 +7,7 @@
         "fork": false,
         "archived": false,
         "lang": "Rust",
-        "desc": "Kiln — WebAssembly runtime for safety-critical systems. Full Component Model and WASI 0.2 support. Part of the PulseEngine toolchain."
+        "desc": "The kiln your WebAssembly runs in"
       }
     ],
     "released": {
