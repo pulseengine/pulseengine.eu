@@ -1521,13 +1521,14 @@ claims:
   # models and some files are Admitted stubs; proofs/lean/BUILD.bazel calls the
   # Lean files "pure mathematical proofs ... not implementation proofs" (RMA,
   # priority ceiling, ring-buffer index arithmetic; nothing on the semaphore);
-  # the FFI differential and model-equivalence tests compare Rust replicas of
-  # the FFI logic with the model, over small ranges, and the C shims are
-  # reviewed by eye. The ledger names "soundness gate" and an end-to-end proof
-  # across the wasm-to-native dissolve as wording not to use.
+  # the differential and reference-model tests compare separately written Rust
+  # with gale's decisions, the latter over small ranges. gale removed Zephyr
+  # support, its FFI and its C shims on 2026-12-24. The ledger names "soundness
+  # gate" and an end-to-end proof across the wasm-to-native dissolve as wording
+  # not to use.
   - id: SITE-NO-GALE-OVERCLAIM
     doc: content/docs/guide/_index.md
-    text: "Not every replaced kernel file gets every layer."
+    text: "Not every module gets every layer."
     evidence:
       - kind: count-max
         pattern: '(?i)(formally[\s-]+verified\s+(Rust\s+(port|replacement)|WebAssembly\s+tools)|on\s+every\s+public\s+function|every\s+component\s+in\s+the\s+ecosystem|goes\s+through\s+the\s+full\s+pyramid|ring[\s-]buffer\s+correctness|Lean[^\n]{0,80}priority\s+inheritance|FFI\s+model\s+equivalence[^\n]*\bproves\b|C\s+FFI\s+shims?\s+(produce|matches)|soundness[\s-]+gat|thesis\s+is\s+proven\s+end)'
@@ -1545,24 +1546,25 @@ claims:
   # re-derived by scripts/count-gale-trusted-base.py from a gale checkout:
   # comment- and string-stripped `#[verifier::external_body]` /
   # `#[verifier(external_body)]` attributes and `assume_specification` items in
-  # src/**/*.rs (the Verus crate). At gale a097ff6 it prints external_body=135,
-  # assume_specification=2. To re-check: clone gale, run the script, and if the
+  # src/**/*.rs (the Verus crate). At gale c9c447f it prints external_body=8,
+  # assume_specification=0 (135 and 2 at a097ff6, before Zephyr support and 34
+  # modules were removed). To re-check: clone gale, run the script, and if the
   # totals differ update the site text, the commit, the date and this claim
   # together. Once gale publishes a machine-readable inventory (gale#467) this
   # claim can read that file instead of the pinned numbers.
   - id: SITE-GALE-TRUSTED-BASE-COUNT
     doc: content/docs/gale/getting-started.md
-    text: "Verus runs with 135 `external_body` functions and 2 `assume_specification` calls in its trusted base (gale @ a097ff6, counted 2026-10-29)."
+    text: "It trusts 8 `external_body` functions and 0 `assume_specification` items (gale @ c9c447f, 2026-12-24)."
     evidence:
       - kind: file-exists
         path: scripts/count-gale-trusted-base.py
       - kind: count-min
-        pattern: '135 `external_body` functions and 2 `assume_specification` calls[^\n]{0,40}\(gale @ a097ff6, counted 2026-10-29\)'
+        pattern: '8 `external_body` functions and 0 `assume_specification` items[^\n]{0,40}\(gale @ c9c447f, 2026-12-24\)'
         glob: ['content/docs/gale/*.md']
         min: 3
       # No other trusted-base count may sit beside it anywhere on the site.
       - kind: count-max
-        pattern: '\b(?!135\b)\d+\s+(<code>|`)?(#\[verifier::)?external_body'
+        pattern: '\b(?!8\b)\d+\s+(<code>|`)?(#\[verifier::)?external_body'
         glob: ['templates/**/*.html', 'content/**/*.md']
         max: 0
 

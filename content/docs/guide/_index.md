@@ -8,7 +8,7 @@ weight = 1
 
 PulseEngine is not one tool. It is a set of tools that solve different parts of the same problem: building safety-critical software where every decision is traceable, every transformation is verified, and the compliance evidence generates itself.
 
-This guide walks through the ecosystem using real examples — how we use these tools to build [relay](https://github.com/pulseengine/relay) (flight software) and [gale](https://github.com/pulseengine/gale) (verified RTOS kernel). Not hypothetical. What we actually do.
+This guide walks through the ecosystem using real examples — how we use these tools to build [relay](https://github.com/pulseengine/relay) (flight software) and [gale](https://github.com/pulseengine/gale) (operating system parts for microcontrollers). Not hypothetical. What we actually do.
 
 ## The problem
 
@@ -32,20 +32,19 @@ The proof-to-code ratio is 1.62× — more lines of proof than implementation. T
 
 [loom](https://github.com/pulseengine/loom) then optimizes the fused module, [synth](https://github.com/pulseengine/synth) transcodes to native ARM if needed. [sigil](https://github.com/pulseengine/sigil) signs every transformation.
 
-**3. Verify everything** — Not just formal proofs. A verification pyramid with independent layers that reinforce each other. This is the pyramid [gale](/docs/gale/) builds toward. Not every primitive has every layer yet:
+**3. Verify everything** — Not just formal proofs. A verification pyramid with independent layers that reinforce each other. This is the pyramid [gale](/docs/gale/) builds toward. Not every module has every layer:
 
 - **Verus** — SMT/Z3 requires/ensures contracts on the Rust source, checked for all inputs. Functions marked `external_body` are trusted rather than checked, and gale's [verification-honesty ledger](https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md) lists them.
-- **Rocq** — machine-checked proofs of invariants over hand-written abstract models. They are not connected to the Rust, and some Rocq files are still `Admitted` stubs.
-- **Lean 4** — mathematical proofs over models: rate-monotonic utilization bounds, the priority ceiling protocol, and ring-buffer index arithmetic. They are about the theory, not about the Rust.
+- **Rocq** — machine-checked proofs of invariants over hand-written abstract models. They are not connected to the Rust, and one Rocq file, `poll`, still consists of `Admitted` stubs.
+- **Lean 4** — mathematical proofs over models: rate-monotonic utilization bounds, the priority ceiling protocol, priority-queue ordering and partition supply. They are about the theory, not about the Rust.
 - **Kani** — bounded model checking that explores every reachable state within the harness's stated bounds.
-- **Differential testing** — Rust replicas of the FFI decision logic are compared against the Verus-annotated model. The tests call the replicas, not the FFI functions or the C shims.
+- **Differential testing** — a second implementation of a primitive, written separately, is compared with gale's decisions. Models of POSIX and FreeRTOS behaviour check whether the stated properties also hold there.
 - **Property-based testing** — proptest generates random operation sequences and verifies invariants hold.
-- **Fuzzing** — fuzz targets for the core primitives, such as semaphore, mutex, message queue and pipe.
-- **Zephyr upstream suites** — the actual Zephyr test suites pass with gale replacing the original C code.
-- **Multi-architecture emulation** — Renode runs tests on Cortex-M4F, M33, and Cortex-R5 hardware models.
-- **FFI model equivalence** — tests, over small enumerated input ranges, that the FFI decision mapping agrees with the model. It is a test, not a proof.
+- **Fuzzing** — fuzz targets for the core primitives, such as semaphore, mutex, message queue and event.
+- **Emulation** — Renode runs gust images on emulated Cortex-M boards.
+- **Reference models** — small functions, written separately, are compared with gale's decisions over small enumerated input ranges. It is a test, not a proof.
 
-Each layer catches different classes of bugs. Formal proofs catch logical errors. Differential testing catches implementation drift. Fuzzing catches edge cases. Upstream suites catch compatibility regressions. Together they form a verification surface that no single technique achieves alone.
+Each layer catches different classes of bugs. Formal proofs catch logical errors. Differential testing catches implementation drift. Fuzzing catches edge cases. Together they form a verification surface that no single technique achieves alone.
 
 **4. Trace to evidence** — [rivet](/docs/rivet/) manages the traceability chain as YAML files in git. Requirements link to architecture decisions, which link to design, which link to tests, which link to commits. `rivet validate` checks the graph on every commit. A broken link fails the build. No spreadsheets.
 
@@ -53,32 +52,28 @@ Each layer catches different classes of bugs. Formal proofs catch logical errors
 
 ## How gale uses this
 
-[gale](https://github.com/pulseengine/gale) is the first project built entirely within this ecosystem. It replaces the C kernel primitives of Zephyr RTOS with Rust whose source carries Verus contracts — semaphores, mutexes, scheduler, message queues, memory slabs, pipes, condition variables, event flags, polling, timeslicing, and more.
-
-The Zephyr kernel has 51 source files. Gale replaces 22 of them, provides decision helpers for 6 more, and documents why the remaining 23 are excluded. Replacing a file does not mean that everything in it is proven; the [coverage page](/docs/gale/coverage/) says what is verified in each.
+[gale](https://github.com/pulseengine/gale) is a set of operating system parts for microcontrollers, written in Rust and compiled through WebAssembly to native code: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and drivers. Together they form gust, a small operating system. The [gale docs](/docs/gale/) show how to build it and list the modules.
 
 **How it verifies:**
 
-Not every replaced kernel file gets every layer. The semaphore gets most of them:
+Not every module gets every layer. The semaphore gets most of them:
 
-- Verus contracts prove give/take preserve count invariants for all inputs
+- Verus checks the contracts of give and take on the Rust source
 - Rocq proves properties of an abstract semaphore model
-- Kani bounded-checks the logic for counts up to 20
-- Differential tests compare a replica of the FFI decision logic with the Rust model
+- Kani bounded-checks the logic for small counts and limits, 20 at most
+- Differential tests compare a second implementation with gale's decisions
 - Proptest generates random give/take/reset sequences
 - Fuzzing throws adversarial inputs at the API
-- Zephyr's own `tests/kernel/semaphore` passes with gale replacing the C code
-- Renode runs the semaphore test on Cortex-M4F, M33, and Cortex-R5 emulated hardware
 
 This is not "we ran the proofs once." This is layered verification where each technique catches what the others miss.
 
 **How it traces:**
 
-rivet tracks every requirement, design decision, and verification result. The STPA safety analysis — losses, hazards, unsafe control actions, controller constraints, loss scenarios — is managed as rivet artifacts. Every kernel primitive traces from its Zephyr requirement through architecture and design to test evidence.
+rivet tracks requirements, design decisions, and verification results. The STPA safety analysis — losses, hazards, unsafe control actions, controller constraints, loss scenarios — is managed as rivet artifacts. Some requirements have no verification measure yet; gale's README lists the kinds of gaps.
 
 **The honest status:**
 
-Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and three modules still contain unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The functional tests (cargo test, Zephyr integration, Renode) run on every commit. The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven, what is tested, and where the gaps are.
+Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and the `poll` file consists of such unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The tests (cargo test and gust images on Renode) also run in CI. The [verification status](/docs/gale/verification/) says what is checked, what is tested, and where the gaps are.
 
 gale is targeting ASIL-D. The verification infrastructure exists because it has to.
 
@@ -99,7 +94,7 @@ To understand individual tools in depth:
 
 - **[rivet reference](/docs/rivet/)** — schemas, CLI, architecture, how traceability validation works
 - **[spar reference](/docs/spar/)** — AADL compliance, analysis passes, VS Code integration
-- **[gale reference](/docs/gale/)** — kernel coverage, verification status, safety analysis
+- **[gale reference](/docs/gale/)** — modules, verification status, safety analysis
 
 To see it in action:
 

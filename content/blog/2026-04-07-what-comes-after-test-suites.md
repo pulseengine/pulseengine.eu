@@ -10,6 +10,8 @@ tags = ["verification", "deep-dive"]
 Greenblatt showed that AI excels when verification is cheap — build a test suite, iterate, ship. Beck and Fowler warn that quality is getting dropped. Both are right. In regulated domains, both problems compound: more code needs more verification, and test suites do not satisfy the standards. The question is not whether AI can write the code. It is whether you can prove the code is correct after AI wrote it.
 {% </insight> %}
 
+*Update, December 2026: gale no longer supports Zephyr. The Zephyr port described below was removed on 24 December 2026. What gale is now: [gale docs](/docs/gale/).*
+
 ## Two articles in one week
 
 Ryan Greenblatt at Redwood Research [published data](https://blog.redwoodresearch.org/p/ais-can-now-often-do-massive-easy) showing AI completing software projects equivalent to 3–30 person-years of human effort. The mechanism is simple: the AI builds a test suite, iterates against it, catches its own mistakes. He calls these "easy-and-cheap-to-verify" tasks. On these tasks, AI performance is 20–100x better than on tasks where verification is expensive. The gap is larger than anyone expected.

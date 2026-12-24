@@ -18,4 +18,4 @@ Deep dives into individual tools — architecture, proofs, internals.
 - [meld](/docs/meld/) — fusion pipeline architecture, proof status, proof guide
 - [rivet](/docs/rivet/) — schemas, CLI, traceability architecture
 - [spar](/docs/spar/) — AADL compliance, analysis passes, introduction
-- [gale](/docs/gale/) — kernel coverage, verification status, safety analysis
+- [gale](/docs/gale/) — modules, verification status, safety analysis

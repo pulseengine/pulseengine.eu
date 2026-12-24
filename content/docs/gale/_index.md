@@ -1,6 +1,6 @@
 +++
 title = "gale"
-description = "Drop-in Rust replacement for Zephyr RTOS kernel primitives, with Verus contracts on the source and Rocq proofs over models"
+description = "Operating system parts for microcontrollers, in Rust and WebAssembly"
 template = "docs-section.html"
 sort_by = "weight"
 weight = 40
@@ -8,61 +8,55 @@ weight = 40
 
 **Security notice:** Zephyr support in gale has ended, and there will be no fixed release. Don't use gale with Zephyr: use an unmodified Zephyr v4.4.3 or newer, without gale. [What to do](https://github.com/pulseengine/gale/security/advisories/GHSA-j67m-4x4j-7q6m)
 
-## What it does
+## What it is for
 
-gale replaces Zephyr RTOS kernel C source files with Rust equivalents. Verus checks the Rust source against its contracts, Rocq proves invariants of abstract models of some primitives, and Lean proves scheduling theory and properties of further abstract models. Your Zephyr application code does not change. The C API stays the same: gale provides the implementation behind it through an FFI layer that Kani bounded-checks and differential tests compare against the Rust model. The FFI shims Verus does not look inside are reviewed by eye against the C they replace.
+gale is a set of operating system parts for microcontrollers: task scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and hardware drivers. They are written in Rust and compiled through WebAssembly to native code. Together they form gust, a small operating system. No WebAssembly runtime ships on the device.
 
-**Input:** a Zephyr project using standard kernel APIs (semaphores, mutexes, message queues, etc.).
-**Output:** the same Zephyr application, running on gale's Rust kernel primitives instead of the original C.
+The parts are aimed at safety-critical use. gale is not certified and is work in progress.
 
-## When to use it
-
-Use gale when you are working toward safety-critical certification on a Zephyr-based RTOS and want kernel primitives that carry machine-checked evidence. gale targets ASIL-D; it is not certified, and what its proofs cover is listed in [Verification Status](/docs/gale/verification/). Your application code, drivers, and Zephyr subsystems remain unchanged. Only the kernel primitives are replaced.
-
-## Getting started
+## How to use it
 
 ```sh
 git clone https://github.com/pulseengine/gale
 cd gale
 
-# Run the test suite
+# Run the Rust tests
 cargo test
 
-# Run Zephyr integration tests (requires Zephyr SDK + west)
-west build -b qemu_cortex_m3 zephyr/gale_sem.c
-west build -b qemu_cortex_m3 zephyr/gale_mutex.c
+# Check the Verus contracts (needs Bazel and Nix)
+bazel test //:verus_test
+
+# Run gust's two-program test as a process on Linux or macOS
+cargo xtask hosted two-tenant --result two-tenant.json
 ```
 
-Enable gale in your Zephyr project by adding the overlay:
+To look first without installing anything, open the [browser demo](https://pulseengine.github.io/gale/). It runs gale's semaphore, message queue, mutex and event decisions as WebAssembly.
 
-```
-CONFIG_GALE_KERNEL_SEM=y
-CONFIG_GALE_KERNEL_MUTEX=y
-# ... per-primitive CONFIG flags
-```
+gale is not published as a library; build it from the repository. [Getting Started](/docs/gale/getting-started/) lists the modules.
 
-Each primitive has its own CONFIG guard — adopt incrementally.
+## Where it runs
+
+- **Bare-metal Cortex-M:** gust is the operating system. It runs on a small native layer that gives access to hardware registers and interrupts.
+- **Browser:** the decision functions run as a WebAssembly module.
+- **Linux and macOS:** gust runs as one host process, with hand-written native stand-ins for the programs today.
 
 ## How it connects
 
-- **spar:** models the kernel architecture in AADL; scheduling analysis validates timing before implementation
-- **Verus:** SMT checks of requires/ensures contracts on the kernel modules, with a declared trusted base of `external_body` functions
-- **Rocq:** theorem proving over hand-written models, fully proven for 10 modules; `poll` and `thread_lifecycle` are `Admitted` stubs, `sched` is partly proven
-- **Lean:** scheduling theory (RMA bound, priority ceiling, priority-queue ordering) and abstract models such as MPU regions and ring buffers, not implementation proofs
-- **Kani:** bounded model checking; the kernel harnesses hold within stated bounds such as `count <= 20`
-- **rivet:** tracks every requirement, design decision, and verification result; STPA safety analysis managed as rivet artifacts
-- **kiln:** gale and kiln together provide the runtime platform for relay and wohl
+- **meld, loom and synth:** fuse the WebAssembly components, optimize them and transcode them to native code
+- **spar:** holds the board and chip facts in an AADL model, from which gale generates constants, memory layouts and interfaces
+- **rivet:** keeps requirements, design and test evidence linked
+- **Verus, Kani, Rocq and Lean:** check the source and models of it; [Verification Status](/docs/gale/verification/) says what each one covers
 
-## Limitations
+## Limits
 
-- Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly. A green run is not "all proven": Rocq accepts `Admitted`, and Verus runs without `--no-cheating`, so its declared trusted base is accepted
-- The proofs are about the Rust source and abstract models. The native code the meld, loom and synth pipeline produces from it is differentially tested against a reference semantics, not proven equivalent
-- Functional tests (cargo test, Zephyr integration, Renode) run on every commit
-- The [verification honesty assessment](/docs/gale/verification/) documents exactly what is proven vs what is tested
+- Read the [known faults](https://github.com/pulseengine/gale#readme) at the top of gale's README before you use gust. They concern the partition switch, the memory protection and the log function, and there is no fixed release yet.
+- The checks are about the Rust source and abstract models. The native code is tested against a reference WebAssembly semantics, not proven equivalent.
+- Verus trusts 8 `external_body` functions and 0 `assume_specification` items (gale @ c9c447f, 2026-12-24) without checking them.
+- gale no longer supports Zephyr. The last release with that support is v0.10.0.
 
 ## Reference
 
-- [Getting Started (full)](/docs/gale/getting-started/)
-- [Verification Status](/docs/gale/verification/) — what is proven, what is not
-- [Kernel Coverage](/docs/gale/coverage/) — which primitives are replaced, which are excluded and why
-- [Safety Analysis](/docs/gale/safety/) — STPA analysis
+- [Getting Started](/docs/gale/getting-started/): modules, build and tests
+- [Verification Status](/docs/gale/verification/): what is checked, what is not
+- [What gale covers](/docs/gale/coverage/): the parts today, and what became of the Zephyr table
+- [Safety Analysis](/docs/gale/safety/): STPA analysis of March 2026, from before Zephyr support ended

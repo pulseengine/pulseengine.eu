@@ -202,22 +202,20 @@ apart.
 [kiln](https://github.com/pulseengine/kiln) is an interpreter and runtime for
 Component-Model wasm.
 
-[gale](https://github.com/pulseengine/gale)'s North Star is **gust**, which its
-roadmap calls "a general multi-tenant verified OS": the goal is mutually-distrusting
-components, MPU-isolated over one Rust trusted base. gale provides Rust
-replacements, with Verus contracts on the source, for **Zephyr** RTOS kernel
-primitives, as the *supply chain* the OS composes from.
+[gale](https://github.com/pulseengine/gale) is a set of operating system parts
+for microcontrollers, written in Rust and compiled through WebAssembly to native
+code. Together they form **gust**, a small operating system. No WebAssembly
+runtime ships on the device.
 
 <div class="tools tools--run">
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/kiln" rel="noopener">kiln</a><p class="tool__does">Interpreter and runtime for Component-Model wasm.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/kiln#readme" rel="noopener">Status: see README</a></p></div>
-<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/gale" rel="noopener">gale</a><p class="tool__does">Rust replacements for Zephyr kernel primitives, with Verus contracts on the source; its North Star is gust, which its roadmap calls "a general multi-tenant verified OS".</p><p class="tool__maturity"><a href="https://github.com/pulseengine/gale#readme" rel="noopener">Status: see README</a></p></div>
+<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/gale" rel="noopener">gale</a><p class="tool__does">Operating system parts for microcontrollers, in Rust and WebAssembly; together they form gust, a small operating system.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/gale#readme" rel="noopener">Status: see README</a></p></div>
 </div>
 
 ## Built on the base — relay · wohl · jess {#built}
 
 These are products built with PulseEngine, outside the pipeline. Each is where
-the methodology meets a real domain. gale, in the Run stage above, provides the
-Zephyr kernel primitives that relay and jess build on.
+the methodology meets a real domain.
 
 <div class="tools tools--built">
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/relay" rel="noopener">relay</a><p class="tool__domain">flight software</p><p class="tool__does">Flight-software components for WebAssembly, inspired by NASA's cFS and reimagined as generic components, with formal proofs of specific safety properties.</p><p class="tool__maturity">Status: work in progress. falcon flies autonomous waypoint missions in Gazebo simulation and runs on an emulated Cortex-M; real hardware is next. <a href="https://github.com/pulseengine/relay#readme" rel="noopener">README</a></p></div>
@@ -273,7 +271,7 @@ They are being revised, so each repository's README stays the reference.
 - [meld](@/docs/meld/_index.md): fusion pipeline architecture, proof status and proof guide
 - [rivet](@/docs/rivet/_index.md): schemas, CLI and traceability architecture
 - [spar](@/docs/spar/_index.md): AADL compliance, analysis passes and an introduction
-- [gale](@/docs/gale/_index.md): kernel coverage, verification status and safety analysis
+- [gale](@/docs/gale/_index.md): modules, verification status and safety analysis
 
 ## Forks & dependencies {#forks}
 
@@ -289,8 +287,6 @@ them.
 | [wit-bindgen](https://github.com/pulseengine/wit-bindgen) | WIT binding generator | Fork of [bytecodealliance/wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) |
 | [walrus](https://github.com/pulseengine/walrus) | WASM transformation library | Fork of [wasm-bindgen/walrus](https://github.com/wasm-bindgen/walrus) |
 | [wasm-tools](https://github.com/pulseengine/wasm-tools) | WASM CLI and libraries | Fork of [bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools) |
-| [zephyr](https://github.com/pulseengine/zephyr) | Zephyr RTOS | Fork of [zephyrproject-rtos/zephyr](https://github.com/zephyrproject-rtos/zephyr) |
-| [picolibc](https://github.com/pulseengine/picolibc) | C library for embedded systems | Fork of [zephyrproject-rtos/picolibc](https://github.com/zephyrproject-rtos/picolibc) |
 | [rowan](https://github.com/pulseengine/rowan) | Lossless syntax-tree library | Fork of [rust-analyzer/rowan](https://github.com/rust-analyzer/rowan) |
 | [renode-bazel-rules](https://github.com/pulseengine/renode-bazel-rules) | Bazel rules for Renode | Fork of [antmicro/renode-bazel-rules](https://github.com/antmicro/renode-bazel-rules) |
 | [bazel-central-registry](https://github.com/pulseengine/bazel-central-registry) | Bazel module registry | Fork of [bazelbuild/bazel-central-registry](https://github.com/bazelbuild/bazel-central-registry) |

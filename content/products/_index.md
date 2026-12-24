@@ -55,10 +55,10 @@ check themselves, and add stress on purpose
 
 ## What this stack can already do
 
-- **Write once, run four ways.** gale's components run as Zephyr kernel
-  primitives, as dissolved native code on Cortex-M silicon, as WebAssembly in
-  the browser (the decision functions) and hosted on Linux and macOS (with
-  stand-in tenants today) ([gale](@/products/gale.md)).
+- **Write once, run three ways.** gale's operating system parts run as native
+  code on Cortex-M chips, as WebAssembly in the browser (the decision
+  functions) and hosted on Linux and macOS (with stand-in tenants today)
+  ([gale](@/products/gale.md)).
 - **Compose systems from typed streams**, with machine-checked proofs of
   specific safety properties: Verus, Kani, Rocq and Lean, each on named parts
   ([relay](@/products/relay.md)).

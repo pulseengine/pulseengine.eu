@@ -4,8 +4,7 @@
 Usage:
     python3 -I scripts/count-gale-trusted-base.py <gale-checkout> [--json]
 
-The site quotes gale's trusted-base size (templates/about.html and
-content/docs/gale/). This script re-derives it from source so the figure can
+The site quotes gale's trusted-base size (content/docs/gale/). This script re-derives it from source so the figure can
 be re-checked against any gale commit. Claim SITE-GALE-TRUSTED-BASE-COUNT in
 claims.yaml pins the numbers and the commit the site cites.
 

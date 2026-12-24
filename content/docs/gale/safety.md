@@ -1,11 +1,13 @@
 +++
 title = "Safety Analysis"
 template = "docs.html"
-description = "STPA analysis of gale kernel primitives"
+description = "STPA analysis of gale from March 2026, from before Zephyr support ended"
 weight = 4
 +++
 
 # STPA Analysis — Gale Kernel Replacement
+
+*Update, December 2026: this analysis is about gale as a replacement for Zephyr kernel parts. That support ended on 24 December 2026, so its status table describes an earlier gale. What gale is now: [gale docs](/docs/gale/).*
 
 **Date:** 2026-03-22
 **Scope:** Systems-Theoretic Process Analysis for ASIL-D safety case

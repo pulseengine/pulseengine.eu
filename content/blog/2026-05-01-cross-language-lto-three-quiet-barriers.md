@@ -15,6 +15,8 @@ What the measurement actually revealed was that the FFI overhead is a rounding e
 Two configurations now satisfy different constraints — GCC + Gale a touch faster, LLVM + LTO a touch smaller and FFI-shim-free — and the choice between them is a real system-design call.
 {% </insight> %}
 
+*Update, December 2026: gale no longer supports Zephyr. The Zephyr replacement measured below was removed on 24 December 2026. What gale is now: [gale docs](/docs/gale/).*
+
 ## Why we cared
 
 [gale](https://github.com/pulseengine/gale) is a drop-in Rust replacement for the kernel primitives in Zephyr RTOS — the semaphores, mutexes, message queues, ring buffers, and schedulers everything else in the system leans on. The Verus proofs live next to the Rust source. The Rust compiles to a static archive, the Zephyr public API is unchanged, the C kernel calls into the Rust across an FFI boundary, and the application doesn't notice the substitution.
