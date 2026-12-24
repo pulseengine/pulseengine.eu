@@ -52,7 +52,7 @@ Each layer catches different classes of bugs. Formal proofs catch logical errors
 
 ## How gale uses this
 
-[gale](https://github.com/pulseengine/gale) is a set of operating system parts for microcontrollers, written in Rust and compiled through WebAssembly to native code: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and drivers. Together they form gust, a small operating system. The [gale docs](/docs/gale/) show how to build it and list the modules.
+[gale](https://github.com/pulseengine/gale) is a set of operating system parts for microcontrollers, written in Rust and compiled through WebAssembly to native code: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and drivers. gust, a small operating system, is built from them; not every part is used in it yet. The [gale docs](/docs/gale/) show how to build it and list the modules.
 
 **How it verifies:**
 
@@ -73,7 +73,7 @@ rivet tracks requirements, design decisions, and verification results. The STPA 
 
 **The honest status:**
 
-Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, in the merge queue, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and the `poll` file consists of such unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The tests (cargo test and gust images on Renode) also run in CI. The [verification status](/docs/gale/verification/) says what is checked, what is tested, and where the gaps are.
+Verus, Kani, Rocq and Lean run in gale's Formal Verification workflow on every pull request, on pushes to main, and weekly; Miri does not. A green run is not "all proven". Rocq accepts `Admitted`, and the `poll` file consists of such unproven theorems, while Verus runs with a declared trusted base of `external_body` functions. The proofs are about the source, and the native code synth produces from it is differentially tested, not proven equivalent. The tests (cargo test and gust images on Renode) also run in CI. The [verification status](/docs/gale/verification/) says what is checked, what is tested, and where the gaps are.
 
 gale is targeting ASIL-D. The verification infrastructure exists because it has to.
 

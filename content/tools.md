@@ -204,12 +204,12 @@ Component-Model wasm.
 
 [gale](https://github.com/pulseengine/gale) is a set of operating system parts
 for microcontrollers, written in Rust and compiled through WebAssembly to native
-code. Together they form **gust**, a small operating system. No WebAssembly
+code. **gust**, a small operating system, is built from them; not every part is used in it yet. No WebAssembly
 runtime ships on the device.
 
 <div class="tools tools--run">
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/kiln" rel="noopener">kiln</a><p class="tool__does">Interpreter and runtime for Component-Model wasm.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/kiln#readme" rel="noopener">Status: see README</a></p></div>
-<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/gale" rel="noopener">gale</a><p class="tool__does">Operating system parts for microcontrollers, in Rust and WebAssembly; together they form gust, a small operating system.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/gale#readme" rel="noopener">Status: see README</a></p></div>
+<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/gale" rel="noopener">gale</a><p class="tool__does">Operating system parts for microcontrollers, in Rust and WebAssembly; gust, a small operating system, is built from them.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/gale#readme" rel="noopener">Status: see README</a></p></div>
 </div>
 
 ## Built on the base — relay · wohl · jess {#built}

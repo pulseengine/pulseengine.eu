@@ -10,7 +10,7 @@ weight = 40
 
 ## What it is for
 
-gale is a set of operating system parts for microcontrollers: task scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and hardware drivers. They are written in Rust and compiled through WebAssembly to native code. Together they form gust, a small operating system. No WebAssembly runtime ships on the device.
+gale is a set of operating system parts for microcontrollers: task scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues, event flags and hardware drivers. They are written in Rust and compiled through WebAssembly to native code. gust, a small operating system, is built from them; not every part is used in it yet. No WebAssembly runtime ships on the device.
 
 The parts are aimed at safety-critical use. gale is not certified and is work in progress.
 
@@ -36,9 +36,9 @@ gale is not published as a library; build it from the repository. [Getting Start
 
 ## Where it runs
 
-- **Bare-metal Cortex-M:** gust is the operating system. It runs on a small native layer that gives access to hardware registers and interrupts.
+- **Bare-metal Cortex-M:** gust is the operating system, in test programs today. It runs on a small native layer that gives access to hardware registers and interrupts.
 - **Browser:** the decision functions run as a WebAssembly module.
-- **Linux and macOS:** gust runs as one host process, with hand-written native stand-ins for the programs today.
+- **Linux and macOS:** gust's partition switch runs in one host process, in a test with two hand-written native stand-ins for the programs.
 
 ## How it connects
 

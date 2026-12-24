@@ -256,6 +256,8 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa .pa-acc-top{ fill: var(--pa-acc-top); stroke: var(--pa-edge); stroke-width: 0.6; }
 .pa .pa-acc-l  { fill: var(--pa-acc-l); stroke: var(--pa-edge); stroke-width: 0.6; }
 .pa .pa-acc-r  { fill: var(--pa-acc-r); stroke: var(--pa-edge); stroke-width: 0.6; }
+// Drawn dashed: planned, not there yet.
+.pa .pa-next   { fill: none; stroke: var(--pa-acc-top); stroke-width: 1.2; stroke-dasharray: 3 2; }
 .pa .pa-wtop   { fill: var(--pa-wtop); stroke: var(--pa-edge); stroke-width: 0.6; }
 .pa .pa-wl     { fill: var(--pa-wl); stroke: var(--pa-edge); stroke-width: 0.6; }
 .pa .pa-wr     { fill: var(--pa-wr); stroke: var(--pa-edge); stroke-width: 0.6; }
@@ -283,6 +285,7 @@ svg.pa { display: block; width: 100%; height: auto; }
 .pa text { font-family: $font-mono; font-size: 12px; fill: $text-dim; }
 .pa .pa-txt--hold   { fill: var(--green); font-weight: 600; }
 .pa .pa-txt--tenant { font-size: 15px; font-weight: 700; fill: #0f1117; }
+.pa .pa-txt--next { font-size: 15px; font-weight: 700; fill: $text; }
 .pa .pa-txt--kern   { fill: var(--purple); font-weight: 600; }
 .pa .pa-txt--title  { font-size: 14px; font-weight: 700; fill: $text; }
 .pa .pa-txt--mem    { font-size: 13px; font-weight: 600; fill: $text; }

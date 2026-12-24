@@ -44,7 +44,7 @@ proof_label = "What the proofs cover"
 [[products]]
 name = "gale"
 kind = "operating system parts"
-text = "Operating system parts for microcontrollers, in Rust and WebAssembly: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues and drivers. Together they form gust, a small operating system that needs no WebAssembly runtime on the device. Not certified; aimed at ASIL D. Verus checks contracts on the Rust source, apart from a few trusted functions. Rocq and Lean reason about abstract models, not the Rust itself, and the Rocq file for polling holds only admitted stubs. Native code that the WebAssembly pipeline (meld, loom, synth) produces is tested against a reference, not proven equivalent."
+text = "Operating system parts for microcontrollers, in Rust and WebAssembly: scheduling, memory protection settings, fault handling, semaphores, mutexes, message queues and drivers. gust, a small operating system without a WebAssembly runtime on the device, is built from them. Not certified; aimed at ASIL D. Verus checks contracts on the Rust source, apart from a few trusted functions. Rocq and Lean reason about abstract models, not the Rust itself, and the Rocq file for polling holds only admitted stubs. Native code that the WebAssembly pipeline (meld, loom, synth) produces is tested against a reference, not proven equivalent."
 badges = ["work in progress", "proofs on the source, with stated limits"]
 repo = "https://github.com/pulseengine/gale"
 proof = "https://github.com/pulseengine/gale/blob/main/docs/safety/verification-honesty.md"

@@ -15,7 +15,7 @@ Verus, Kani, Rocq and Lean check the Rust source and models of it. What runs on 
 
 ## Formal tools {#current-status}
 
-gale's [Formal Verification workflow](https://github.com/pulseengine/gale/actions/workflows/formal-verification.yml) runs these on every pull request, in the merge queue, on pushes to main and once a week.
+gale's [Formal Verification workflow](https://github.com/pulseengine/gale/actions/workflows/formal-verification.yml) runs these on every pull request, on pushes to main and once a week.
 
 | Tool | What a green run means | What it does not mean |
 |------|------------------------|-----------------------|
@@ -26,9 +26,9 @@ gale's [Formal Verification workflow](https://github.com/pulseengine/gale/action
 
 The harness counts are upper limits, counted in the source.
 
-## One property, checked three ways
+## One property, checked in more than one way
 
-A wakeup sent to a waiting task must not get lost. gale checks this for its task executor with three tools: Verus on the Rust source, Rocq on a hand-written model of the same state machine, and Kani on the scheduler loop within bounds. So a mistake in one of the three alone is less likely to go unnoticed. None of the three is a statement about the compiled binary.
+A wakeup sent to a waiting task must not get lost. Verus checks this on the Rust source of gale's task executor, and Rocq on a hand-written model of the same state machine. Kani checks, within bounds, that the scheduler loop leaves no task marked as ready and ends. So a mistake in one of the checks alone is less likely to go unnoticed. None of them is a statement about the compiled binary.
 
 ## Tests
 

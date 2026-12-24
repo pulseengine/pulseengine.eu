@@ -24,8 +24,8 @@ caption = "The breadth node (v0.3.0): four driver components fused into one nati
 gale is a set of operating system parts for microcontrollers: scheduling,
 memory protection settings, fault handling, semaphores, mutexes, message
 queues, event flags and drivers. They are written once in Rust and compiled
-through WebAssembly to native code. Together they form gust, a small operating
-system. No WebAssembly runtime ships on the device.
+through WebAssembly to native code. gust, a small operating
+system, is built from them; not every part is used in it yet. No WebAssembly runtime ships on the device.
 
 To use it, clone the [repository](https://github.com/pulseengine/gale) and
 build the parts you need; [Try it](#try-it) has the commands. Each way below
@@ -48,7 +48,8 @@ says what it runs today.
 - **Linux and macOS, today with stand-ins.** The POSIX port is built to host
   gust as one host process. Today it runs the two-tenant containment pair:
   gale's partition switch drives `mprotect`, with native stand-in
-  tenants, in CI on Linux (x86-64 and aarch64) and macOS (arm64). Next:
+  tenants, in CI on Linux (x86-64 and aarch64)
+  with every change and on macOS (arm64) every night. Next:
   the real dissolved object, and [zwinger](https://github.com/pulseengine/zwinger)
   running its decision core as a tenant of the POSIX port, in a host process
   gale ships (decided in
@@ -71,22 +72,13 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
   register effects. DMA
   has its own three-atom seam: program, barrier and interrupt poll. Evidence:
   [`artifacts/gust_os_roadmap.yaml`](https://github.com/pulseengine/gale/blob/main/artifacts/gust_os_roadmap.yaml).
-- **Dissolved code on silicon, measured.** The dissolved `gust_mix` returns
-  bit-identical results to native LLVM code over its input range [0,2047], and
-  costs more cycles. On an STM32G474 (Cortex-M4) it takes 42 cycles against
-  29, 1.448 times, with synth 0.40
-  ([RESULTS-g474re](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-g474re.md)).
-  On an STM32F100 (Cortex-M3) it took 45 against 26, 1.73 times, with synth
-  0.15 ([RESULTS-f100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-f100.md)).
-  The DWT cycle counter on the boards measured both; neither has been re-run
-  on the current synth pin.
 - **The dissolved watchdog drives real hardware.** The same dissolved driver
   object arms the hardware watchdog on both boards, and it resets them
   ([F100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-wdg-f100.md),
   [G474](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-wdg-g474re.md)).
   The firmware moves between the two families by swapping the target model
   alone (`VER-TARGET-IWDG-001`).
-- **Dropping privilege stops an escape, on silicon.** On the G474 a privileged
+- **Without privilege, one known escape is stopped, on silicon.** On the G474 a privileged
   tenant can switch the MPU off and write a denied address. Unprivileged, the
   same tenant cannot reach the MPU's control register and takes a fault
   ([RESULTS-unpriv-g474re](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-unpriv-g474re.md)).
@@ -98,21 +90,36 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
   demonstrator, it also ran on NUCLEO-WB55RG silicon for
   [v0.9.0](https://github.com/pulseengine/gale/blob/main/docs/releases/v0.9.0-notes.md),
   without CI.
-- **A typed OS interface.** `gust:os` is a single capability world that apps
-  import (time, log, task spawn and channels), at rivet status `verified`;
-  time, log and spawn are tested end to end on QEMU (`REQ-OS-SYSCALL-001`).
+  It shows that this one write is stopped. Tenant B's code does not run in
+  the protected image, so this is not yet two programs running side by side.
+- **A typed OS interface, partly tested.** `gust:os` describes what a program
+  may ask the system for: time, log, starting tasks and channels. Small test
+  programs use time, log and starting a task on QEMU. Channels are not tested
+  through it yet, and the log has a
+  [known fault](https://github.com/pulseengine/gale#readme).
+- **Dissolved code on silicon, measured in summer 2026.** The dissolved `gust_mix` returns
+  bit-identical results to native LLVM code over its input range [0,2047], and
+  costs more cycles. On an STM32G474 (Cortex-M4) it takes 42 cycles against
+  29, 1.448 times, with synth 0.40
+  ([RESULTS-g474re](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-g474re.md)).
+  On an STM32F100 (Cortex-M3) it took 45 against 26, 1.73 times, with synth
+  0.15 ([RESULTS-f100](https://github.com/pulseengine/gale/blob/main/os/gust/silicon/RESULTS-f100.md)).
+  The DWT cycle counter on the boards measured both; neither has been re-run
+  on the current synth pin.
 
 ### Next
 
+- Repair the known faults in the partition switch, the memory protection and
+  the log, and test the memory protection on a board.
 - Unprivileged tenants in general (`REQ-OS-UNPRIV-001`); today tenant code
-  still runs privileged outside the probe image, so gust is not yet a
+  still runs privileged outside a few test images, so gust is not yet a
   multi-tenant OS.
-- The POSIX port hosting the real dissolved object instead of stand-ins.
 - The failsafe I/O path on the STM32F100 of a Pixhawk 6X-RT
   ([gale#573](https://github.com/pulseengine/gale/issues/573)), being built on
   a branch.
 - An RT1176 target for the Pixhawk 6X-RT
   ([gale#572](https://github.com/pulseengine/gale/issues/572)).
+- The POSIX port hosting the real dissolved object instead of stand-ins.
 - An EL2 monitor port, with partition tables generated from one spar model
   (decided in [gale#574](https://github.com/pulseengine/gale/issues/574)).
 - Migratable tenants: WebAssembly loaded at run time into an on-device kiln
@@ -124,10 +131,11 @@ bss, and the only native code it imports is `read32`, `write32` and `poll`.
 
 1. **Drivers are Rust components, Kani-checked on the source and dissolved
    to native code.** Each driver's hand-written native seam is two or three
-   atoms. The native code is tested (register effects on Renode and silicon),
+   atoms. The native code is tested (register effects on
+   Renode, for some drivers also on boards),
    not proven equivalent, and the meld, loom and synth chain is trusted, not
    verified.
-2. **It runs on real silicon today, measured.** Cycle counts, watchdog resets
+2. **It has run on real silicon, measured.** Cycle counts, watchdog resets
    and privilege faults come from physical STM32 boards, not only emulators.
 3. **The checks are built to fail.** gale's key gates carry planted bad
    inputs that must turn them red, and the claims ledger says what is proven

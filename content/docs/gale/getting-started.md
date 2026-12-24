@@ -7,7 +7,7 @@ weight = 1
 
 # Getting started with gale
 
-gale is a set of operating system parts for microcontrollers, written in Rust and compiled through WebAssembly to native code. Together they form gust, a small operating system. This page shows how to build and test it, and which module does what.
+gale is a set of operating system parts for microcontrollers, written in Rust and compiled through WebAssembly to native code. gust, a small operating system, is built from them; not every part is used in it yet. This page shows how to build and test it, and which module does what.
 
 **Live status:**
 [Rust CI](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml) ·
@@ -64,17 +64,17 @@ gale is aimed at ASIL D. It is not certified.
 | mpu | checks ARMv7-M memory protection regions |
 | mpu_switch | works out the region values for a switch |
 | fault_decode | reads the Cortex-M fault registers (no user yet) |
-| failsafe_io | drives outputs to their safe value |
+| failsafe_io | decides when outputs have to go to their safe value |
 | error | error codes |
 
 **Between tasks**
 
 | Module | What it does |
 |--------|--------------|
-| sem | counting semaphore |
-| mutex | reentrant mutex |
+| sem | counting semaphore (not used by gust yet; runs in the browser demo) |
+| mutex | reentrant mutex (not used by gust yet; runs in the browser demo) |
 | msgq | message queue |
-| event | event flags |
+| event | event flags (not used by gust yet; runs in the browser demo) |
 
 Five more modules, `timeout`, `ring_buf`, `device_init`, `poll` and `pipe`, have no user and have not been checked further since 2026-12-24.
 
@@ -86,10 +86,10 @@ src/*.rs          Rust with Verus contracts (single source of truth)
     +---> Verus
     |
     +---> verus-strip ---> plain/src/*.rs (generated plain Rust)
-    |                          |
-    |                          +---> cargo test, Kani, clippy
-    |
-    +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
+                               |
+                               +---> cargo test, Kani, clippy
+                               |
+                               +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
 
 proofs/*.v        Rocq proofs over hand-written models
 proofs/lean/      Lean proofs: scheduling theory and models
