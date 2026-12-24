@@ -1,0 +1,215 @@
+{
+  "as_of": "2026-12-24",
+  "required_checks_counted": 254,
+  "projects_counted": 27,
+  "projects": [
+    {
+      "name": "witness",
+      "checks": [
+        {
+          "required_check": "Rivet validate",
+          "planted_fault": "a requirement with a link to an artifact that does not exist",
+          "control": "rivet-broken-link",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Report schemas (fixtures)",
+          "planted_fault": "a report with a field that its schema does not declare",
+          "control": "report-schema-extra-property",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Verdict suite — end-to-end MC/DC on the canonical 7",
+          "planted_fault": "a coverage report in which one condition is recorded one position too early",
+          "control": "truth-table-tail-index-shift",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Recheck controls",
+          "planted_fault": "a signed evidence bundle in which one byte of a wasm module is changed",
+          "control": "recheck-flipped-module-byte",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Kernel proof (Kani) — pair search, rows<=8, conditions<=6",
+          "planted_fault": "a version of the pair search without the check that the outcomes differ",
+          "control": "kani-mutant-outcome-check",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919",
+          "remark": "run on one of the two proofs that the check covers"
+        },
+        {
+          "required_check": "Security Audit",
+          "planted_fault": "a nested lock file with a library that has a known vulnerability (RUSTSEC-2021-0003)",
+          "control": "audit-covers-verdict-lockfile",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Build witness-component (Component Model wasm) — v0.7.0+",
+          "planted_fault": "a committed report in which one line is edited",
+          "control": "witness-component-report-drift",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        },
+        {
+          "required_check": "Format",
+          "planted_fault": "a workflow whose rule for who may use our own build machines is too weak",
+          "control": "runner-guard-denylist",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/witness/actions/runs/51307332919"
+        }
+      ]
+    },
+    {
+      "name": "spar",
+      "checks": [
+        {
+          "required_check": "Format",
+          "planted_fault": "a workflow that lets a pull request from a fork reach our own build machines",
+          "control": "runner-guard-unguarded",
+          "seen_red": "2026-12-24",
+          "run": "https://github.com/pulseengine/spar/actions/runs/51492572705"
+        },
+        {
+          "required_check": "Security Audit (RustSec)",
+          "planted_fault": "a nested lock file with a library that has a known vulnerability (RUSTSEC-2022-0013)",
+          "control": "audit-nested-advisory",
+          "seen_red": "2026-12-24",
+          "run": "https://github.com/pulseengine/spar/actions/runs/51492572705"
+        },
+        {
+          "required_check": "Mutation Testing",
+          "planted_fault": "a new function that no test checks",
+          "control": "mutants-survivor-in-diff",
+          "seen_red": "2026-12-24",
+          "run": "https://github.com/pulseengine/spar/actions/runs/51492572705",
+          "remark": "run on one crate instead of the whole workspace"
+        },
+        {
+          "required_check": "Verification Gate (rivet-driven)",
+          "planted_fault": "a release feature whose verification step fails",
+          "control": "verify-gate-release-scoped",
+          "seen_red": "2026-12-24",
+          "run": "https://github.com/pulseengine/spar/actions/runs/51492572705",
+          "remark": "run for a made-up release with one planted feature"
+        }
+      ]
+    },
+    {
+      "name": "rules_wasm_component",
+      "checks": [
+        {
+          "required_check": "BCR Test Summary",
+          "planted_fault": "a list of job results that contains a failed job",
+          "control": "aggregate-gate-bcr",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Production Ready ✅",
+          "planted_fault": "a list of job results that contains a cancelled job",
+          "control": "aggregate-gate-production-cancelled",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Lint and Format Check",
+          "planted_fault": "a build file with formatting errors",
+          "control": "unformatted-starlark",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Lockfiles and advisories",
+          "planted_fault": "a nested lock file with a library that has a known vulnerability (RUSTSEC-2026-0592)",
+          "control": "nested-vulnerable-lock",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Rivet validate",
+          "planted_fault": "an artifact with a status that is not allowed",
+          "control": "rivet-invalid-artifact",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Self-hosted fork guard",
+          "planted_fault": "a workflow that lets a pull request from a fork reach our own build machines",
+          "control": "fail-open-fork-guard",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        },
+        {
+          "required_check": "Test on ubuntu-24.04",
+          "planted_fault": "a component changed after it was signed",
+          "control": "wsc-verify-chain-tamper",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/rules_wasm_component/actions/runs/51369510876"
+        }
+      ]
+    },
+    {
+      "name": "jig",
+      "checks": [
+        {
+          "required_check": "required / verdict",
+          "planted_fault": "a list of job results that contains a failed job",
+          "control": "required-sees-failure",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/jig/actions/runs/51319096108"
+        }
+      ]
+    },
+    {
+      "name": "warte",
+      "checks": [
+        {
+          "required_check": "required / verdict",
+          "planted_fault": "a list of job results that contains a failed job",
+          "control": "verdict-sees-failure",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/warte/actions/runs/51319433931"
+        },
+        {
+          "required_check": "baseline / guard",
+          "planted_fault": "a workflow that lets a pull request from a fork reach our own build machines",
+          "control": "guard-unguarded",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/warte/actions/runs/51319433931"
+        },
+        {
+          "required_check": "Dependency audit",
+          "planted_fault": "a lock file with a library that has a known vulnerability (RUSTSEC-2021-0003)",
+          "control": "Planted controls",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/warte/actions/runs/51319433931"
+        }
+      ]
+    },
+    {
+      "name": "relay",
+      "checks": [
+        {
+          "required_check": "required / verdict",
+          "planted_fault": "a list of job results that contains a failed job",
+          "control": "verdict-sees-failure",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/relay/actions/runs/51329136650"
+        },
+        {
+          "required_check": "baseline / guard",
+          "planted_fault": "a workflow that lets a pull request from a fork reach our own build machines",
+          "control": "guard-unguarded",
+          "seen_red": "2026-12-23",
+          "run": "https://github.com/pulseengine/relay/actions/runs/51329136650"
+        }
+      ]
+    }
+  ]
+}

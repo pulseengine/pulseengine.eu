@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{#
+  The required checks that were seen to fail on a planted fault. Every number
+  and every entry comes from data/tested-checks.json; the open checks are only
+  counted there, never named (owner decision, 2026-12-24).
+#}
+
+{% block title %}{{ page.title }} — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+
+{% block content %}
+{% set data = load_data(path="data/tested-checks.json") %}
+{% set content = page.content | safe %}
+{% set a = content | split(pat="<!-- checks:count -->") %}
+{% set b = a | last | split(pat="<!-- checks:list -->") %}
+
+<div class="container">
+  <article class="blog-post tested-checks">
+    <header class="blog-post__header">
+      <h1 class="blog-post__title">{{ page.title }}</h1>
+    </header>
+    <div class="blog-post__content">
+      {{ a | first | safe }}
+
+      {% set_global shown = 0 %}
+      {% for p in data.projects %}{% set_global shown = shown + p.checks | length %}{% endfor %}
+      <p><strong>{{ shown }} of {{ data.required_checks_counted }}</strong> required checks, counted on {{ data.as_of | date(format="%-d %B %Y") }} in {{ data.projects_counted }} projects.</p>
+
+      {{ b | first | safe }}
+
+      {% for p in data.projects %}
+      <h2 id="{{ p.name }}">{{ p.name }}</h2>
+      <ul>
+        {% for c in p.checks %}
+        <li><strong>{{ c.required_check }}</strong><br>
+          Planted: {{ c.planted_fault }}.{% if c.remark %} ({{ c.remark | capitalize }}.){% endif %}<br>
+          Found on {{ c.seen_red | date(format="%-d %B %Y") }}: <a href="{{ c.run }}">public run</a>, <code>{{ c.control }}</code></li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+
+      {{ b | last | safe }}
+    </div>
+  </article>
+</div>
+{% endblock %}

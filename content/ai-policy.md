@@ -25,7 +25,8 @@ are about evidence, not about who typed something.
 ## Where we are with this {#today}
 
 Rule 4 is our rule for new and changed checks. Many older checks have not been
-tested with a planted fault yet. We are working through them.
+tested with a planted fault yet. We are working through them;
+[Checks we have tested](/tested-checks/) shows how far we are.
 
 A planted fault shows that a check can fail. It doesn't show that the check
 looks for the right thing. For that we use many different planted faults, a
