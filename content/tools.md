@@ -114,8 +114,8 @@ in one is less likely to be shared by the others:
 - **[scry](https://github.com/pulseengine/scry)**: abstract interpretation
   designed to be sound, over the fused *wasm* (the abstract-interpretation leg of DO-333), computing
   invariants intended to hold for all executions. It is designed to feed loom.
-  [Known faults](https://github.com/pulseengine/scry/issues/284) break that in versions 1.10.0 to 3.4.0: do not rely on
-  their results as a guarantee until a fixed release is out.
+  Update to [v4.0.0](https://github.com/pulseengine/scry/releases/tag/v4.0.0): versions 1.10.0 to 3.4.0 have
+  [known faults](https://github.com/pulseengine/scry/issues/284) and can call an operation safe that traps. v4.0.0 fixes them and no longer reports stack sizes.
 - **[witness](https://github.com/pulseengine/witness)** shows which
   branches of your module the tests took, measured on an instrumented copy. It
   can't tell whether every condition in the source was shown: the compiler may
