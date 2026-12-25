@@ -50,7 +50,7 @@ the Matter protocol core, with its transport, as a composed WebAssembly
 component.
 
 **An evidence bundle that checks offline.** v0.7.0 (13 November 2026) ships an evidence
-bundle with the rivet trace, the witness MC/DC report and the sigil
+bundle with the rivet trace, the witness coverage report and the sigil
 attestation. The witness report found no decisions to measure (0 of 0), so it is
 no evidence of test coverage. One command checks its signatures and contents offline, with the `wsc` binary from a
 sigil release. The release notes also state
@@ -75,7 +75,7 @@ Renode. The plan states that an emulated run is not hardware evidence.
   change and a nightly fuzz job (advisory, not a required check).
 - **The Matter seam.** [scry](https://github.com/pulseengine/scry) runs its
   static analysis on it. A
-  [witness](https://github.com/pulseengine/witness) MC/DC run is in place, but
+  [witness](https://github.com/pulseengine/witness) coverage run is in place, but
   in v0.7.0 it found no decisions to measure. scry's results are [not a guarantee](https://github.com/pulseengine/scry/issues/284) until a fixed release is out.
 - **A ledger of assumptions.** A required check scans the harnesses and
   proofs for assumptions that narrow their inputs, compares the result with a
@@ -100,7 +100,7 @@ Renode. The plan states that an emulated run is not hardware evidence.
   and the verify commands.
 - The workflows: [CI](https://github.com/pulseengine/wohl/actions/workflows/ci.yml),
   the [verification gate](https://github.com/pulseengine/wohl/actions/workflows/verification-gate.yml),
-  [witness MC/DC](https://github.com/pulseengine/wohl/actions/workflows/witness-gate.yml),
+  [witness coverage](https://github.com/pulseengine/wohl/actions/workflows/witness-gate.yml),
   [scry](https://github.com/pulseengine/wohl/actions/workflows/scry-gate.yml)
   and the [nightly fuzz](https://github.com/pulseengine/wohl/actions/workflows/nightly-fuzz.yml).
 - The trace: the [ASPICE artifacts](https://github.com/pulseengine/wohl/tree/main/artifacts).
