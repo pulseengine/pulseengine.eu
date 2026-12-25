@@ -79,8 +79,8 @@ are tuned in simulation. The math library behind `relay-math` is not
 qualified. The worst-case timing proof composes declared per-stage budgets,
 not cycle counts measured on a Cortex-M7. MC/DC on the shipped flight
 component is not measured yet
-([relay#145](https://github.com/pulseengine/relay/issues/145)). witness, the
-MC/DC coverage tool, cannot yet drive async stream exports
+([relay#145](https://github.com/pulseengine/relay/issues/145)). witness, our
+branch coverage tool, cannot yet drive async stream exports
 ([witness#107](https://github.com/pulseengine/witness/issues/107)). The
 control cascade has no Verus target, and the estimator is property-tested, not
 proven.

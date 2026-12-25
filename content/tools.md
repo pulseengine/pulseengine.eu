@@ -38,7 +38,7 @@ The same three views as text:
 
 | View | Above the four tools | The four tools | Below the four tools |
 |---|---|---|---|
-| **Manipulate & check** | Checked by: witness measures MC/DC-style coverage on the shipped bytecode, scry runs abstract interpretation designed to be sound, ordeal re-checks its answers by certificate. | A `.wasm` file goes through meld (fuse: many components into one module), loom (optimize, translation-validated by default), synth (transcode toward ARM and RISC-V, ahead of time) and kiln (interpret the same module on a host). | loom translation-validates each pass by default, with exceptions listed in its trust ledger; synth checks its lowering rules for equivalence when built with its verify feature and run with `--verify`. |
+| **Manipulate & check** | Checked by: witness shows which branches of a module the tests took, scry runs abstract interpretation designed to be sound, ordeal re-checks its answers by certificate. | A `.wasm` file goes through meld (fuse: many components into one module), loom (optimize, translation-validated by default), synth (transcode toward ARM and RISC-V, ahead of time) and kiln (interpret the same module on a host). | loom translation-validates each pass by default, with exceptions listed in its trust ledger; synth checks its lowering rules for equivalence when built with its verify feature and run with `--verify`. |
 | **Build, verify, release** | Traced by: rivet holds requirement, architecture (spar), code and the four tools as linked artifacts. Gated: one CI gate per tool. | meld, loom, synth, kiln. | Attested: sigil can sign what a stage produces; meld and loom embed transformation attestations. A release is meant to be every artifact above, traced to a requirement and carrying evidence a third party can re-check. |
 | **Use it** | Delivered as one layer: `pulseengine-layers/layer.toml` goes through `varve deposit` to a signed, dated layer. | The same four tools, inside that layer. | Two surfaces: `varve shim install` for your terminal, and `varve.configure` for Bazel through rules_wasm_component. One `varve.toml` is meant to govern both. |
 
@@ -116,9 +116,10 @@ in one is less likely to be shared by the others:
   invariants intended to hold for all executions. It is designed to feed loom.
   [Known faults](https://github.com/pulseengine/scry/issues/284) break that in versions 1.10.0 to 3.4.0: do not rely on
   their results as a guarantee until a fixed release is out.
-- **[witness](https://github.com/pulseengine/witness)** — MC/DC-style structural
-  coverage on the *compiled* wasm: it measures the bytecode that actually ships
-  (source-level mapping rests on a stated DWARF-correctness assumption).
+- **[witness](https://github.com/pulseengine/witness)** shows which
+  branches of your module the tests took, measured on an instrumented copy. It
+  can't tell whether every condition in the source was shown: the compiler may
+  have merged some before witness sees the module.
 - **[ordeal](https://github.com/pulseengine/ordeal)** re-checks part of the
   deductive layer (the bit-vector obligations Verus emits) and is synth's
   translation-validation engine. It is a pure-Rust, wasm-native QF_BV SMT solver
@@ -126,7 +127,7 @@ in one is less likely to be shared by the others:
   carries an LRAT certificate that the checker re-verifies.
 
 Proof and abstract interpretation cover all inputs *in principle*; witness
-measures the bytecode that actually ships. No single technique spans both. How
+measures what the tests did in an instrumented copy of the compiled module. No single technique spans both. How
 far each technique reaches differs by project; each project's docs say what is
 proven, what is bounded and what is only tested. (For an honest look at the limits, see
 [this eval](@/blog/2026-07-09-honest-failure-by-construction.md).)
@@ -134,7 +135,7 @@ proven, what is bounded and what is only tested. (For an honest look at the limi
 <div class="tools tools--verify">
 <div class="tool"><span class="tool__name">Verus · Rocq · Lean 4</span><p class="tool__does">Deductive proof, wired into Bazel by <a href="https://github.com/pulseengine/rules_verus" rel="noopener">rules_verus</a>, <a href="https://github.com/pulseengine/rules_rocq_rust" rel="noopener">rules_rocq_rust</a> and <a href="https://github.com/pulseengine/rules_lean" rel="noopener">rules_lean</a>.</p></div>
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/scry" rel="noopener">scry</a><p class="tool__does">Abstract interpretation, designed to be sound, over the fused wasm; designed to feed loom.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/scry#readme" rel="noopener">Status: see README</a></p></div>
-<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/witness" rel="noopener">witness</a><p class="tool__does">MC/DC-style structural coverage on the compiled wasm.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/witness#readme" rel="noopener">Status: see README</a></p></div>
+<div class="tool"><a class="tool__name" href="https://github.com/pulseengine/witness" rel="noopener">witness</a><p class="tool__does">Shows which branches of the compiled wasm the tests took.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/witness#readme" rel="noopener">Status: see README</a></p></div>
 <div class="tool"><a class="tool__name" href="https://github.com/pulseengine/ordeal" rel="noopener">ordeal</a><p class="tool__does">Certificate-checked SMT solver: untrusted core, checked LRAT certificates.</p><p class="tool__maturity"><a href="https://github.com/pulseengine/ordeal#readme" rel="noopener">Status: see README</a></p></div>
 </div>
 
