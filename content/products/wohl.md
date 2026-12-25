@@ -76,7 +76,7 @@ Renode. The plan states that an emulated run is not hardware evidence.
 - **The Matter seam.** [scry](https://github.com/pulseengine/scry) runs its
   static analysis on it. A
   [witness](https://github.com/pulseengine/witness) coverage run is in place, but
-  in v0.7.0 it found no decisions to measure. scry's results are [not a guarantee](https://github.com/pulseengine/scry/issues/284) until a fixed release is out.
+  in v0.7.0 it found no decisions to measure. The scry version it ran has [known faults](https://github.com/pulseengine/scry/issues/284), so its results are not a guarantee. scry v4.0.0 fixes them; wohl does not use it yet.
 - **A ledger of assumptions.** A required check scans the harnesses and
   proofs for assumptions that narrow their inputs, compares the result with a
   committed list, and fails if an assumption is added or the list is stale.

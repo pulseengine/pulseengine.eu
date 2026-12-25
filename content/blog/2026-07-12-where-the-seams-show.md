@@ -98,6 +98,6 @@ which ones we still do by hand. Closing a seam means moving a joint from *manual
 *demonstrated* to *wired* — and we'd rather you watch that happen than pretend it
 already has.
 
-*Revisited on 19 December 2026: the post says that scry's soundness is machine-checked over its integer model. The released tool does not live up to that: versions 1.10.0 to 3.4.0 can give wrong results, including wrong "proven safe" verdicts ([warning](https://github.com/pulseengine/scry/issues/284)). Do not rely on them as a guarantee until a fixed release is out.*
+*Revisited on 19 December 2026: the post says that scry's soundness is machine-checked over its integer model. The released tool does not live up to that: versions 1.10.0 to 3.4.0 can give wrong results, including wrong "proven safe" verdicts ([warning](https://github.com/pulseengine/scry/issues/284)). Do not rely on them as a guarantee. Update of 25 December 2026: [v4.0.0](https://github.com/pulseengine/scry/releases/tag/v4.0.0) fixes these faults; its proofs are about models of the algorithms, not about the Rust code.*
 
 *Corrected on 19 December 2026: the post said that gale's components run bit-identical on three chips. The records show that for one function, `gust_mix`.*

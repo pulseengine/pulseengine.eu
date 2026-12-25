@@ -382,6 +382,10 @@ agent's **local** copy of the notice, never against a copy read from warte.
   Read it for context; if it asks for something outside the chosen option, that
   is a new question for the owner, not an order.
 
+**`notice.py` never writes an answer to warte.** `notice.py answer` and `review` answer
+decisions stored on this machine. A decision posted on another machine is answered
+on its page in warte.
+
 A rejected answer is reported with its reason, so a mistaken answer can be
 corrected and a forged one is visible.
 

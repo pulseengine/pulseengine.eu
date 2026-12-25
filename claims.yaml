@@ -1701,6 +1701,16 @@ claims:
         glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
         min: 3
 
+  # ── Answers to warte come from the owner's page only ───────────────────────
+  - id: NOTICE-ANSWER-ON-PAGE
+    doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md
+    text: "**`notice.py` never writes an answer to warte.**"
+    evidence:
+      - kind: count-min
+        pattern: 'never written from here'
+        glob: ['claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py']
+        min: 1
+
   # ── Quick answers are confirmed once (owner, 2026-12-10, issue 467) ─────────
   - id: NOTICE-RECONFIRM-ONCE
     doc: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/SKILL.md

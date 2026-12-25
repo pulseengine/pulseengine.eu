@@ -1716,6 +1716,31 @@ artifacts:
       - type: verifies
         target: REQ-SEAM-CHECK-VERSION
 
+  - id: REQ-NOTICE-ANSWER-ON-PAGE
+    type: requirement
+    title: notice.py never writes an owner's answer to warte
+    description: >-
+      The owner answers a decision with a click on its page in warte, or with `notice.py answer` for a decision stored on the same machine. For a decision that is only in warte, `notice.py answer` sends nothing, names the page and exits 1.
+    status: verified
+    release: 0.89.1
+    category: functional
+    priority: must
+    fields:
+      category: functional
+
+  - id: VER-NOTICE-ANSWER-ON-PAGE
+    type: verification
+    title: notice.py --self-test, the two cases for a decision stored elsewhere
+    description: >-
+      Runs in CI against a stub warte. The first case was red on 0.89.0. The second holds the message for an unknown id. Not covered: a program other than notice.py that writes an answer.
+    status: verified
+    release: 0.89.1
+    method: automated-test
+    test-location: claude-tooling/plugins/pulseengine-claude/skills/factory-notice/notice.py
+    links:
+      - type: verifies
+        target: REQ-NOTICE-ANSWER-ON-PAGE
+
   - id: REQ-NOTICE-RECONFIRM
     type: requirement
     title: A quick answer is confirmed once before a step that cannot be undone

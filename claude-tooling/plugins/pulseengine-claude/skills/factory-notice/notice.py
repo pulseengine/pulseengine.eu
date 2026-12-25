@@ -966,7 +966,7 @@ def render_list(notices, decisions_only):
 
 
 def owner_answer(root, warte, root_schema, nid, option_id, note, via, agent=None):
-    """The owner answers on this machine; falls back to writing answer.v1 to warte."""
+    """The owner answers a decision stored on this machine. Never writes an answer to warte."""
     for name in ([agent] if agent else all_agents(root)):
         st = Store(root, name)
         n = st.notice(nid)
@@ -982,24 +982,11 @@ def owner_answer(root, warte, root_schema, nid, option_id, note, via, agent=None
         st.add_answer(a)
         return {"agent": name, "notice_id": nid, "revision": n["revision"], "option_id": option_id,
                 "stored": "local", "next": "the agent accepts it on its next poll"}
-    # not on this machine: find it in warte and answer there
-    if warte.available():
-        for n in gather(root, warte, agent):
-            if n.get("id") == nid and n["_source"] == "warte":
-                offered = [o.get("id") for o in n.get("options", [])]
-                if option_id not in offered:
-                    raise ValueError(f"option {option_id!r} was not offered (offered: {', '.join(offered)})")
-                a = {"schema_version": 1, "notice_id": nid, "revision": n["revision"],
-                     "option_id": option_id, "answered_at": now_iso(), "via": "warte"}
-                if note:
-                    a["note"] = note
-                if check_answer(a, root_schema):
-                    raise ValueError("invalid answer")
-                for wid in warte.agents_named(n["agent"]):
-                    warte.post(wid, ANSWER_TYPE, a)
-                    return {"agent": n["agent"], "notice_id": nid, "revision": n["revision"],
-                            "option_id": option_id, "stored": "warte",
-                            "next": "the agent checks it against its own copy of the notice on its next poll"}
+    # not on this machine: only the owner's click on warte's page answers it
+    if warte.available() and any(n.get("id") == nid and n["_source"] == "warte"
+                                 for n in gather(root, warte, agent)):
+        raise ValueError(f"{nid} was posted on another machine; answer it on its page in warte "
+                         "(My actions). Nothing was sent")
     raise ValueError(f"unknown notice id {nid!r}: not in the local store and not found in warte")
 
 
@@ -2698,6 +2685,22 @@ def self_test():
         check("forgery: rejected warte answers are reported once, not on every poll", not res["rejected"])
 
         # 7. owner answer CLI path, and the owner's list
+        with tempfile.TemporaryDirectory() as elsewhere:
+            before = [d for d in state["data"] if d["data_type"] == ANSWER_TYPE]
+            try:
+                owner_answer(elsewhere, w, root_schema, d4["id"], "rc", "", "local")
+                why = "written"
+            except ValueError as e:
+                why = str(e)
+            check("answer: a decision that is only in warte is answered on its page, never written from here",
+                  "answer it on its page" in why
+                  and [d for d in state["data"] if d["data_type"] == ANSWER_TYPE] == before)
+            try:
+                owner_answer(elsewhere, w, root_schema, "nowhere", "rc", "", "local")
+                why = "written"
+            except ValueError as e:
+                why = str(e)
+            check("answer: an id that is in neither place is still called unknown", "unknown notice id" in why)
         out = owner_answer(tmp.name, offline, root_schema, d4["id"], "rc", "fine", "local")
         check("owner: answer stores locally for the next poll", out["stored"] == "local")
         try:
@@ -3294,7 +3297,7 @@ def main(argv=None):
     sp.add_argument("--source", choices=["both", "local", "warte"], default="both")
     sp.add_argument("--limit", type=int, default=50)
 
-    sp = sub.add_parser("answer", help="the owner answers a decision")
+    sp = sub.add_parser("answer", help="the owner answers a decision posted on this machine")
     common(sp)
     sp.add_argument("notice_id")
     sp.add_argument("option_id")
