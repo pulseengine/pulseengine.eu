@@ -1695,5 +1695,135 @@
       }
     ],
     "trend": "The month the agents get a factory floor. Five repositories are born, and four of them exist to check the agents' own work: **plant** plants a bug to prove a CI check can fail, **sieve** runs only the CI a change needs, **jig** holds every repository to one baseline, and **zwinger** confines an agent worker to what it may touch. **w2c2**, which translates WebAssembly to portable C, is absorbed as a fork. **mcp**, **playground-eclipse-score** and **example-kvs** are retired, and one repository is reborn: **bazel-file-ops-component**, born in August 2025, becomes **kapsel**, the second-busiest repository of the month.\n\nVolume almost triples: 3,088 commits against October's 1,135, 2,150 pull requests opened against 1,109, and 546 issues opened against 431. Releases nearly double to 152, and **warte** alone ships 62 of them as it grows from a dashboard into the agents' operations service. **varve** leads on commits at 317, **kapsel** second at 214, **pulseengine-layers** third at 187 and **ordeal** fourth at 175.\n\nOctober pinned the pipeline. November asks whether the checks in it can fail at all, and who may change them: sessions start messaging each other, and the gates themselves become the thing under test."
+  },
+  {
+    "month": "2026-12",
+    "born": [
+      {
+        "name": "re",
+        "fork": true,
+        "archived": false,
+        "lang": "Rust",
+        "desc": "A fast, lightweight character-based TUI IDE for local LLMs served by llmster (or any OpenAI-compatible / LM Studio server). Chat with the model, let it edit your files through built-in tools, review every change as a diff — all in one terminal, no browser."
+      },
+      {
+        "name": "gewerk",
+        "fork": false,
+        "archived": false,
+        "lang": null,
+        "desc": "Builds a product from its architecture model, and compares planned with built"
+      }
+    ],
+    "released": {
+      "count": 83,
+      "repos": [
+        {
+          "repo": "warte",
+          "n": 27
+        },
+        {
+          "repo": "kapsel",
+          "n": 6
+        },
+        {
+          "repo": "plant",
+          "n": 6
+        },
+        {
+          "repo": "zwinger",
+          "n": 6
+        },
+        {
+          "repo": "varve",
+          "n": 5
+        },
+        {
+          "repo": "loom",
+          "n": 4
+        },
+        {
+          "repo": "meld",
+          "n": 4
+        },
+        {
+          "repo": "ordeal",
+          "n": 4
+        },
+        {
+          "repo": "synth",
+          "n": 3
+        },
+        {
+          "repo": "rivet",
+          "n": 3
+        },
+        {
+          "repo": "spar",
+          "n": 2
+        },
+        {
+          "repo": "relay",
+          "n": 2
+        },
+        {
+          "repo": "witness",
+          "n": 2
+        },
+        {
+          "repo": "sieve",
+          "n": 2
+        },
+        {
+          "repo": "jig",
+          "n": 2
+        },
+        {
+          "repo": "kiln",
+          "n": 1
+        },
+        {
+          "repo": "sigil",
+          "n": 1
+        },
+        {
+          "repo": "rules_rocq_rust",
+          "n": 1
+        },
+        {
+          "repo": "scry",
+          "n": 1
+        },
+        {
+          "repo": "jess",
+          "n": 1
+        }
+      ]
+    },
+    "retired": [],
+    "activity": {
+      "commits": 1649,
+      "prs_opened": 1140,
+      "issues_opened": 305,
+      "busiest": [
+        {
+          "repo": "zwinger",
+          "commits": 222
+        },
+        {
+          "repo": "kapsel",
+          "commits": 170
+        },
+        {
+          "repo": "pulseengine-layers",
+          "commits": 117
+        },
+        {
+          "repo": "varve",
+          "commits": 96
+        }
+      ]
+    },
+    "milestones": [],
+    "trend": "The month we check our own tools again, and write down where they were wrong. The release pages of **loom**, **synth**, **meld**, **spar** and **scry** now say which versions can give a wrong result and what to do about it. The README of **wohl** says not to rely on it for water leaks yet. For **synth**, 159 published versions were run to find out which ones are affected, and all 159 are.\n\nAfter November's rush the volume halves: 1,649 commits against 3,088, 1,140 pull requests opened against 2,150, and 83 releases against 152. The work moves to confining agents. **zwinger**, which limits what an agent can reach, leads on commits at 222, and **kapsel**, a shell for agents, follows at 170. **warte** ships 27 of the releases.\n\nTwo repositories are born. **re**, a terminal IDE for working with local language models, builds on Vasileios Kantartzis's [vkanta/re](https://github.com/vkanta/re). **gewerk** arrives with the fireworks: created at 00:25 on 1 January in Germany, which was still 23:25 on 31 December in UTC. So it counts for December here, and it is the first new thing of our new year. It is meant to build a product from its architecture model and then compare what was planned with what was built.\n\nNovember asked whether the checks can fail at all. December turned that question on our own releases."
   }
 ]
