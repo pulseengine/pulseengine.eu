@@ -22,7 +22,9 @@ right. So we let it propose, and we don't let it decide. That makes it an
 "Untrusted" isn't an insult. It doesn't say that the work is bad. It says that
 nothing depends on believing that it is good.
 
-![Above, in the product: a complex controller proposes, a monitor checks, and the command takes effect or something safe takes over. Below, in the development: an AI agent, a person or a team proposes a change, tests, proofs and rules check it, and the change goes in or stays out.](propose-and-check.svg)
+![Above, in the product: a complex controller proposes, a monitor checks, and the command takes effect or something safe takes over. Below, in the development: an AI agent, a person or a team proposes a change, tests, proofs and rules check it, and the change goes in or stays out. The proposers have a dashed border.](propose-and-check.svg)
+
+The dashed border marks the part that nobody has to believe.
 
 ## It already holds today
 
@@ -40,9 +42,9 @@ Look at how careful engineering treats those who propose something:
   ([AdaCore](https://learn-latest.adacore.com/booklets/adacore-technologies-for-airborne-software/chapters/standards.html)).
   In short: show that the tool is good enough, or check its result.
 - **Parts of the product itself.** In the railway interlocking ELEKTRA, first
-  installed in 1989, one computer channel works out a command, and a second one,
+  implemented in 1989, one computer channel works out a command, and a second one,
   built differently, has to agree that it is safe
-  ([ORNL, 2012](https://info.ornl.gov/sites/publications/files/Pub40293.pdf)).
+  ([ORNL, 2012, pages 60 and 61](https://info.ornl.gov/sites/publications/files/Pub40293.pdf#page=82)).
   Engineers call that a *safety bag*.
 - **Mathematics.** In one old family of proof programs, called LCF, any helper may
   search for a proof, however strange its way is. Only a small set of rules can
@@ -85,6 +87,10 @@ the check has to become a machine too. Products have worked like this for decade
 with one part that proposes and another that can say no. Now the same pattern
 moves into development.
 
+One trap gets bigger. An agent that writes the code and then the test shares its
+misunderstanding with itself. Asking the same model to review its own work is
+better than nothing, but it isn't an independent check.
+
 We aren't the first to see this. *rulewarden* puts
 [run-time assurance around coding agents](https://thanatchon36.github.io/rulewarden/paper/paper.pdf),
 and Puxue Tan describes AI, for work that a machine can check, as an
@@ -98,7 +104,9 @@ and Puxue Tan describes AI, for work that a machine can check, as an
    the check finds it. Many of our older checks still have to go through this;
    [this list](/tested-checks/) shows how far we are.
 3. **The check needs its own view.** The test comes from the requirement, not
-   from the code, and best from somebody who hasn't seen the code.
+   from the code, and from somebody who hasn't seen the code. If that is another
+   agent, it starts fresh, gets only the requirement, and is best a different
+   model. Wherever possible, a program has the last word and not an agent.
 
 ## Where it ends
 
