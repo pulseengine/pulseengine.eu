@@ -64,9 +64,6 @@
 </div>
 
 {% include "partials/content-scripts.html" %}
-{% if page.content is matching(pat="data-chain-break") %}
-<script src="{{ get_url(path='chain-figures.js', cachebust=true) }}" defer></script>
-{% endif %}
 {% if page.extra.bilingual %}
 <script>
 (function () {

@@ -199,6 +199,7 @@ component nobody uses, and one the guide invents fails the build.
 | `figure(src, alt, caption)` | Raster/vector image with semantic caption | `{{< figure src="img.png", alt="...", caption="..." />}}` |
 | `poster(src, caption)` | Inlines an SVG from `static/` so it zooms on click, with a link to the file on its own | `{% <poster src="factory-poster.svg" caption="..."> %}{% </poster> %}` |
 | `tree(root, parts)` | ASCII-art directory tree | `{% <tree root="crates"> %}...{% </tree> %}` |
+| `chain(view)` | The figures of the post "From the plan to the device" (`whole`, `derive`, `shop`, `gewerk`, `speed`, `rattle`) | `{% <chain view="shop"> %}{% </chain> %}` |
 | `factory_views` | The factory views panel; takes no arguments | `{{< factory_views />}}` |
 | `tstat(key, fallback)` | A tool's status badge (version, pre-1.0, varve layer) read from `static/layers.json`; for templates, not posts, since the markdown twins do not render it | `{% <tstat key="rivet"> %}{% </tstat> %}` |
 | `extref(target, text)` | A link into another repo's docs, resolved against the pinned release inventory (`data/docs-pins.toml`); shows the tag. Never write a bare `extref://` markdown link: `docs-pins check` fails it | `{{< extref target="extref://loom/how-to/optimize#run" />}}` |
