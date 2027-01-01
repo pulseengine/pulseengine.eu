@@ -20,7 +20,11 @@ baseline copy in its own blobs. As varve does, the document with the highest
 counter is used. One without the field `known-problems` holds no list at all
 (a deposit makes such a document when nobody wrote one), which is not an empty
 list: the list then comes from the newest document that has one, so a problem
-already published does not vanish. Each layer gets a `status` with one state:
+already published does not vanish. The withdrawn layers (`yanked`) likewise come
+from the newest document that has the field, and a layer is withdrawn when it is
+named there, with or without a reason. varve leaves an empty field out when it
+writes a document, so a withdrawal taken back by emptying the map still shows.
+Each layer gets a `status` with one state:
 `problems` (the document names the layer), `none_listed` (it does not, and it
 was issued after the layer), `not_covered` (it does not, but it is not newer
 than the layer, so it says nothing about it), `no_list` (no document of the
@@ -158,7 +162,8 @@ def _has_list(doc: dict) -> bool:
 
 def _keep_newest(docs: dict, line: str, source: str, digest: str, doc: dict) -> None:
     """Keep `doc` unless the line has one with a higher counter: once among all
-    its documents, and once among those with a list of problems.
+    its documents, once among those with a list of problems, and once among
+    those that speak of withdrawn layers. A missing field says nothing.
 
     varve refuses a document for another line; so does this. A document without
     a counter or an issue date cannot be ranked or dated and is not used either.
@@ -168,8 +173,15 @@ def _keep_newest(docs: dict, line: str, source: str, digest: str, doc: dict) -> 
             or not isinstance(doc.get("issued-at"), str)):
         print(f"warning: {source}: not a usable status document for line {line}", file=sys.stderr)
         return
+    slots = ["newest"]
+    if _has_list(doc):
+        slots.append("listed")
+    if doc.get("yanked") is not None:
+        if not isinstance(doc["yanked"], dict):
+            raise KeyError(f"{source}: yanked is not a map")
+        slots.append("yanks")
     kept = docs.setdefault(line, {})
-    for slot in ["newest", "listed"] if _has_list(doc) else ["newest"]:
+    for slot in slots:
         if slot not in kept or counter >= kept[slot]["counter"]:
             kept[slot] = {"counter": counter, "source": source, "digest": digest, "doc": doc}
 
@@ -381,8 +393,8 @@ def _problem(p: dict, tags: list, covered: set) -> dict:
 def add_status(realm: dict) -> None:
     """Give every layer its state, from its line's newest list of problems.
 
-    The support window and the withdrawn layers come from the newest document
-    of all, whether or not it has a list.
+    The withdrawn layers come from the newest document that names any or none,
+    the support window from the newest document of all.
     """
     docs, out = realm["status"], {}
     for entry in realm["lines"]:
@@ -392,7 +404,8 @@ def add_status(realm: dict) -> None:
         doc = found["doc"] if found else {}
         covered = {t for t in tags if found and _newer(doc, realm["layers"][t])}
         problems = [_problem(p, tags, covered) for p in doc.get("known-problems") or []]
-        yanked = (newest["doc"].get("yanked") or {}) if found else {}
+        yanks = docs.get(line, {}).get("yanks")
+        yanked = yanks["doc"]["yanked"] if yanks else {}
         if found:
             out[line] = {"counter": found["counter"], "issued": doc["issued-at"],
                          "support_until": newest["doc"].get("support-until"),
@@ -404,6 +417,8 @@ def add_status(realm: dict) -> None:
             state = ("no_document" if not found else "no_list" if not _has_list(doc)
                      else "problems" if hits
                      else "none_listed" if tag in covered else "not_covered")
+            reason = yanked.get(tag)
+            reason = reason.strip() if isinstance(reason, str) else ""
             realm["layers"][tag]["status"] = {
                 "state": state,
                 "issued": doc.get("issued-at"),
@@ -411,7 +426,8 @@ def add_status(realm: dict) -> None:
                 "count": len(hits),
                 "worst": problems[hits[0]]["severity"] if hits else None,
                 "problems": hits,
-                "yanked": yanked.get(tag)}
+                "withdrawn": tag in yanked,
+                "yanked": reason or None}
     realm["status"] = out
 
 
@@ -478,7 +494,7 @@ def resolve_compositions(realms: dict) -> None:
                 inc["unverified"] = sum(1 for t in src["tools"].values()
                                         if t["proof"] == "unverified")
                 inc["issued"] = src["issued"]
-                inc["status"] = {k: src["status"][k] for k in ("state", "count", "worst", "yanked")}
+                inc["status"] = {k: src["status"][k] for k in ("state", "count", "worst", "withdrawn", "yanked")}
                 # Is the pinned layer still the newest in its realm?
                 newest = realms[inc["realm"]]["order"][0]
                 inc["newest_in_realm"] = newest
@@ -494,7 +510,7 @@ def resolve_compositions(realms: dict) -> None:
             # it has problems, so the page needs both.
             layer["status"]["parts_clear"] = all(
                 i["resolved"] and i["status"]["state"] == "none_listed"
-                and i["status"]["yanked"] is None for i in layer["includes"])
+                and not i["status"]["withdrawn"] for i in layer["includes"])
             layer["effective"] = {
                 "support_until": min(windows) if windows else None,
                 "constrained_by": [i["realm"] + " " + i["layer"] for i in layer["includes"]

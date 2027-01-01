@@ -339,10 +339,9 @@ fn blob(repo: &mut Repo, payload: &Value) -> String {
     d
 }
 
-/// One layer per realm, issued on 1 December, each with another kind of document:
-/// one without the field `known-problems`, one with an empty list, and one
-/// without the field on top of an older one that names the layer.
-fn list_or_no_list() -> HashMap<String, Repo> {
+/// One layer per realm, 2026.12.0 of 1 December. It carries a first document;
+/// a second one, of 5 December, is on the line's tag. `change` edits both.
+fn one_layer_each(change: impl Fn(&str, &mut Value, &mut Value)) -> HashMap<String, Repo> {
     let doc = |counter: u64, day: u64| {
         json!({"line": "2026.12", "counter": counter, "issued-at": format!("2026-12-{day:02}T00:00:00Z"),
                "support-until": "2027-01-01"})
@@ -353,15 +352,7 @@ fn list_or_no_list() -> HashMap<String, Repo> {
         let env = blob(&mut repo, &json!({"manifests": [], "annotations": {
             "eu.pulseengine.varve.line": "2026.12", "org.opencontainers.image.created": "2026-12-01T00:00:00Z"}}));
         let (mut first, mut last) = (doc(1, 1), doc(2, 5));
-        match name {
-            "layers" => {}
-            "wasm-layers" => last["known-problems"] = json!([]),
-            _ => {
-                first["known-problems"] =
-                    json!([{"id": "T-1", "title": "a fault", "severity": "critical", "affected": ["2026.12.0"]}]);
-                last["yanked"] = json!({"2026.12.0": "withdrawn for a test"});
-            }
-        }
+        change(name, &mut first, &mut last);
         let first = blob(&mut repo, &first);
         let manifest = json!({"layers": [
             {"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}},
@@ -371,6 +362,65 @@ fn list_or_no_list() -> HashMap<String, Repo> {
         repos.insert(name.to_string(), repo);
     }
     repos
+}
+
+/// One document without the field `known-problems`, one with an empty list, and
+/// one without the field on top of an older one that names the layer.
+fn list_or_no_list() -> HashMap<String, Repo> {
+    one_layer_each(|name, first, last| match name {
+        "layers" => {}
+        "wasm-layers" => last["known-problems"] = json!([]),
+        _ => {
+            first["known-problems"] =
+                json!([{"id": "T-1", "title": "a fault", "severity": "critical", "affected": ["2026.12.0"]}]);
+            last["yanked"] = json!({"2026.12.0": "withdrawn for a test"});
+        }
+    })
+}
+
+/// Withdrawn in the first document, and the second one does not speak of
+/// withdrawals; withdrawn without a reason; withdrawn, then taken back.
+fn withdrawals() -> HashMap<String, Repo> {
+    one_layer_each(|name, first, last| {
+        last["known-problems"] = json!([]);
+        match name {
+            "layers" => first["yanked"] = json!({"2026.12.0": "wrong code"}),
+            "wasm-layers" => last["yanked"] = json!({"2026.12.0": " "}),
+            _ => {
+                first["yanked"] = json!({"2026.12.0": "wrong code"});
+                last["yanked"] = json!({});
+            }
+        }
+    })
+}
+
+/// (layer, field of its entry, value), typed by hand.
+type Fields<'a> = &'a [(&'a str, &'a str, Value)];
+
+fn fields(out: &Outcome, want: Fields) -> Result<(), String> {
+    let doc: Value = serde_json::from_slice(out.file.as_deref().ok_or("no layers.json")?).unwrap();
+    for (layer, field, value) in want {
+        let (realm, tag) = layer.split_once(' ').unwrap();
+        let got = &doc["realms"][realm]["layers"][tag];
+        let got = field.split('.').fold(got, |v, k| match k.parse::<usize>() {
+            Ok(i) => &v[i],
+            Err(_) => &v[k],
+        });
+        if got != value {
+            return Err(format!("{layer}: {field} must be {value}, is {got}"));
+        }
+    }
+    Ok(())
+}
+
+fn withdrawn_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("pulseengine 2026.12.0", "status.withdrawn", json!(true)),
+        ("pulseengine 2026.12.0", "status.yanked", json!("wrong code")),
+        ("pulseengine-wasm 2026.12.0", "status.withdrawn", json!(true)),
+        ("pulseengine-wasm 2026.12.0", "status.yanked", Value::Null),
+        ("covalent 2026.12.0", "status.withdrawn", json!(false)),
+    ]
 }
 
 const LISTS: [(&str, &str); 3] = [
@@ -535,7 +585,8 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
                 doc["known-problems"] = json!(problems(&mut rng, &line, 6));
             }
             if rng.chance(30) {
-                doc["yanked"] = json!({(format!("{line}.0")): "wrong code; use a later layer"});
+                let reason = if rng.chance(70) { "wrong code; use a later layer" } else { "" };
+                doc["yanked"] = json!({(format!("{line}.0")): reason});
             }
             push_status(&mut repo, &format!("line-status-{line}"), &doc);
         }
@@ -639,6 +690,10 @@ fn equivalence_with_fetch_layers_py() {
     let doc: Value = serde_json::from_slice(lists.file.as_deref().unwrap()).unwrap();
     assert_eq!(doc["realms"]["covalent"]["layers"]["2026.12.0"]["status"]["yanked"], "withdrawn for a test");
 
+    // a withdrawal stays until a document speaks of withdrawals again
+    let w = check("withdrawals", Fixture::new(withdrawals()));
+    fields(&w, &withdrawn_as()).unwrap();
+
     // seeded random registries, one page and pages of 3
     let (mut seen, mut yanked, mut html) = (HashMap::<String, usize>::new(), 0, 0);
     for seed in 0..60 {
@@ -652,7 +707,7 @@ fn equivalence_with_fetch_layers_py() {
         }
         let doc: Value = serde_json::from_slice(a.file.as_deref().unwrap()).unwrap();
         for r in doc["realms"].as_object().unwrap().values() {
-            yanked += r["layers"].as_object().unwrap().values().filter(|l| !l["status"]["yanked"].is_null()).count();
+            yanked += r["layers"].as_object().unwrap().values().filter(|l| l["status"]["withdrawn"] == json!(true)).count();
             for p in r["status"].as_object().unwrap().values().flat_map(|d| d["problems"].as_array().unwrap()) {
                 html += (p["title"] == HTML_TITLE) as usize;
                 for l in p["links"].as_array().unwrap() {
@@ -792,7 +847,23 @@ fn negative_controls() {
         .count();
     assert!(caught > 0, "the harness missed a generator that guesses the tool");
     eprintln!("mutant 7 red on {caught} of 10 registries");
-    eprintln!("negative controls: 7 of 7 caught (one-page mutant on 11 paged registries)");
+    // 8. Take the withdrawals from the newest document only.
+    // 9. Take a layer as withdrawn only when a reason is given.
+    for (n, from, to) in [
+        (8, "slots.append(\"yanks\")", "pass"),
+        (9, "\"withdrawn\": tag in yanked", "\"withdrawn\": bool(reason)"),
+    ] {
+        let mutant = src.replace(from, to);
+        assert_ne!(mutant, src, "mutant {n} did not apply");
+        let m = dir.join(format!("field-{n}.py"));
+        std::fs::write(&m, mutant).unwrap();
+        let (p, r) = both_with(&m, &format!("m{n}"), &serve(Fixture::new(withdrawals())), None);
+        assert_ne!(p, r, "the comparison missed mutant {n}");
+        let red = fields(&p, &withdrawn_as()).expect_err("the expected fields missed a mutant");
+        fields(&r, &withdrawn_as()).unwrap();
+        eprintln!("mutant {n} red: {red}");
+    }
+    eprintln!("negative controls: 9 of 9 caught (one-page mutant on 11 paged registries)");
 }
 
 /// Refresh tests/fixtures/recorded.json from ghcr.io. Network; run by hand:

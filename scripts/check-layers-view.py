@@ -21,8 +21,9 @@ that every state a layer can have is in it, and read back.
   6. layers.js never parses a string as HTML, and labels origins as the
      template does.
 
-On every run four planted faults must be caught: a dropped problem, a layer
-newer than its status shown as clear, HTML let through in a title, and old
+On every run five planted faults must be caught: a dropped problem, a layer
+newer than its status shown as clear, one withdrawn without a reason shown as
+clear, HTML let through in a title, and old
 figures left on the page.
 
 Needs zola: $ZOLA (CI's pinned one), else the one on PATH. Without it the check
@@ -148,8 +149,8 @@ def day(stamp: str) -> str:
 def phrase(layer: dict) -> tuple[str, str]:
     """What the page must say about a layer, and a date or sentence it must give."""
     s = layer["status"]
-    if s["yanked"]:
-        return "Withdrawn", s["yanked"]
+    if s["withdrawn"]:
+        return "Withdrawn", s["yanked"] or "No reason given."
     if s["state"] == "problems":
         return (f"{s['count']} known problem{'' if s['count'] == 1 else 's'}, worst: {s['worst']}",
                 day(s["issued"]))
@@ -214,11 +215,13 @@ def every_state(data: dict) -> dict:
     """The snapshot, with each state on the newest layers of the first realm."""
     d = copy.deepcopy(data)
     realm = d["realms"]["pulseengine"]
-    new, clear, gone, bare, unwritten = (realm["layers"][realm["order"][i]] for i in (0, 2, 3, 4, 5))
-    empty = {"count": 0, "worst": None, "problems": [], "yanked": None, "tools": {}, "unmatched": 0}
+    new, clear, gone, bare, unwritten, why_not = (realm["layers"][realm["order"][i]] for i in (0, 2, 3, 4, 5, 6))
+    empty = {"count": 0, "worst": None, "problems": [], "withdrawn": False, "yanked": None, "tools": {}, "unmatched": 0}
     new["status"].update(empty, state="not_covered", covered=False, issued="2026-01-02T00:00:00Z")
     clear["status"].update(empty, state="none_listed", covered=True)
-    gone["status"].update(empty, state="none_listed", covered=True, yanked="wrong <i>code</i>; use a later layer")
+    gone["status"].update(empty, state="none_listed", covered=True, withdrawn=True,
+                          yanked="wrong <i>code</i>; use a later layer")
+    why_not["status"].update(empty, state="none_listed", covered=True, withdrawn=True)
     bare["status"].update(empty, state="no_document", covered=False, issued=None)
     unwritten["status"].update(empty, state="no_list", covered=True)
     p = next(iter(realm["status"].values()))["problems"][0]
@@ -272,12 +275,15 @@ def check_rendered(data: dict) -> list:
     newer = copy.deepcopy(realms)
     layer = newer["pulseengine"]["layers"][newer["pulseengine"]["order"][2]]
     layer["status"].update(state="not_covered", covered=False)
+    silent = copy.deepcopy(realms)
+    silent["pulseengine"]["layers"][silent["pulseengine"]["order"][2]]["status"].update(withdrawn=True)
     # the minifier writes an escaped title with as few entities as HTML allows
     raw, planted = re.subn(r"&lt;img src=x onerror=(?:&quot;|\")alert\(1\)(?:&quot;|\")(?:&gt;|>)",
                            '<img src=x onerror="alert(1)">', page.source)
     controls = {
         "a known problem missing from the page": faults_in(page, dropped),
         "a layer newer than its status shown as clear": faults_in(page, newer),
+        "a layer withdrawn without a reason shown as clear": faults_in(page, silent),
         "HTML in a title": faults_in(Page(raw), realms) if planted else [],
         "old figures left on the page": figures_in(page, realms),
     }

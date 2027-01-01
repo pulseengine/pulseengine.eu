@@ -374,13 +374,14 @@ struct StatusDoc {
     doc: Map<String, Value>,
 }
 
-/// A line's newest status document, and its newest one with a list of
-/// problems: a deposit can make one without, and a problem already published
-/// must not vanish with it.
+/// A line's newest status document, its newest one with a list of problems,
+/// and its newest one that speaks of withdrawn layers: a deposit can make one
+/// without, and what is already published must not vanish with it.
 #[derive(Default)]
 struct LineDocs {
     newest: Option<StatusDoc>,
     listed: Option<StatusDoc>,
+    yanks: Option<StatusDoc>,
 }
 
 /// An empty list says "none listed"; a missing one says nothing.
@@ -388,14 +389,15 @@ fn has_list(doc: &Map<String, Value>) -> bool {
     doc.get("known-problems").is_some_and(Value::is_array)
 }
 
-/// Keep `doc` unless the line has one with a higher counter: once among all
-/// its documents, and once among those with a list. One for another line, or without a counter or an issue date, is not used.
-fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &Map<String, Value>) {
+/// Keep `doc` unless the line has one with a higher counter, in each of the
+/// three places it belongs to. One for another line, or without a counter or
+/// an issue date, is not used.
+fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &Map<String, Value>) -> R<()> {
     let counter = match (doc.get("line"), doc.get("counter").and_then(Value::as_i64), doc.get("issued-at")) {
         (Some(Value::String(l)), Some(c), Some(Value::String(_))) if l == line => c,
         _ => {
             eprintln!("warning: {source}: not a usable status document for line {line}");
-            return;
+            return Ok(());
         }
     };
     let kept = docs.entry(line.to_string()).or_default();
@@ -408,6 +410,12 @@ fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &
     if has_list(doc) {
         keep(&mut kept.listed);
     }
+    match doc.get("yanked") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(_)) => keep(&mut kept.yanks),
+        Some(_) => return Err(key_error(&format!("{source}: yanked is not a map"))),
+    }
+    Ok(())
 }
 
 type Docs = HashMap<String, LineDocs>;
@@ -493,7 +501,7 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<(Map<String, Value>, Docs)> {
         l.insert("includes".into(), Value::Array(includes));
         let l = Value::Object(l);
         if let Some(d) = roles.get(&Some("line-status".into())) {
-            keep_newest(&mut docs, &line_of(tag, &l)?, format!("layer {tag}"), d, status);
+            keep_newest(&mut docs, &line_of(tag, &l)?, format!("layer {tag}"), d, status)?;
         }
         layers.insert(tag.clone(), l);
     }
@@ -508,7 +516,7 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<(Map<String, Value>, Docs)> {
         let roles = roles(&manifest)?;
         let digest = roles.get(&Some("line-status".into())).ok_or_else(|| key_error("'line-status'"))?;
         let doc = reg.dsse(repo, digest)?;
-        keep_newest(&mut docs, line, tag.to_string(), digest, as_obj(&doc, "line-status")?);
+        keep_newest(&mut docs, line, tag.to_string(), digest, as_obj(&doc, "line-status")?)?;
     }
     let mut realm = Map::new();
     realm.insert("registry".into(), Value::String(format!("oci://ghcr.io/pulseengine/{repo}")));
@@ -738,7 +746,8 @@ fn problem(p: &Value, tags: &[String], covered: &[bool]) -> R<Value> {
 }
 
 /// Give every layer its state, from its line's newest list of problems. The
-/// support window and the withdrawn layers come from the newest document of all.
+/// withdrawn layers come from the newest document that names any or none, the
+/// support window from the newest document of all.
 fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
     let mut out = Map::new();
     for entry in realm["lines"].as_array().unwrap().clone() {
@@ -750,16 +759,13 @@ fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
         let covered: Vec<bool> =
             tags.iter().map(|t| found.is_some_and(|d| newer(&d.doc, &realm["layers"][t]))).collect();
         let mut problems = Vec::new();
-        let mut yanked = json!({});
+        let yanked = docs.get(line).and_then(|d| d.yanks.as_ref()).map_or(json!({}), |d| d.doc["yanked"].clone());
         if let Some(d) = found {
             if has_list(&d.doc) {
                 for p in as_list(&d.doc["known-problems"], "known-problems")? {
                     problems.push(problem(p, &tags, &covered)?);
                 }
             }
-        }
-        if let Some(y) = newest.and_then(|d| d.doc.get("yanked")).filter(|y| truthy(Some(y))) {
-            yanked = y.clone();
         }
         let yanks = as_obj(&yanked, "yanked")?;
         let issued = found.map(|d| d.doc["issued-at"].clone()).unwrap_or(Value::Null);
@@ -783,7 +789,8 @@ fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
                     "count": hits.len(),
                     "worst": hits.first().map(|i| problems[*i]["severity"].clone()),
                     "problems": hits,
-                    "yanked": get_or_null(yanks, tag),
+                    "withdrawn": yanks.contains_key(tag),
+                    "yanked": yanks.get(tag).and_then(Value::as_str).map(str::trim).filter(|r| !r.is_empty()),
                 }),
             );
         }
@@ -940,7 +947,8 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                 let st = &src["status"];
                 inc.insert(
                     "status".into(),
-                    json!({"state": st["state"], "count": st["count"], "worst": st["worst"], "yanked": st["yanked"]}),
+                    json!({"state": st["state"], "count": st["count"], "worst": st["worst"],
+                           "withdrawn": st["withdrawn"], "yanked": st["yanked"]}),
                 );
                 let newest = snapshot[&r]["order"][0].as_str().unwrap().to_string();
                 inc.insert("newest_in_realm".into(), Value::String(newest.clone()));
@@ -956,7 +964,7 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
             // A composition's own document can list nothing while a layer inside
             // it has problems, so the page needs both.
             let parts_clear = includes.iter().all(|i| {
-                i["resolved"] == json!(true) && i["status"]["state"] == "none_listed" && i["status"]["yanked"].is_null()
+                i["resolved"] == json!(true) && i["status"]["state"] == "none_listed" && i["status"]["withdrawn"] == json!(false)
             });
             let min = windows.iter().min().cloned();
             let constrained: Vec<Value> = match &min {

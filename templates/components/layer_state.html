@@ -8,8 +8,8 @@
 {%- set s = layer.status -%}
 {%- set_global on = s.issued | default(value="") -%}
 {%- if on -%}{%- set_global on = on | date(format="%-d %B %Y") -%}{%- endif -%}
-{%- if s.yanked -%}
-<b class="lv__state is-bad">Withdrawn</b> <span class="lv__why">{{ s.yanked }}</span>
+{%- if s.withdrawn -%}
+<b class="lv__state is-bad">Withdrawn</b> <span class="lv__why">{% if s.yanked %}{{ s.yanked }}{% else %}No reason given.{% endif %}</span>
 {%- elif s.state == "problems" -%}
 <b class="lv__state {% if s.worst | lower == "critical" or s.worst | lower == "high" %}is-bad{% else %}is-warn{% endif %}">{{ s.count }} known problem{{ s.count | pluralize }}, worst: {{ s.worst }}</b> <span class="lv__why">Status of {{ on }}{% if not s.covered %}, which is not newer than this layer, so there may be more{% endif %}.</span>
 {%- elif s.state == "none_listed" and layer.includes and not s.parts_clear -%}
