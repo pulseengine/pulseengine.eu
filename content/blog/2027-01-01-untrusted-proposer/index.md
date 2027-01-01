@@ -135,30 +135,32 @@ the wrong thing. But a person who understands a change can still miss the mistak
 in it. So we need both, the person and the check. Three things make the
 understanding real:
 
-- **Small steps.** What is too big to explain is too big to accept. In S-CORE a
-  reviewer may turn down what they don't understand.
+- **Small steps.** What is too big to explain is too big to accept. In S-CORE, a
+  committer may turn down AI-assisted work they don't understand, or ask for
+  smaller pieces.
 - **Your own words.** What was asked for? What is different now? What happens when
   it fails? How do we know? Whoever can only repeat the agent's summary hasn't
   understood it yet.
 - **Time for it.** An agent is done in minutes. Understanding takes as long as it
-  always did, and that sets the pace.
+  always did. So a person's time goes to the goal, the risk and the evidence
+  first, and machines check as much of the rest as they can.
 
-I don't read every line that our agents write. I have to understand the goal, the
-risk and the evidence. For a product that people's safety depends on, that
-wouldn't be enough.
+I don't read every line that our agents write. That is less than S-CORE asks for.
+For a product that people's safety depends on, it wouldn't be enough, and nothing
+of ours is ready for that use.
 
 ## Three rules we take from it
 
 1. **The proposer never decides.** That goes for an agent and for me. And nobody
    may loosen the check to get through.
 2. **The check has to be able to say no.** We plant a mistake and see whether the
-   check finds it. Most of our
-   checks still have to go through this: on 24 December 2026 we could show it for
+   check finds it. Most of our checks still have to go through this: on 24 December 2026 we could show it for
    25 of 254 ([list](/tested-checks/)).
 3. **The check needs its own view.** The test comes from the requirement, not
    from the code, and from somebody who hasn't seen the code. If that is another
    agent, it starts fresh, gets only the requirement, and is ideally a different
-   model. Wherever possible, a program has the last word and not an agent.
+   model. Wherever possible, a program can say no, and no agent
+   can overrule it.
 
 ## Can you certify that?
 
@@ -191,10 +193,9 @@ still have to follow.
 
 This is how we want to work in PulseEngine, and we don't keep all three rules
 everywhere yet. The next piece is
-[gewerk](https://github.com/pulseengine/gewerk), a build tool we have just
-started. There are requirements and a first model, but no program yet. It is
-meant to compare what was planned with what was really built, and to say no when
-the two differ.
+[gewerk](https://github.com/pulseengine/gewerk), a build tool that is meant
+to compare what was planned with what was really built, and to say no when the two
+differ. We have just started, and there is no program yet.
 
 Everybody may propose: a person, a team, a machine. What counts is whether
 something could have said no, and didn't.
