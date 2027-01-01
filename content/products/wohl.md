@@ -30,12 +30,12 @@ dispatcher. The monitor cores are `no_std` and allocate no memory.
 
 | monitor | watches |
 |---|---|
-| water leak | leaks, alerted immediately |
+| water leak | water leaks |
 | temperature | freezing and overheating |
 | air quality | CO2, PM2.5 and VOC |
 | door watch | doors and windows left open |
 | power meter | usage and anomalies |
-| alert dispatcher | de-duplicates, rate-limits and delivers alerts |
+| alert dispatcher | de-duplicates, rate-limits and writes alerts to the log |
 
 ## What it does today
 
@@ -125,6 +125,8 @@ cargo kani -p wohl-leak                           # one monitor's proofs
 ```
 
 ## Status
+
+Known faults are on the [errata page](@/errata.md).
 
 Pre-1.0 and work in progress: the latest release is v0.7.0. The hub is
 released; the sensor-node firmware is not.
