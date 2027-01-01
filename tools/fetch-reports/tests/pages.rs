@@ -576,6 +576,7 @@ fn with_file(s: &Path, repo: &str, tag: &str, file: &str, bytes: &[u8]) -> Value
     fs::write(&path, bytes).unwrap();
     let got = ReleaseFile {
         path,
+        listed: true,
         commit: Some("58c9adcaabd2821dc96ca77c2d05e69dc65657f6".into()),
     };
     let files = ReleaseFiles::from([((format!("o/{repo}"), tag.into(), file.into()), Ok(got))]);
@@ -920,4 +921,208 @@ fn only_files_of_versions_that_are_shown_are_wanted() {
     let names: Vec<&str> = w.iter().map(|w| w.file.as_str()).collect();
     assert_eq!(names, ["rivet-snapshot-v1.0.0.json"]);
     assert_eq!(w[0].sums, ["SHA256SUMS.txt"]);
+    assert!(w[0].needs_commit);
+    // The build file and the parts lists, never a statement on weaknesses.
+    let r = releases(&[(
+        "kiln",
+        "v1.0.0",
+        &[
+            "a.vex.cdx.json",
+            "b.cdx.json",
+            "b.cdx.json.sig",
+            "build-env.txt",
+            "sbom.json",
+        ],
+    )]);
+    let w = wanted(&s, &config, &r).unwrap();
+    let names: Vec<&str> = w.iter().map(|w| w.file.as_str()).collect();
+    assert_eq!(names, ["b.cdx.json", "build-env.txt", "sbom.json"]);
+    assert!(!w[1].needs_commit);
+}
+
+// ── build tools and packages ────────────────────────────────────────────
+
+fn build_file(s: &Path, text: &str) -> Value {
+    with_file(s, "loom", "v3.0.0", "build-env.txt", text.as_bytes());
+    page_data(s, "loom/3.0.0")["build"].clone()
+}
+
+#[test]
+fn build_tools_are_named_with_their_version_only() {
+    let s = site("build");
+    let b = build_file(
+        &s,
+        "tag: v3.0.0\ncommit: abc\nworkflow: Release\nworkflow_ref: o/loom/x@refs/tags/v3.0.0\n\
+         runner: Linux 7.0.0-1020-azure x86_64\nrustc: rustc 1.100.1 (20ddd0171 2026-11-25)\n\
+         cosign:   ______   ______        _______. __\nrivet: rivet 0.38.0 (a9 master) [1 untracked]\n\
+         bazel: 8.5.1\n",
+    );
+    assert_eq!(
+        b,
+        json!({"os": "Linux", "processor": "x86_64", "unread": 0, "tools": [
+            {"name": "rustc", "version": "1.100.1"},
+            {"name": "cosign", "version": null},
+            {"name": "rivet", "version": "0.38.0"},
+            {"name": "bazel", "version": "8.5.1"}]})
+    );
+    for (line, v) in [
+        ("cosign: v2.4.1", "2.4.1"),
+        ("cosign: GitVersion:    v2.4.1", "2.4.1"),
+        ("cosign: v2.4.1 (installer, pinned below)", "2.4.1"),
+    ] {
+        assert_eq!(build_file(&s, line)["tools"][0]["version"], v);
+    }
+    assert_eq!(build_file(&s, "runner: Linux (X64)")["processor"], "x86_64");
+}
+
+#[test]
+fn nothing_about_the_build_machine_is_shown() {
+    let s = site("build-machine");
+    for line in [
+        "runner: box7 Linux 7.0.0 x86_64",
+        "runner: Linux box7 7.0.0-box7 x86_64 box7",
+        "runner-name: box7",
+        "host: 10.1.2.3",
+        "host: box7 1.2.3",
+        "box7",
+        "tool: 1.2.3 on box7",
+        "<b>box7</b>: 1.2.3",
+    ] {
+        let b = build_file(&s, &format!("cargo: 1.0.0\n{line}")).to_string();
+        assert!(!b.contains("box7") && !b.contains("10.1"), "{b}");
+        let counted = if line.starts_with("runner: ") { 0 } else { 1 };
+        assert!(b.contains(&format!("\"unread\":{counted}")), "{line}: {b}");
+    }
+}
+
+#[test]
+fn a_build_file_that_does_not_fit_is_not_used() {
+    let s = site("build-bad");
+    assert_eq!(
+        build_file(&s, "tag: v2.0.0\nrustc: rustc 1.100.1")["error"],
+        "it does not name this version"
+    );
+    assert_eq!(build_file(&s, "\n")["error"], "it is empty");
+    assert!(
+        page_data(&s, "loom/3.0.0")["read"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    // One that could not be fetched is said too; none at all is null.
+    let key = ("o/loom".into(), "v3.0.0".into(), "build-env.txt".into());
+    let files = ReleaseFiles::from([(key, Err("its checksum is not the one".into()))]);
+    let r = releases(&[("loom", "v3.0.0", &["build-env.txt"])]);
+    run_with(&s, &[], &r, &files);
+    let b = &page_data(&s, "loom/3.0.0")["build"];
+    assert_eq!(b["error"], "its checksum is not the one");
+    run(&s, &[], &releases(&[("loom", "v3.0.0", &[])]));
+    let d = page_data(&s, "loom/3.0.0");
+    assert!(d["build"].is_null() && d["packages"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn outside_packages_are_counted_without_the_projects_own() {
+    let s = site("packages");
+    let go = |text: &str| {
+        with_file(&s, "loom", "v3.0.0", "loom.cdx.json", text.as_bytes());
+        page_data(&s, "loom/3.0.0")["packages"][0].clone()
+    };
+    let list = |parts: &str| format!(r#"{{"bomFormat": "CycloneDX", "components": [{parts}]}}"#);
+    let a = r#"{"purl": "pkg:cargo/a@1.0.0"}"#;
+    let own = r#"{"purl": "pkg:cargo/own@1.0.0?download_url=file://../own"}"#;
+    let p = go(&list(&format!(
+        "{a}, {own}, {a}, {}",
+        a.replace("1.0.0", "2.0.0")
+    )));
+    assert_eq!(p["outside"], 2);
+    assert_eq!(
+        p["url"],
+        "https://github.com/o/loom/releases/download/v3.0.0/loom.cdx.json"
+    );
+    assert_eq!(go(&list(own))["outside"], 0);
+    for bad in [
+        "{",
+        r#"{"bomFormat": "CycloneDX"}"#,
+        &list(a).replace("CycloneDX", "other"),
+        &list(r#"{"name": "a"}"#),
+        &list(r#"{"purl": "pkg:cargo/a@1.0.0", "components": []}"#),
+    ] {
+        let p = go(bad);
+        assert!(p["outside"].is_null() && p["error"].is_string(), "{bad}");
+    }
+}
+
+/// The page's data for a release with these files: (name, content, listed).
+fn with_files(s: &Path, list: &[(&str, &str, bool)]) -> Value {
+    let files = list.iter().map(|(name, text, listed)| {
+        let path = s.join(name);
+        fs::write(&path, text).unwrap();
+        let got = ReleaseFile {
+            path,
+            listed: *listed,
+            commit: None,
+        };
+        let key = ("o/loom".into(), "v3.0.0".into(), name.to_string());
+        (key, Ok(got))
+    });
+    let names: Vec<&str> = list.iter().map(|f| f.0).collect();
+    let r = releases(&[("loom", "v3.0.0", &names)]);
+    run_with(s, &[], &r, &files.collect());
+    page_data(s, "loom/3.0.0")
+}
+
+const TOOLS: &str = "rustc: rustc 1.100.1";
+const ONE: &str = r#"{"bomFormat": "CycloneDX", "components": [{"purl": "pkg:cargo/a@1.0.0"}]}"#;
+
+#[test]
+fn a_build_file_without_a_checksum_is_said() {
+    let s = site("unlisted-build");
+    let d = with_files(&s, &[("build-env.txt", TOOLS, false)]);
+    assert_eq!(
+        d["unlisted"],
+        "This file is not in the checksums of its release, so a later change to it would not be noticed here."
+    );
+}
+
+#[test]
+fn parts_lists_without_a_checksum_are_said_once() {
+    let s = site("unlisted-parts");
+    let (a, b) = ("a.cdx.json", "b.cdx.json");
+    let said = |list: &[(&str, &str, bool)]| with_files(&s, list)["unlisted"].clone();
+    assert_eq!(
+        said(&[(a, ONE, false), (b, ONE, false)]),
+        "These files are not in the checksums of their release, so a later change to them would not be noticed here."
+    );
+    let one = said(&[("build-env.txt", TOOLS, true), (a, ONE, false)]);
+    assert!(one.as_str().unwrap().starts_with("a.cdx.json is not in"));
+    let two = said(&[
+        ("build-env.txt", TOOLS, true),
+        (a, ONE, false),
+        (b, ONE, false),
+    ]);
+    assert!(two.as_str().unwrap().starts_with("2 of these 3 files are"));
+}
+
+#[test]
+fn files_with_an_equal_checksum_get_no_remark() {
+    let s = site("listed");
+    let d = with_files(
+        &s,
+        &[("build-env.txt", TOOLS, true), ("a.cdx.json", ONE, true)],
+    );
+    assert!(d["unlisted"].is_null());
+    // A file that wasn't used gets none either: nothing of it is shown.
+    let d = with_files(&s, &[("build-env.txt", "", false)]);
+    assert!(d["build"]["error"].is_string() && d["unlisted"].is_null());
+}
+
+#[test]
+fn outside_is_explained_only_next_to_a_number() {
+    let s = site("outside-word");
+    let none = r#"{"bomFormat": "CycloneDX", "components": []}"#;
+    let go = |text: &str| with_files(&s, &[("a.cdx.json", text, true)])["names_outside"].clone();
+    assert_eq!(go(ONE), true);
+    assert_eq!(go(none), false);
+    assert_eq!(go("{"), false);
 }

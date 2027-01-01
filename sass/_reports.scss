@@ -34,6 +34,9 @@
   td.is-none { background: color-mix(in srgb, $amber 7%, transparent); }
   td.is-none .rp__main { font-weight: 400; color: $amber; font-size: .9rem; }
 }
+// Wide enough to keep "not in a report" on one line in every column.
+@media (min-width: 1200px) { .rp__table td.is-none .rp__main { white-space: nowrap; } }
+.rp__after { margin-top: .9rem; }
 .rp__main { font-weight: 600; color: $text; }
 .rp__sub { display: block; font-size: .85rem; font-weight: 400; color: $text-dim; }
 
@@ -61,6 +64,7 @@
   .rp__sub { display: inline; }
 }
 .rp__part--miss { border-color: $amber; }
+.rp__part--last { grid-column: 1 / -1; }
 .rp__nums {
   display: flex;
   flex-wrap: wrap;

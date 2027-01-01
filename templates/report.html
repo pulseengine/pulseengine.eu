@@ -5,7 +5,7 @@
 
 {% block content %}
 {#
-  One tool in one version, always the same eight parts. The page file is
+  One tool in one version, always the same nine parts. The page file is
   written by tools/fetch-reports and holds front matter only; the data is the
   report.json next to this page. Text in it comes from other repositories: it
   is only ever put in as text.
@@ -79,7 +79,23 @@
       {% else %}<p class="rp__no">Errors and warnings found in the entries: not in a report.</p>{% endif %}
     </section>
 
-    <section class="rp__part"><h2 id="original-files">8. Original files</h2>
+    <section class="rp__part"><h2 id="built-with">8. What was it built and developed with?</h2>
+      {% if not d.build %}<p class="rp__no">Build tools: not in a report.</p>
+      {% elif d.build.error %}<p class="rp__no">Build tools: the file can't be read: {{ d.build.error }}.</p>
+      {% else %}
+      {% if d.build.tools %}<ul class="rp__files">{% for b in d.build.tools %}<li>{% if b.version %}<b>{{ b.name }}</b> {{ b.version }}{% else %}<b>{{ b.name }}</b>: <span class="rp__no">version not in the file</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+      <p>{% if d.build.os %}Built on {{ d.build.os }}{% else %}<span class="rp__no">Operating system: not in the file</span>{% endif %}, {% if d.build.processor %}{{ d.build.processor }}{% else %}<span class="rp__no">processor type: not in the file</span>{% endif %}.</p>
+      {% if d.build.unread %}<p class="rp__no">{{ d.build.unread }} line{{ d.build.unread | pluralize }} of the file can't be read.</p>{% endif %}
+      {% endif %}
+      {% if d.packages | length > 3 %}<details class="lv__do"><summary>{{ d.packages | length }} parts lists (SBOM)</summary>{{ <parts_lists list={d.packages} /> }}</details>
+      {% elif d.packages %}{{ <parts_lists list={d.packages} /> }}
+      {% else %}<p class="rp__no">Outside packages (SBOM): not in a report.</p>{% endif %}
+      {% if d.build or d.packages %}<p>Stated by the project in a file of its release. This site didn't check it against the build.{% if d.names_outside %} Outside means from another project, other pulseengine projects included.{% endif %}</p>{% endif %}
+      {% if d.unlisted %}<p class="rp__no">{{ d.unlisted }}</p>{% endif %}
+      <p class="rp__no">Developed with (AI model, agent, checks that ran): not in a report.</p>
+    </section>
+
+    <section class="rp__part rp__part--last"><h2 id="original-files">9. Original files</h2>
       <ul class="rp__files">
       {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% elif c.requirements.main == "report can't be read" or c.branches.main == "report can't be read" %}<li class="rp__no">The report on this release can't be read.</li>{% elif not d.read %}<li class="rp__no">No report was published with this version.</li>{% endif %}
       {% for f in d.files %}<li><a href="{{ f.url }}" rel="noopener">{{ f.name }}</a> <span class="rp__sub">{{ f.what }}{% if f.name in d.read %}, read for this page{% endif %}</span></li>{% endfor %}
