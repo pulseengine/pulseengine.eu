@@ -98,6 +98,8 @@ pub struct Wanted {
 #[derive(Debug, Clone)]
 pub struct ReleaseFile {
     pub path: PathBuf,
+    /// Whether the release's checksums name it.
+    pub listed: bool,
     /// The commit the release's tag stands on, when it could be looked up.
     pub commit: Option<String>,
 }
@@ -849,6 +851,8 @@ struct Report {
     /// What the release says about its build tools and its packages.
     build: Value,
     packages: Vec<Value>,
+    /// Says which of these files have no checksum to compare with.
+    unlisted: Option<String>,
     release: Option<ReleaseInfo>,
 }
 
@@ -990,6 +994,17 @@ impl Reports<'_> {
             }
         }
         let (build, packages) = self.build_record(t, release.as_ref(), &mut read);
+        let unlisted: Vec<&str> = read
+            .iter()
+            .filter(|f| *f == BUILD_FILE || is_parts_list(f))
+            .filter(|f| {
+                let key = (t.repo.clone(), t.tag.clone(), f.to_string());
+                matches!(self.files.get(&key), Some(Ok(got)) if !got.listed)
+            })
+            .map(String::as_str)
+            .collect();
+        let shown = packages.len() + usize::from(!build.is_null());
+        let unlisted = not_in_checksums(&unlisted, shown);
         Report {
             facts,
             original,
@@ -998,9 +1013,34 @@ impl Reports<'_> {
             read,
             build,
             packages,
+            unlisted,
             release,
         }
     }
+}
+
+/// Which files of part 8 the release's checksums don't name, in one sentence.
+/// Only files that were used; `shown` counts all files the part names.
+fn not_in_checksums(unlisted: &[&str], shown: usize) -> Option<String> {
+    let all = unlisted.len() == shown;
+    let (who, one) = match unlisted {
+        [] => return None,
+        [_] if all => ("This file is".into(), true),
+        [file] => (format!("{file} is"), true),
+        _ if all => ("These files are".into(), false),
+        _ => (
+            format!("{} of these {shown} files are", unlisted.len()),
+            false,
+        ),
+    };
+    let (its, it) = if one {
+        ("its", "it")
+    } else {
+        ("their", "them")
+    };
+    Some(format!(
+        "{who} not in the checksums of {its} release, so a later change to {it} would not be noticed here."
+    ))
 }
 
 fn say(entries: Vec<(u64, &'static str, bool)>) -> Value {
@@ -1047,7 +1087,8 @@ fn page(
         "other": other,
         "trace": f.trace, "validation": f.validation, "tests": f.tests, "recorded": f.recorded, "branches": f.branches,
         "unread": f.unread, "missing": missing, "known": known, "faults": faults_of(&public.fault, t), "notice": notice_of(&public.notice, t), "errata": errata, "note": f.note, "read": r.read,
-        "build": r.build, "packages": r.packages,
+        "build": r.build, "packages": r.packages, "unlisted": r.unlisted,
+        "names_outside": r.packages.iter().any(|p| p["outside"].as_u64() > Some(0)),
         "original": r.original,
         "files": r.files.iter().map(|(what, name)| json!({
             "what": what, "name": name,

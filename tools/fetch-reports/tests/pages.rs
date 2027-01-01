@@ -576,6 +576,7 @@ fn with_file(s: &Path, repo: &str, tag: &str, file: &str, bytes: &[u8]) -> Value
     fs::write(&path, bytes).unwrap();
     let got = ReleaseFile {
         path,
+        listed: true,
         commit: Some("58c9adcaabd2821dc96ca77c2d05e69dc65657f6".into()),
     };
     let files = ReleaseFiles::from([((format!("o/{repo}"), tag.into(), file.into()), Ok(got))]);
@@ -1050,4 +1051,78 @@ fn outside_packages_are_counted_without_the_projects_own() {
         let p = go(bad);
         assert!(p["outside"].is_null() && p["error"].is_string(), "{bad}");
     }
+}
+
+/// The page's data for a release with these files: (name, content, listed).
+fn with_files(s: &Path, list: &[(&str, &str, bool)]) -> Value {
+    let files = list.iter().map(|(name, text, listed)| {
+        let path = s.join(name);
+        fs::write(&path, text).unwrap();
+        let got = ReleaseFile {
+            path,
+            listed: *listed,
+            commit: None,
+        };
+        let key = ("o/loom".into(), "v3.0.0".into(), name.to_string());
+        (key, Ok(got))
+    });
+    let names: Vec<&str> = list.iter().map(|f| f.0).collect();
+    let r = releases(&[("loom", "v3.0.0", &names)]);
+    run_with(s, &[], &r, &files.collect());
+    page_data(s, "loom/3.0.0")
+}
+
+const TOOLS: &str = "rustc: rustc 1.100.1";
+const ONE: &str = r#"{"bomFormat": "CycloneDX", "components": [{"purl": "pkg:cargo/a@1.0.0"}]}"#;
+
+#[test]
+fn a_build_file_without_a_checksum_is_said() {
+    let s = site("unlisted-build");
+    let d = with_files(&s, &[("build-env.txt", TOOLS, false)]);
+    assert_eq!(
+        d["unlisted"],
+        "This file is not in the checksums of its release, so a later change to it would not be noticed here."
+    );
+}
+
+#[test]
+fn parts_lists_without_a_checksum_are_said_once() {
+    let s = site("unlisted-parts");
+    let (a, b) = ("a.cdx.json", "b.cdx.json");
+    let said = |list: &[(&str, &str, bool)]| with_files(&s, list)["unlisted"].clone();
+    assert_eq!(
+        said(&[(a, ONE, false), (b, ONE, false)]),
+        "These files are not in the checksums of their release, so a later change to them would not be noticed here."
+    );
+    let one = said(&[("build-env.txt", TOOLS, true), (a, ONE, false)]);
+    assert!(one.as_str().unwrap().starts_with("a.cdx.json is not in"));
+    let two = said(&[
+        ("build-env.txt", TOOLS, true),
+        (a, ONE, false),
+        (b, ONE, false),
+    ]);
+    assert!(two.as_str().unwrap().starts_with("2 of these 3 files are"));
+}
+
+#[test]
+fn files_with_an_equal_checksum_get_no_remark() {
+    let s = site("listed");
+    let d = with_files(
+        &s,
+        &[("build-env.txt", TOOLS, true), ("a.cdx.json", ONE, true)],
+    );
+    assert!(d["unlisted"].is_null());
+    // A file that wasn't used gets none either: nothing of it is shown.
+    let d = with_files(&s, &[("build-env.txt", "", false)]);
+    assert!(d["build"]["error"].is_string() && d["unlisted"].is_null());
+}
+
+#[test]
+fn outside_is_explained_only_next_to_a_number() {
+    let s = site("outside-word");
+    let none = r#"{"bomFormat": "CycloneDX", "components": []}"#;
+    let go = |text: &str| with_files(&s, &[("a.cdx.json", text, true)])["names_outside"].clone();
+    assert_eq!(go(ONE), true);
+    assert_eq!(go(none), false);
+    assert_eq!(go("{"), false);
 }

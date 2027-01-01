@@ -501,19 +501,23 @@ fn listed_sum(sums: &str, file: &str) -> Result<Option<String>, String> {
     Ok(found)
 }
 
-/// Whether the bytes are the ones the release's lists name. A file that no
-/// list names is accepted: the release makes no statement about it then.
-fn check_sum(bytes: &[u8], file: &str, lists: &[String]) -> Result<(), String> {
+/// Whether a list of the release names the file; an error if the bytes are not
+/// the named ones. A file that no list names is accepted, and the page says so.
+fn check_sum(bytes: &[u8], file: &str, lists: &[String]) -> Result<bool, String> {
     let actual: String = Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
+    let mut listed = false;
     for list in lists {
-        if listed_sum(list, file)?.is_some_and(|sum| sum != actual) {
-            return Err("its checksum is not the one the release gives".into());
+        if let Some(sum) = listed_sum(list, file)? {
+            if sum != actual {
+                return Err("its checksum is not the one the release gives".into());
+            }
+            listed = true;
         }
     }
-    Ok(())
+    Ok(listed)
 }
 
 /// At most `MAX_REPORT_BYTES` of `from`; more is an error.
@@ -598,14 +602,19 @@ pub fn release_files(root: &Path, wanted: &[Wanted]) -> ReleaseFiles {
             // A copy of an earlier run is used only if it still passes.
             let kept = fs::read(&path)
                 .ok()
-                .filter(|b| check_sum(b, file, &lists).is_ok());
-            if kept.is_none() {
-                let bytes = get(&format!("{at}/{file}"), "*/*", None)?;
-                check_sum(&bytes, file, &lists)?;
-                fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-            }
+                .and_then(|b| check_sum(&b, file, &lists).ok());
+            let listed = match kept {
+                Some(listed) => listed,
+                None => {
+                    let bytes = get(&format!("{at}/{file}"), "*/*", None)?;
+                    let listed = check_sum(&bytes, file, &lists)?;
+                    fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+                    listed
+                }
+            };
             Ok(ReleaseFile {
                 path,
+                listed,
                 commit: commit.clone(),
             })
         };
@@ -1011,10 +1020,14 @@ mod tests {
             format!("{sum}  ./a.json\n"),
             format!("{sum} *a.json"),
             format!("{other}  ./xa.json\n{}  a.json", sum.to_uppercase()),
-            format!("{other}  ./other.json\n"),
         ] {
-            assert_eq!(check(&[line]), Ok(()));
+            assert_eq!(check(std::slice::from_ref(&line)), Ok(true));
+            // One list that names it is enough.
+            assert_eq!(check(&[line, String::new()]), Ok(true));
         }
+        // No list names it: accepted, but known as not listed.
+        assert_eq!(check(&[format!("{other}  ./other.json\n")]), Ok(false));
+        assert_eq!(check(&[]), Ok(false));
         assert!(check(&[format!("{other}  ./a.json")]).is_err());
         // Every list counts, and one list must not say two things.
         assert!(check(&[format!("{sum}  a.json"), format!("{other}  a.json")]).is_err());

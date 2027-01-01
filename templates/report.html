@@ -90,7 +90,8 @@
       {% if d.packages | length > 3 %}<details class="lv__do"><summary>{{ d.packages | length }} parts lists (SBOM)</summary>{{ <parts_lists list={d.packages} /> }}</details>
       {% elif d.packages %}{{ <parts_lists list={d.packages} /> }}
       {% else %}<p class="rp__no">Outside packages (SBOM): not in a report.</p>{% endif %}
-      {% if d.build or d.packages %}<p>Stated by the project in a file of its release. This site didn't check it against the build.</p>{% endif %}
+      {% if d.build or d.packages %}<p>Stated by the project in a file of its release. This site didn't check it against the build.{% if d.names_outside %} Outside means from another project, other pulseengine projects included.{% endif %}</p>{% endif %}
+      {% if d.unlisted %}<p class="rp__no">{{ d.unlisted }}</p>{% endif %}
       <p class="rp__no">Developed with (AI model, agent, checks that ran): not in a report.</p>
     </section>
 
