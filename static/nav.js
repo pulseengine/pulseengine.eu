@@ -47,3 +47,21 @@
     if (!e.matches) close();
   });
 })();
+
+// The small menu under Qualification. CSS opens it for a mouse, the button for a
+// finger or the keyboard. In the collapsed menu its links are
+// always listed and the button is hidden.
+(function () {
+  const btn = document.getElementById('nav-qual-btn');
+  const group = btn && btn.closest('.nav-group');
+  if (!group) return;
+  const set = on => {
+    group.classList.toggle('is-open', on);
+    btn.setAttribute('aria-expanded', String(on));
+  };
+  btn.addEventListener('click', () => set(!group.classList.contains('is-open')));
+  document.addEventListener('click', e => { if (!group.contains(e.target)) set(false); });
+  group.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && group.classList.contains('is-open')) { set(false); btn.focus(); }
+  });
+})();
