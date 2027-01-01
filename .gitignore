@@ -52,3 +52,4 @@ static/reports/*
 !static/reports/index.json
 content/reports/*
 !content/reports/_index.md
+tools/fetch-reports/files/

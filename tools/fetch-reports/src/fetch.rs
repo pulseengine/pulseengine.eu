@@ -1,14 +1,15 @@
 //! Downloads the report archives named in `reports.toml` from GitHub releases
 //! into `static/reports/`, and reads the release lists the pages need.
 
-use crate::pages::{Fetched, PageConfig, ReleaseInfo, Releases};
+use crate::pages::{Fetched, PageConfig, ReleaseFile, ReleaseFiles, ReleaseInfo, Releases, Wanted};
 use flate2::read::GzDecoder;
 use glob_match::glob_match;
 use semver::Version;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Component, Path};
 use tar::Archive;
 
@@ -440,6 +441,165 @@ fn download_and_extract(
     Ok(())
 }
 
+// ── single files on a release ───────────────────────────────────────────
+
+/// The text of the named files in an archive that `validate_tarball` accepts.
+/// Nothing is unpacked to disk. Names are without a leading `./`.
+pub fn read_members(path: &Path, names: &[&str]) -> Result<BTreeMap<String, String>, String> {
+    validate_tarball(path)?;
+    let file = fs::File::open(path).map_err(|e| format!("failed to open tarball: {e}"))?;
+    let mut archive = Archive::new(GzDecoder::new(file));
+    let mut out = BTreeMap::new();
+    for entry in archive
+        .entries()
+        .map_err(|e| format!("failed to read tarball entries: {e}"))?
+    {
+        let mut entry = entry.map_err(|e| format!("failed to read tarball entry: {e}"))?;
+        let name = entry
+            .path()
+            .map_err(|e| format!("invalid path in tarball: {e}"))?
+            .to_string_lossy()
+            .trim_start_matches("./")
+            .to_string();
+        if !entry.header().entry_type().is_file() || !names.contains(&name.as_str()) {
+            continue;
+        }
+        if entry.size() > MAX_REPORT_BYTES {
+            return Err(format!("{name} in it is too large"));
+        }
+        let mut text = String::new();
+        entry
+            .read_to_string(&mut text)
+            .map_err(|_| format!("{name} in it is not text"))?;
+        if out.insert(name.clone(), text).is_some() {
+            return Err(format!("{name} is in it twice"));
+        }
+    }
+    Ok(out)
+}
+
+/// The checksum a list in the form of `sha256sum` gives for `file`. Two
+/// different ones are an error.
+fn listed_sum(sums: &str, file: &str) -> Result<Option<String>, String> {
+    let mut found: Option<String> = None;
+    for line in sums.lines() {
+        let Some((sum, name)) = line.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let name = name.trim().trim_start_matches('*').trim_start_matches("./");
+        if name != file {
+            continue;
+        }
+        let sum = sum.to_ascii_lowercase();
+        if found.as_ref().is_some_and(|f| *f != sum) {
+            return Err("the release gives two checksums for it".into());
+        }
+        found = Some(sum);
+    }
+    Ok(found)
+}
+
+/// Whether the bytes are the ones the release's lists name. A file that no
+/// list names is accepted: the release makes no statement about it then.
+fn check_sum(bytes: &[u8], file: &str, lists: &[String]) -> Result<(), String> {
+    let actual: String = Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    for list in lists {
+        if listed_sum(list, file)?.is_some_and(|sum| sum != actual) {
+            return Err("its checksum is not the one the release gives".into());
+        }
+    }
+    Ok(())
+}
+
+/// At most `MAX_REPORT_BYTES` of `from`; more is an error.
+fn read_limited(from: impl Read) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    from.take(MAX_REPORT_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("the download broke off: {e}"))?;
+    if bytes.len() as u64 > MAX_REPORT_BYTES {
+        return Err("it is too large".into());
+    }
+    Ok(bytes)
+}
+
+/// Downloads the files the pages want into `tools/fetch-reports/files/`, which
+/// is not published, and checks them against the release's checksums.
+pub fn release_files(root: &Path, wanted: &[Wanted]) -> ReleaseFiles {
+    let agent = ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
+            .http_status_as_error(true)
+            .build(),
+    );
+    let get = |url: &str, accept: &str, token: Option<&String>| -> Result<Vec<u8>, String> {
+        let mut req = agent
+            .get(url)
+            .header("User-Agent", "fetch-reports/0.1.0")
+            .header("Accept", accept);
+        if let Some(t) = token {
+            req = req.header("Authorization", &format!("Bearer {t}"));
+        }
+        let mut response = req
+            .call()
+            .map_err(|e| format!("the download failed: {e}"))?;
+        read_limited(response.body_mut().as_reader())
+    };
+    let token = std::env::var("GITHUB_TOKEN").ok();
+    let one = |w: &Wanted| -> Result<ReleaseFile, String> {
+        if !w.repo.starts_with("pulseengine/") {
+            return Err("it is not on one of our releases".into());
+        }
+        let at = format!("https://github.com/{}/releases/download/{}", w.repo, w.tag);
+        let mut lists = Vec::new();
+        for name in &w.sums {
+            let list = get(&format!("{at}/{name}"), "*/*", None)
+                .ok()
+                .and_then(|b| String::from_utf8(b).ok())
+                .ok_or("the release's checksums could not be read")?;
+            lists.push(list);
+        }
+        let dir = root
+            .join("tools/fetch-reports/files")
+            .join(&w.repo)
+            .join(&w.tag);
+        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let path = dir.join(&w.file);
+        // A copy of an earlier run is used only if it still passes.
+        let kept = fs::read(&path)
+            .ok()
+            .filter(|b| check_sum(b, &w.file, &lists).is_ok());
+        if kept.is_none() {
+            let bytes = get(&format!("{at}/{}", w.file), "*/*", None)?;
+            check_sum(&bytes, &w.file, &lists)?;
+            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        let commit = get(
+            &format!("https://api.github.com/repos/{}/commits/{}", w.repo, w.tag),
+            "application/vnd.github.sha",
+            token.as_ref(),
+        )
+        .ok()
+        .and_then(|b| String::from_utf8(b).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()));
+        Ok(ReleaseFile { path, commit })
+    };
+    wanted
+        .iter()
+        .map(|w| {
+            let got = one(w);
+            match &got {
+                Ok(_) => println!("[{} {}] {}: read", w.repo, w.tag, w.file),
+                Err(e) => eprintln!("[{} {}] {}: {e}", w.repo, w.tag, w.file),
+            }
+            ((w.repo.clone(), w.tag.clone(), w.file.clone()), got)
+        })
+        .collect()
+}
+
 // ── config.js generation ────────────────────────────────────────────────
 
 fn write_config_js(
@@ -803,5 +963,43 @@ mod tests {
         std::os::unix::fs::symlink(dir.join("outside.txt"), dir.join("from/a.txt")).unwrap();
         assert!(copy_dir_recursive(&dir.join("from"), &dir.join("to")).is_err());
         assert!(!dir.join("to/a.txt").exists());
+    }
+
+    #[test]
+    fn a_checksum_that_differs_is_refused() {
+        // sha256 of "abc"
+        let sum = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        let other = "0".repeat(64);
+        let check = |lists: &[String]| check_sum(b"abc", "a.json", lists);
+        for line in [
+            format!("{sum}  ./a.json\n"),
+            format!("{sum} *a.json"),
+            format!("{other}  ./xa.json\n{}  a.json", sum.to_uppercase()),
+            format!("{other}  ./other.json\n"),
+        ] {
+            assert_eq!(check(&[line]), Ok(()));
+        }
+        assert!(check(&[format!("{other}  ./a.json")]).is_err());
+        // Every list counts, and one list must not say two things.
+        assert!(check(&[format!("{sum}  a.json"), format!("{other}  a.json")]).is_err());
+        assert!(check(&[format!("{sum}  a.json\n{other}  a.json")]).is_err());
+        assert!(check(&[format!("{other}  a.json\n{sum}  a.json")]).is_err());
+    }
+
+    #[test]
+    fn a_file_over_the_limit_is_refused() {
+        assert!(read_limited(io::repeat(0).take(MAX_REPORT_BYTES + 1)).is_err());
+        assert_eq!(read_limited(&b"abc"[..]).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn members_come_only_from_an_accepted_archive() {
+        let a = archive("member", EntryType::Regular, "b.txt", "");
+        let got = read_members(&a, &["b.txt", "sub/index.html", "none"]).unwrap();
+        assert_eq!(got.keys().collect::<Vec<_>>(), ["b.txt", "sub/index.html"]);
+        let a = archive("member-link", EntryType::Symlink, "b.txt", "/etc/hosts");
+        assert!(read_members(&a, &["sub/index.html"]).is_err());
+        let a = archive("member-twice", EntryType::Regular, "sub/index.html", "");
+        assert!(read_members(&a, &["sub/index.html"]).is_err());
     }
 }

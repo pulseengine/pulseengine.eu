@@ -37,8 +37,10 @@
     </section>
 
     <section class="rp__part"><h2 id="what-was-tested">4. What was tested</h2>
-      {% if d.tests %}<p>{{ d.tests.runs }} test run{{ d.tests.runs | pluralize }} recorded: <b>{{ d.tests.passed }}</b> passed, <b>{{ d.tests.failed }}</b> failed.</p>
+      {% if d.tests and d.tests.passed + d.tests.failed > 0 %}<p>Test run{% if d.tests.date %} of {{ d.tests.date | date(format="%-d %B %Y") }}{% endif %}: <b>{{ d.tests.passed }}</b> passed, <b>{{ d.tests.failed }}</b> failed, <b>{{ d.tests.skipped }}</b> skipped{% if d.tests.not_run %}, <b>{{ d.tests.not_run }}</b> not run{% endif %}. Tests that were left out of the run may be missing from this list.</p>
+      {% elif d.tests %}<p class="rp__no">The published test results contain no test that ran{% if d.tests.skipped %} ({{ d.tests.skipped }} skipped){% endif %}. That is not a pass.</p>
       {% else %}<p class="rp__no">Results of the test runs: {{ c.tests.main }}{% if c.tests.state == "release" %}, not shown yet. <a href="{{ c.tests.href }}">Open the release</a>{% else %}.{% endif %}</p>{% endif %}
+      {% if d.recorded %}<p class="rp__no">The report also lists {{ d.recorded.runs }} test run{{ d.recorded.runs | pluralize }}{% if d.recorded.newest %}, the newest of {{ d.recorded.newest | date(format="%-d %B %Y") }}{% endif %}, with {{ d.recorded.passed }} passed and {{ d.recorded.failed }} failed. It does not say which version was tested, so it isn't counted as a result of this one.</p>{% endif %}
       {% if d.tested %}<p>Checks in the plan. Being in the plan does not say that a check was run:</p>{{ <report_numbers list={d.tested} /> }}{% endif %}
       {% if d.branches and d.branches.kind == "decisions" %}
       <p>Branch coverage: <b>{{ d.branches.full }} of {{ d.branches.total }}</b> decisions are reported as full. This was measured on {{ d.branches.programs }} test program{{ d.branches.programs | pluralize }}, not on {{ d.tool }} itself.</p>
@@ -54,6 +56,9 @@
 
     <section class="rp__part"><h2 id="what-can-go-wrong">6. What can go wrong</h2>
       <p>Known problems{% if d.layers %} in layer {{ d.layers[0] }}{% endif %}: {% if d.known.href %}<a href="{{ d.known.href }}">{{ d.known.main }}</a>{% else %}{{ d.known.main }}{% endif %}{% if d.known.sub %} ({{ d.known.sub | join(sep=", ") }}){% endif %}.</p>
+      {% for f in d.faults %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>{% endfor %}
+      {% if d.errata %}<p class="rp__warn">In our errata: {% for e in d.errata %}<a href="{{ get_url(path='@/errata.md') }}#{{ e | lower }}">{{ e }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+      <p>The <a href="{{ d.release_url }}" rel="noopener">release page</a> can name more.</p>
       {% if d.wrong %}<p>What the project itself has thought of:</p>{{ <report_numbers list={d.wrong} /> }}
       {% else %}<p class="rp__no">The project's own list of hazards: not in a report.</p>{% endif %}
     </section>
@@ -75,11 +80,12 @@
 
     <section class="rp__part"><h2 id="original-files">8. Original files</h2>
       <ul class="rp__files">
-      {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% elif c.requirements.main == "report can't be read" or c.branches.main == "report can't be read" %}<li class="rp__no">The report on this release can't be read.</li>{% else %}<li class="rp__no">No report was published with this version.</li>{% endif %}
-      {% for f in d.files %}<li><a href="{{ f.url }}" rel="noopener">{{ f.name }}</a> <span class="rp__sub">{{ f.what }}</span></li>{% endfor %}
+      {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% elif c.requirements.main == "report can't be read" or c.branches.main == "report can't be read" %}<li class="rp__no">The report on this release can't be read.</li>{% elif not d.read %}<li class="rp__no">No report was published with this version.</li>{% endif %}
+      {% for f in d.files %}<li><a href="{{ f.url }}" rel="noopener">{{ f.name }}</a> <span class="rp__sub">{{ f.what }}{% if f.name in d.read %}, read for this page{% endif %}</span></li>{% endfor %}
       <li><a href="{{ d.release_url }}" rel="noopener">The release on GitHub</a></li>
       <li><a href="{{ get_url(path='reports/' ~ d.tool ~ '/' ~ d.release ~ '/report.json') }}">The data of this page</a></li>
       </ul>
+      {% if d.note %}<p>{{ d.note }}</p>{% endif %}
       {% if d.other %}<details class="lv__do"><summary>Other entries in the report</summary>{{ <report_numbers list={d.other} /> }}</details>{% endif %}
     </section>
     </div>

@@ -105,45 +105,54 @@ repo = "pulseengine/scry"
 name = "wohl"
 repo = "pulseengine/wohl"
 
-# Files on a release that hold evidence this site does not read yet. The page
-# says "on the release, not shown yet" only for a release that has the file.
-# `column` is the overview column it belongs to; without one, the file is only
-# linked on the tool's page.
+# Files on a release that hold evidence of their own. They are looked for on the
+# release of every tool version that is shown, and used only if they match the
+# release's checksums and name that version or its commit. rivet's HTML names
+# neither; the page says so.
+#   column  the overview column they fill; without one, the file is only linked
+#   reader  how they are read (tools/fetch-reports/src/release_file.rs). Without
+#           one the page says "on the release, not shown yet".
 [[on_release]]
 repo = "pulseengine/rivet"
 file = "rivet-{tag}-test-evidence.tar.gz"
 what = "test evidence"
 column = "tests"
+reader = "test-evidence"
 
 [[on_release]]
 repo = "pulseengine/spar"
 file = "spar-{tag}-test-evidence.tar.gz"
 what = "test evidence"
 column = "tests"
+reader = "test-evidence"
 
 [[on_release]]
 repo = "pulseengine/witness"
 file = "witness-{tag}-verification.junit.xml"
 what = "test results"
 column = "tests"
+reader = "junit"
 
 [[on_release]]
 repo = "pulseengine/varve"
 file = "varve-{version}-traceability-html.tar.gz"
 what = "requirements and trace"
 column = "requirements"
+reader = "rivet-html"
 
 [[on_release]]
 repo = "pulseengine/kiln"
 file = "rivet-snapshot-{tag}.json"
 what = "requirements and trace, as numbers"
 column = "requirements"
+reader = "rivet-snapshot"
 
 [[on_release]]
 repo = "pulseengine/relay"
 file = "rivet-snapshot-{tag}.json"
 what = "requirements and trace, as numbers"
 column = "requirements"
+reader = "rivet-snapshot"
 
 [[on_release]]
 repo = "pulseengine/scry"

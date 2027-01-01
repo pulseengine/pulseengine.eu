@@ -1,0 +1,25 @@
+# Publicly known faults of our tools that /reports/ has to name.
+#
+# tools/fetch-reports counts them in the "Known problems" column, and the
+# report pages and the note about branch coverage take their words from here.
+# An entry needs a public source that names the affected versions: a version
+# counts as affected only if its own release page, an issue or an advisory says
+# so. What a varve layer lists itself stays on /layers/ and is not repeated.
+#
+#   id      shown as the link's text
+#   tool    repository name
+#   from,to first and last affected version
+#   line    one line; it follows the tool's name and the versions
+#   detail  optional: what more a reader needs to know
+#   url     the public source
+
+# Every release page from v0.6.1 to v0.46.4 names the fault and this issue
+# (looked at on 1 January 2027).
+[[fault]]
+id = "witness#358"
+tool = "witness"
+from = "0.6.1"
+to = "0.46.4"
+line = "can report a decision as fully covered or a condition as \"proved\" when it isn't, from v0.10.0 on also in decisions that feed a branch."
+detail = "We ran 11 of these versions; the others are inferred. Don't use a \"full\" or \"proved\" result on these pages as evidence without checking it another way."
+url = "https://github.com/pulseengine/witness/issues/358"

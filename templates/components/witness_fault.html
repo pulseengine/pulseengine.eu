@@ -1,6 +1,7 @@
 {% component witness_fault() %}
-{# What witness's branch coverage can't say, and its known fault. On /reports/
-   and on every report page with such numbers, worded once. #}
+{# What witness's branch coverage can't say, and its known faults from
+   data/known-faults.toml. On /reports/ and on every report page with such
+   numbers. #}
 <p>witness shows which branches of a module the tests took, measured on an instrumented copy of the compiled WebAssembly. It can't tell whether every condition in the source was shown; that has to be measured in the compiler, before it merges conditions. The reports themselves still use the older words &ldquo;MC/DC&rdquo;, &ldquo;full&rdquo; and &ldquo;proved&rdquo;.</p>
-<p class="rp__warn"><strong>Known fault:</strong> witness v0.6.1 to v0.46.4 can report a decision as fully covered or a condition as "proved" when it isn't, from v0.10.0 on also in decisions that feed a branch. We ran 11 of these versions; the others are inferred. Don't use a "full" or "proved" result on these pages as evidence without checking it another way (<a href="https://github.com/pulseengine/witness/issues/358">witness#358</a>).</p>
-{% endcomponent %}
+{% for f in load_data(path="data/known-faults.toml").fault %}{% if f.tool == "witness" %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>
+{% endif %}{% endfor %}{% endcomponent %}

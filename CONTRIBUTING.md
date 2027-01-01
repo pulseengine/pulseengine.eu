@@ -210,6 +210,7 @@ component nobody uses, and one the guide invents fails the build.
 | `report_table(rows, all, columns, first, caption)` | Tools against the fixed columns; for `templates/reports.html` | `{{ <report_table rows={o.products} all={o.rows} columns={o.columns} first="Product" caption="..." /> }}` |
 | `report_cell(c, label)` | One cell of that table, in the words of `tools/fetch-reports`; `static/reports.js` builds the same one | `{{ <report_cell c={c} label="Tests" /> }}` |
 | `report_numbers(list)` | Counts with what they count; for `templates/report.html` | `{{ <report_numbers list={d.should} /> }}` |
+| `known_fault(f)` | One entry of `data/known-faults.toml`, in full | `{{ <known_fault f={f} /> }}` |
 | `witness_fault` | What witness's branch coverage can't say, and its known fault; wherever such numbers are shown | `{{ <witness_fault /> }}` |
 | `extref(target, text)` | A link into another repo's docs, resolved against the pinned release inventory (`data/docs-pins.toml`); shows the tag. Never write a bare `extref://` markdown link: `docs-pins check` fails it | `{{< extref target="extref://loom/how-to/optimize#run" />}}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
@@ -258,9 +259,15 @@ a `report.json` per tool and version, and a page file without text of its own in
 the overview shows its table only if it was made from the same `layers.json` that
 `/layers/` shows.
 
-What a report does not say is shown as "not in a report", never as 0. Which products are
-listed outside the layers, which files on a release are named but not read yet, and the
-sentence on what a tool is are in `reports.toml`.
+What a report does not say is shown as "not in a report", never as 0. Some evidence is a
+file of its own on a release: test results, or rivet's numbers as JSON. `reports.toml` names
+these files and how they are read, the products that are listed outside the layers, and the
+sentence on what each tool is. A file is used only if it matches the release's checksums and
+belongs to that version.
+
+The "Known problems" column joins three lists: the layer's own (shown on `/layers/`), the
+errata, and `data/known-faults.toml`. An entry there needs a public source that names the
+affected versions. Where no list has anything, the cell says "nothing listed", never "none".
 
 To see the pages locally (downloads several GB):
 

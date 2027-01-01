@@ -1,7 +1,9 @@
 //! The pages from a small planted site: what a missing field, a wrong version,
 //! a broken archive, a report with errors and HTML in foreign text do to them.
 
-use fetch_reports::pages::{Fetched, PageConfig, ReleaseInfo, Releases, build};
+use fetch_reports::pages::{
+    Fetched, PageConfig, ReleaseFile, ReleaseFiles, ReleaseInfo, Releases, build, wanted,
+};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,14 +23,57 @@ repo = "o/kiln"
 file = "rivet-snapshot-{tag}.json"
 what = "numbers"
 column = "requirements"
+reader = "rivet-snapshot"
+[[on_release]]
+repo = "o/sigil"
+file = "new-{version}.bin"
+what = "something new"
+column = "proofs"
+[[on_release]]
+repo = "o/loom"
+file = "loom-{tag}.junit.xml"
+what = "test results"
+column = "tests"
+reader = "junit"
+[[on_release]]
+repo = "o/synth"
+file = "synth-{tag}-test-evidence.tar.gz"
+what = "test evidence"
+column = "tests"
+reader = "test-evidence"
+[[on_release]]
+repo = "o/rivet"
+file = "rivet-{version}-html.tar.gz"
+what = "requirements and trace"
+column = "requirements"
+reader = "rivet-html"
+"#;
+
+const FAULTS: &str = r#"
+[[fault]]
+id = "loom#1"
+tool = "loom"
+from = "2.0.0"
+to = "3.0.0"
+line = "can be wrong <b>"
+detail = "More."
+url = "https://example.org/1"
+[[fault]]
+id = "synth#9"
+tool = "synth"
+from = "0.1.0"
+to = "1.9.9"
+line = "x"
+url = "https://example.org/9"
 "#;
 
 fn site(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&dir);
-    for d in ["static/reports", "content/reports"] {
+    for d in ["static/reports", "content/reports", "data"] {
         fs::create_dir_all(dir.join(d)).unwrap();
     }
+    fs::write(dir.join("data/known-faults.toml"), FAULTS).unwrap();
     let tool = |name: &str, repo: &str, v: &str| json!({"name": name, "version": v, "repo": format!("o/{repo}"), "release": format!("v{v}")});
     let status = json!({"state": "problems", "covered": true, "unmatched": 0,
         "tools": {"kiln": {"count": 2, "worst": "high", "rank": 2, "first": 3}}});
@@ -93,8 +138,12 @@ fn releases(list: &[(&str, &str, &[&str])]) -> Releases {
 }
 
 fn run(site: &Path, fetched: &[Fetched], releases: &Releases) -> Value {
+    run_with(site, fetched, releases, &ReleaseFiles::new())
+}
+
+fn run_with(site: &Path, fetched: &[Fetched], releases: &Releases, files: &ReleaseFiles) -> Value {
     let config: PageConfig = toml::from_str(CONFIG).unwrap();
-    build(site, &config, fetched, releases).unwrap();
+    build(site, &config, fetched, releases, files).unwrap();
     serde_json::from_str(&fs::read_to_string(site.join("static/reports/overview.json")).unwrap())
         .unwrap()
 }
@@ -221,13 +270,17 @@ fn on_the_release_only_when_the_file_is_there() {
     let o = run(
         &s,
         &[],
-        &releases(&[
-            ("kiln", "v1.0.0", &["rivet-snapshot-v1.0.0.json"]),
-            ("kiln", "v0.9.0", &["other.json"]),
-        ]),
+        &releases(&[("sigil", "v1.0.0", &["new-1.0.0.bin"])]),
     );
-    assert_eq!(cell(&o, "kiln/1.0.0", 0)["state"], "release");
-    assert_eq!(cell(&o, "kiln/0.9.0", 0)["state"], "none");
+    assert_eq!(cell(&o, "sigil/1.0.0", 3)["state"], "release");
+    assert_eq!(o["some_not_read"], true);
+    let o = run(
+        &s,
+        &[],
+        &releases(&[("sigil", "v1.0.0", &["new-0.9.0.bin"])]),
+    );
+    assert_eq!(cell(&o, "sigil/1.0.0", 3)["state"], "none");
+    assert_eq!(o["some_not_read"], false);
 }
 
 #[test]
@@ -269,9 +322,16 @@ fn known_problems_never_become_an_all_clear() {
         known("2", "kiln/1.0.0")["href"],
         "/layers/#problem/pulseengine/3"
     );
-    assert_eq!(known("2", "loom/3.0.0")["main"], "none listed");
-    assert_eq!(known("1", "kiln/0.9.0")["main"], "not covered yet");
-    assert_eq!(known("0", "kiln/0.8.0")["main"], "not covered yet");
+    // In neither list: never an all-clear, and it says whose list it was.
+    let none = known("2", "rivet/1.0.0");
+    assert_eq!(
+        (&none["main"], &none["state"]),
+        (&json!("nothing listed"), &json!("none"))
+    );
+    assert_eq!(none["sub"][0], "by the layer");
+    assert_eq!(known("1", "kiln/0.9.0")["main"], "nothing listed");
+    assert_eq!(known("1", "kiln/0.9.0")["sub"][0], "layer not covered yet");
+    assert_eq!(known("0", "kiln/0.8.0")["sub"][0], "layer not covered yet");
 }
 
 #[test]
@@ -292,7 +352,8 @@ fn products_show_their_newest_release() {
         .collect();
     assert_eq!(ids, ["wohl/0.7.0", "relay/1.10.0"]);
     assert_eq!(o["products"][0]["known"]["href"], "/errata/#wohl-1");
-    assert_eq!(o["products"][1]["known"]["main"], "no list");
+    assert_eq!(o["products"][1]["known"]["main"], "nothing listed");
+    assert_eq!(o["products"][1]["known"]["sub"][0], "not in a layer");
     // A release list that could not be read is said, not guessed.
     let o = run(&s, &[], &Releases::new());
     assert_eq!(o["unread_products"], json!(["wohl", "relay"]));
@@ -344,4 +405,439 @@ fn a_refused_archive_is_named_everywhere() {
     p.unreadable = vec!["3.0.0".parse().unwrap()];
     let o = run(&s, &[p], &Releases::new());
     assert_eq!(o["archive"][0]["name"], "loom");
+}
+
+fn page_data(s: &Path, id: &str) -> Value {
+    let f = s.join(format!("static/reports/{id}/report.json"));
+    serde_json::from_str(&fs::read_to_string(f).unwrap()).unwrap()
+}
+
+#[test]
+fn a_public_fault_is_not_hidden_by_the_layers_list() {
+    let s = site("faults");
+    let o = run(&s, &[], &Releases::new());
+    let known = |layer: &str, id: &str| -> Value {
+        let rows = o["layers"][layer].as_array().unwrap();
+        rows.iter().find(|r| r["id"] == id).unwrap()["known"].clone()
+    };
+    let k = known("2", "loom/3.0.0");
+    assert_eq!(k["main"], "1 known");
+    assert_eq!(k["sub"][0], "not in the layer's list");
+    assert_eq!(k["href"], "/reports/loom/3.0.0/#what-can-go-wrong");
+    let d = page_data(&s, "loom/3.0.0");
+    assert_eq!(d["faults"][0]["id"], "loom#1");
+    assert_eq!(d["known"]["main"], "1 known");
+    // Only the versions the source names.
+    assert_eq!(known("2", "synth/2.0.0")["main"], "nothing listed");
+    assert_eq!(known("1", "synth/1.0.0")["main"], "1 known");
+    assert!(
+        page_data(&s, "synth/2.0.0")["faults"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    // A version from before the fault is not affected.
+    let path = s.join("data/known-faults.toml");
+    fs::write(
+        &path,
+        FAULTS
+            .replace("2.0.0", "3.0.0")
+            .replace("\"3.0.0\"", "\"3.0.1\""),
+    )
+    .unwrap();
+    let o = run(&s, &[], &Releases::new());
+    let rows = o["layers"]["2"].as_array().unwrap();
+    let k = &rows.iter().find(|r| r["id"] == "loom/3.0.0").unwrap()["known"];
+    assert_eq!(k["main"], "nothing listed");
+    fs::write(&path, FAULTS).unwrap();
+    // An entry in the errata counts for a tool in a layer too.
+    let e = s.join("content/errata.md");
+    let text = fs::read_to_string(&e).unwrap();
+    fs::write(
+        &e,
+        text.replace("\"wohl\"", "\"rivet\"")
+            .replace("0.7.0", "1.0.0"),
+    )
+    .unwrap();
+    let o = run(&s, &[], &Releases::new());
+    let rows = o["layers"]["2"].as_array().unwrap();
+    let k = &rows.iter().find(|r| r["id"] == "rivet/1.0.0").unwrap()["known"];
+    assert_eq!(k["main"], "1 known");
+    assert_eq!(page_data(&s, "rivet/1.0.0")["errata"], json!(["WOHL-1"]));
+    // Both lists have something: both are said.
+    let more = FAULTS
+        .replace("tool = \"loom\"", "tool = \"kiln\"")
+        .replace("2.0.0", "0.1.0");
+    fs::write(s.join("data/known-faults.toml"), more).unwrap();
+    let o = run(&s, &[], &Releases::new());
+    let rows = o["layers"]["2"].as_array().unwrap();
+    let k = &rows.iter().find(|r| r["id"] == "kiln/1.0.0").unwrap()["known"];
+    assert_eq!(k["main"], "2 listed");
+    assert_eq!(k["sub"][1], "1 more known");
+}
+
+#[test]
+fn a_fault_list_that_cannot_be_read_stops_the_build() {
+    let s = site("faults-broken");
+    let config: PageConfig = toml::from_str(CONFIG).unwrap();
+    let go = || build(&s, &config, &[], &Releases::new(), &ReleaseFiles::new());
+    for bad in [
+        FAULTS.replace("to = \"3.0.0\"", "to = \"three\""),
+        FAULTS.replace("from = \"2.0.0\"", "from = \"4.0.0\""),
+        FAULTS.replace("https://example.org/1", "see chat"),
+        FAULTS.replace("tool = \"loom\"", "tol = \"loom\""),
+    ] {
+        fs::write(s.join("data/known-faults.toml"), bad).unwrap();
+        assert!(go().is_err());
+    }
+    fs::remove_file(s.join("data/known-faults.toml")).unwrap();
+    assert!(go().is_err());
+}
+
+#[test]
+fn the_fault_list_of_this_site_is_readable() {
+    let real = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/known-faults.toml");
+    let s = site("faults-real");
+    fs::copy(real, s.join("data/known-faults.toml")).unwrap();
+    run(&s, &[], &Releases::new());
+}
+
+// ── files read from a release ───────────────────────────────────────────
+
+/// Puts `bytes` on the planted release and hands it to the build.
+fn with_file(s: &Path, repo: &str, tag: &str, file: &str, bytes: &[u8]) -> Value {
+    let path = s.join(file);
+    fs::write(&path, bytes).unwrap();
+    let got = ReleaseFile {
+        path,
+        commit: Some("58c9adcaabd2821dc96ca77c2d05e69dc65657f6".into()),
+    };
+    let files = ReleaseFiles::from([((format!("o/{repo}"), tag.into(), file.into()), Ok(got))]);
+    run_with(s, &[], &releases(&[(repo, tag, &[file])]), &files)
+}
+
+fn junit(name: &str, attrs: &str, cases: &str) -> String {
+    format!(
+        "<?xml version='1.0'?>\n<testsuite name=\"{name}\" timestamp=\"2026-12-09T19:58:56Z\" {attrs}>{cases}</testsuite>"
+    )
+}
+
+const CASES: &str = r#"<testcase name="a->b"/><testcase name="c"><system-out><![CDATA[1 > 0 <testcase/>]]></system-out></testcase>
+<testcase name="d"><failure message="x > y">no</failure></testcase><testcase name="e"><error/></testcase>
+<testcase name="f"><skipped/></testcase><testcase name="g" status="notrun"/>"#;
+
+#[test]
+fn passed_failed_skipped_and_not_run_are_kept_apart() {
+    let s = site("junit");
+    let go = |xml: &str| {
+        with_file(
+            &s,
+            "loom",
+            "v3.0.0",
+            "loom-v3.0.0.junit.xml",
+            xml.as_bytes(),
+        )
+    };
+    let o = go(&junit(
+        "loom-v3.0.0",
+        "tests=\"6\" failures=\"1\" errors=\"1\" skipped=\"1\"",
+        CASES,
+    ));
+    let c = cell(&o, "loom/3.0.0", 2);
+    assert_eq!(c["main"], "2 failed");
+    assert_eq!(c["sub"], json!(["2 passed", "1 skipped", "1 not run"]));
+    let t = &page_data(&s, "loom/3.0.0")["tests"];
+    assert_eq!(
+        t,
+        &json!({"passed": 2, "failed": 2, "skipped": 1, "not_run": 1, "date": "2026-12-09"})
+    );
+    let o = go(&junit(
+        "loom-v3.0.0",
+        "tests=\"1\" failures=\"0\" skipped=\"0\"",
+        "<testcase name='x' />",
+    ));
+    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 passed");
+    assert_eq!(cell(&o, "loom/3.0.0", 2)["sub"], json!(["0 failed"]));
+    // A case that says both failed and skipped has failed.
+    let o = go(&junit(
+        "loom-v3.0.0",
+        "tests=\"1\" failures=\"1\" skipped=\"0\"",
+        "<testcase name='x'><failure/><skipped/></testcase>",
+    ));
+    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 failed");
+}
+
+#[test]
+fn a_run_without_tests_is_not_a_pass() {
+    let s = site("junit-empty");
+    let go = |xml: &str| {
+        with_file(
+            &s,
+            "loom",
+            "v3.0.0",
+            "loom-v3.0.0.junit.xml",
+            xml.as_bytes(),
+        )
+    };
+    for (attrs, cases) in [
+        ("tests=\"0\" failures=\"0\"", ""),
+        (
+            "tests=\"1\" skipped=\"1\"",
+            "<testcase name='x'><skipped/></testcase>",
+        ),
+    ] {
+        let o = go(&junit("loom-v3.0.0", attrs, cases));
+        let c = cell(&o, "loom/3.0.0", 2);
+        assert_eq!(
+            (&c["state"], &c["main"]),
+            (&json!("none"), &json!("no test ran"))
+        );
+    }
+}
+
+#[test]
+fn test_results_that_do_not_fit_are_not_used() {
+    let s = site("junit-bad");
+    let one = "<testcase name='x'/>";
+    for (why, xml) in [
+        ("another version", junit("loom-v2.9.0", "tests=\"1\"", one)),
+        ("no version", junit("loom", "tests=\"1\"", one)),
+        (
+            "fewer than it says",
+            junit("loom-v3.0.0", "tests=\"2\"", one),
+        ),
+        (
+            "a failure it does not list",
+            junit("loom-v3.0.0", "tests=\"1\" failures=\"1\"", one),
+        ),
+        ("no total", junit("loom-v3.0.0", "", one)),
+        (
+            "a word this reader doesn't know",
+            junit("loom-v3.0.0", "tests=\"1\"", "<testcase><odd/></testcase>"),
+        ),
+        (
+            "cut off",
+            junit("loom-v3.0.0", "tests=\"1\"", one).replace("</testsuite>", ""),
+        ),
+        ("not XML", "hello".into()),
+    ] {
+        let o = with_file(
+            &s,
+            "loom",
+            "v3.0.0",
+            "loom-v3.0.0.junit.xml",
+            xml.as_bytes(),
+        );
+        assert_eq!(
+            cell(&o, "loom/3.0.0", 2)["main"],
+            "report can't be read",
+            "{why}"
+        );
+        let d = page_data(&s, "loom/3.0.0");
+        assert!(d["tests"].is_null(), "{why}");
+        assert!(
+            d["unread"][0].as_str().unwrap().contains("junit.xml"),
+            "{why}"
+        );
+    }
+}
+
+fn tar_gz(files: &[(&str, &str)]) -> Vec<u8> {
+    let gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut tar = tar::Builder::new(gz);
+    for (name, text) in files {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(text.len() as u64);
+        h.set_mode(0o644);
+        h.set_entry_type(tar::EntryType::Regular);
+        tar.append_data(&mut h, name, text.as_bytes()).unwrap();
+    }
+    tar.into_inner().unwrap().finish().unwrap()
+}
+
+#[test]
+fn test_evidence_counts_only_for_the_tag_it_names() {
+    let s = site("evidence");
+    let xml = "<testsuites tests=\"2\" failures=\"0\" timestamp=\"2026-12-23T10:06:10Z\"><testsuite name=\"q\" tests=\"2\"><testcase name=\"a\"/><testcase name=\"b\"/></testsuite></testsuites>";
+    let go = |files: &[(&str, &str)]| {
+        let o = with_file(
+            &s,
+            "synth",
+            "v2.0.0",
+            "synth-v2.0.0-test-evidence.tar.gz",
+            &tar_gz(files),
+        );
+        cell(&o, "synth/2.0.0", 2)["main"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let junit = ("test-evidence/test-results/junit.xml", xml);
+    let meta = |t| ("test-evidence/metadata.json", t);
+    assert_eq!(go(&[meta("{\"tag\": \"v2.0.0\"}"), junit]), "2 passed");
+    assert_eq!(
+        go(&[meta("{\"tag\": \"v1.9.0\"}"), junit]),
+        "report can't be read"
+    );
+    assert_eq!(go(&[junit]), "report can't be read");
+    assert_eq!(go(&[meta("{\"tag\": \"v2.0.0\"}")]), "report can't be read");
+}
+
+fn snapshot() -> Value {
+    json!({"schema_version": 2, "git_commit": "58c9adc", "git_dirty": true,
+        "stats": {"total": 9, "by_type": {"requirement": 5, "verification": 4}},
+        "coverage": {"overall": 57.596, "rules": [{"covered": 400, "total": 800}, {"covered": 89, "total": 49}]},
+        "diagnostics": {"errors": 1, "warnings": 1, "infos": 1, "items": [
+            {"severity": "error", "artifact_id": "A", "rule": "r", "message": "bad <b>"},
+            {"severity": "warning", "artifact_id": "B", "rule": "r", "message": "m"},
+            {"severity": "info", "artifact_id": "C", "rule": "r", "message": "m"}]}})
+}
+
+#[test]
+fn a_snapshot_fills_the_row_of_its_commit() {
+    let s = site("snapshot");
+    let go = |v: &Value| {
+        let o = with_file(
+            &s,
+            "kiln",
+            "v1.0.0",
+            "rivet-snapshot-v1.0.0.json",
+            v.to_string().as_bytes(),
+        );
+        (
+            cell(&o, "kiln/1.0.0", 0).clone(),
+            page_data(&s, "kiln/1.0.0"),
+        )
+    };
+    let mut good = snapshot();
+    good["coverage"]["rules"] =
+        json!([{"covered": 400, "total": 800}, {"covered": 89, "total": 89}]);
+    good["coverage"]["overall"] = json!(55.005);
+    let (c, d) = go(&good);
+    assert_eq!(c["main"], "5");
+    assert_eq!(c["sub"], json!(["trace 55.0%", "report lists 1 error"]));
+    assert_eq!(d["tested"][0]["n"], 4);
+    assert_eq!(d["validation"]["error_list"][0]["text"], "bad <b>");
+    assert!(d["tests"].is_null());
+    // A rule with more covered than there are, or a sum that isn't the total
+    // the file gives: no trace, and the page says so.
+    let (c, d) = go(&snapshot());
+    assert_eq!(c["sub"], json!(["report lists 1 error"]));
+    assert!(d["trace"].is_null() && !d["unread"].as_array().unwrap().is_empty());
+    let mut v = good.clone();
+    v["coverage"]["overall"] = json!(70.0);
+    assert!(go(&v).1["trace"].is_null());
+    // Counts that contradict each other.
+    let mut v = good.clone();
+    v["stats"]["total"] = json!(10);
+    assert_eq!(go(&v).0["main"], "report can't be read");
+    let mut v = good.clone();
+    v["diagnostics"]["errors"] = json!(0);
+    let (c, d) = go(&v);
+    assert!(d["validation"].is_null() && c["sub"] == json!(["trace 55.0%"]));
+    // Another commit, no commit, an unknown format, half a file.
+    for (k, x) in [
+        ("git_commit", json!("1111111")),
+        ("git_commit", json!("58")),
+        ("schema_version", json!(3)),
+    ] {
+        let mut v = good.clone();
+        v[k] = x;
+        assert_eq!(go(&v).0["main"], "report can't be read", "{k}");
+    }
+    let o = with_file(
+        &s,
+        "kiln",
+        "v1.0.0",
+        "rivet-snapshot-v1.0.0.json",
+        b"{\"stats\": ",
+    );
+    assert_eq!(cell(&o, "kiln/1.0.0", 0)["main"], "report can't be read");
+}
+
+#[test]
+fn a_rivet_report_is_read_from_the_archive_on_the_release() {
+    let s = site("html");
+    let go = |files: &[(&str, &str)]| {
+        let o = with_file(
+            &s,
+            "rivet",
+            "v1.0.0",
+            "rivet-1.0.0-html.tar.gz",
+            &tar_gz(files),
+        );
+        cell(&o, "rivet/1.0.0", 0).clone()
+    };
+    assert_eq!(go(&[("./index.html", PAGE)])["main"], "7");
+    let note = page_data(&s, "rivet/1.0.0")["note"].clone();
+    assert!(note.as_str().unwrap().contains("names no version"));
+    assert_eq!(
+        go(&[("./other.html", PAGE)])["main"],
+        "report can't be read"
+    );
+    assert_eq!(
+        go(&[("./index.html", "<p>x</p>")])["main"],
+        "not in a report"
+    );
+}
+
+#[test]
+fn a_file_that_could_not_be_fetched_is_said() {
+    let s = site("unfetched");
+    let f = "rivet-snapshot-v1.0.0.json";
+    let files = ReleaseFiles::from([(
+        ("o/kiln".into(), "v1.0.0".into(), f.into()),
+        Err("its checksum is not the one the release gives".into()),
+    )]);
+    let o = run_with(&s, &[], &releases(&[("kiln", "v1.0.0", &[f])]), &files);
+    assert_eq!(cell(&o, "kiln/1.0.0", 0)["main"], "report can't be read");
+    assert_eq!(cell(&o, "kiln/1.0.0", 2)["main"], "not in a report");
+    assert!(
+        page_data(&s, "kiln/1.0.0")["unread"][0]
+            .as_str()
+            .unwrap()
+            .contains("checksum")
+    );
+}
+
+#[test]
+fn a_recorded_run_without_a_version_is_not_this_versions_result() {
+    let s = site("old-run");
+    let card = "<h3>Test Results</h3><b>100%</b><p>1 runs</p><p>10 passed</p><p>0 failed</p>View all test runs";
+    report(&s, "synth", "2.0.0", &format!("{PAGE}{card}"));
+    let r = s.join("static/reports/synth/2.0.0/compliance/results");
+    fs::create_dir_all(&r).unwrap();
+    fs::write(r.join("index.html"), "<table><tr><th>Run ID</th><th>Timestamp</th></tr><tr><td>run-001</td><td>2026-03-08T00:00:00Z</td></tr></table>").unwrap();
+    let o = run(&s, &[project("synth", &["2.0.0"])], &Releases::new());
+    let c = cell(&o, "synth/2.0.0", 2);
+    assert_eq!(
+        (&c["state"], &c["main"]),
+        (&json!("none"), &json!("not in a report"))
+    );
+    assert_eq!(c["sub"][0], "1 run, version not named");
+    let d = page_data(&s, "synth/2.0.0");
+    assert_eq!(
+        d["recorded"],
+        json!({"runs": 1, "passed": 10, "failed": 0, "newest": "2026-03-08"})
+    );
+}
+
+#[test]
+fn only_files_of_versions_that_are_shown_are_wanted() {
+    let s = site("wanted");
+    let config: PageConfig = toml::from_str(CONFIG).unwrap();
+    let r = releases(&[
+        (
+            "kiln",
+            "v1.0.0",
+            &["rivet-snapshot-v1.0.0.json", "SHA256SUMS.txt"],
+        ),
+        ("kiln", "v0.1.0", &["rivet-snapshot-v0.1.0.json"]),
+        ("kiln", "v0.9.0", &["other.json"]),
+        ("sigil", "v1.0.0", &["new-1.0.0.bin"]),
+    ]);
+    let w = wanted(&s, &config, &r).unwrap();
+    let names: Vec<&str> = w.iter().map(|w| w.file.as_str()).collect();
+    assert_eq!(names, ["rivet-snapshot-v1.0.0.json"]);
+    assert_eq!(w[0].sums, ["SHA256SUMS.txt"]);
 }

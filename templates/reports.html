@@ -50,9 +50,12 @@
     <h3 class="rp__h3" id="how-to-read">How to read it</h3>
     <ul class="rp__read">
       <li><b>Not in a report</b> means that we found nothing about it in a published report. It does not mean that all is well.</li>
-      <li><b>On the release, not shown yet</b> means that the file is on the tool's release page, but this site does not read it yet.</li>
+      {% if o and o.some_not_read %}<li><b>On the release, not shown yet</b> means that the file is on the tool's release page, but this site does not read it yet.</li>{% endif %}
+      <li><b>Report can't be read</b> means that there is a file, but it is damaged, contradicts itself or belongs to another version, so none of its numbers are shown.</li>
       <li><b>Trace</b> is the share of the links a project asks for, for example from a requirement to a test, that are there. Each project has its own set of rules, so these numbers can't be compared between projects.</li>
       <li><b>Requirements</b>, parts and checks are counted as the project entered them. The count says nothing about their quality.</li>
+      <li><b>Tests</b> are the results the project published with this version. They say nothing about what was not tested.</li>
+      <li><b>Nothing listed</b> under known problems means that neither the layer nor this page lists one. It does not mean that there is none. A tool's release page can name more: each report links it.</li>
       <li>Everything here is work in progress.</li>
     </ul>
 

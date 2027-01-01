@@ -11,7 +11,8 @@ fn main() {
     let Some((config, fetched, releases)) = fetch::run(&root) else {
         return;
     };
-    match pages::build(&root, &config, &fetched, &releases) {
+    let files = pages::wanted(&root, &config, &releases).map(|w| fetch::release_files(&root, &w));
+    match files.and_then(|files| pages::build(&root, &config, &fetched, &releases, &files)) {
         Ok(n) => println!("Wrote the overview and {n} report pages"),
         Err(e) => {
             eprintln!("Error: {e}");

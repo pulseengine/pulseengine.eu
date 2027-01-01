@@ -3,7 +3,8 @@
 //! Inputs: `static/layers.json` (which tool version is in which layer, and
 //! which known problems are listed for it), the extracted archives under
 //! `static/reports/`, the release lists from GitHub, `reports.toml`, and the
-//! entries of `content/errata.md` for products that are in no layer.
+//! entries of `content/errata.md` for products that are in no layer, and the
+//! publicly known faults in `data/known-faults.toml`.
 //!
 //! Outputs, all generated in the deploy and never committed:
 //!   static/reports/overview.json            the overview's rows
@@ -15,12 +16,13 @@
 //! static/reports.js only place it, so the two cannot word it differently.
 
 use crate::facts::{self, Branches, Facts, clean};
+use crate::release_file::{self, Reader};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const REALM: &str = "pulseengine";
 
@@ -36,7 +38,7 @@ pub struct PageConfig {
     /// Products that are in no layer.
     #[serde(default, rename = "product")]
     pub products: Vec<Product>,
-    /// Files on a release that hold evidence this site does not read yet.
+    /// Files on a release that hold evidence of their own.
     #[serde(default)]
     pub on_release: Vec<OnRelease>,
 }
@@ -59,9 +61,12 @@ pub struct OnRelease {
     /// File name on the release, `{tag}` and `{version}` filled in.
     pub file: String,
     pub what: String,
-    /// The overview column it would fill, when that is known.
+    /// The overview column it fills, when that is known.
     #[serde(default)]
     pub column: Option<String>,
+    /// How to read it. Without one the page only says that the file is there.
+    #[serde(default)]
+    pub reader: Option<Reader>,
 }
 
 /// One release as GitHub lists it.
@@ -76,6 +81,26 @@ pub struct ReleaseInfo {
 /// Repository → its releases. A repository whose list could not be read in
 /// full is absent, so nothing is concluded from a part of it.
 pub type Releases = BTreeMap<String, Vec<ReleaseInfo>>;
+
+/// A file on a release whose content is to be read.
+#[derive(Debug, Clone)]
+pub struct Wanted {
+    pub repo: String,
+    pub tag: String,
+    pub file: String,
+    /// The release's lists of checksums.
+    pub sums: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReleaseFile {
+    pub path: PathBuf,
+    /// The commit the release's tag stands on, when it could be looked up.
+    pub commit: Option<String>,
+}
+
+/// (repository, tag, file name) → the file, or why there is none.
+pub type ReleaseFiles = BTreeMap<(String, String, String), Result<ReleaseFile, String>>;
 
 /// A project whose reports were fetched.
 #[derive(Debug, Clone)]
@@ -222,6 +247,7 @@ const TYPES: &[(&str, Part, &str, bool)] = &[
         true,
     ),
     ("sys-verification", Part::Tested, "system checks", true),
+    ("verification", Part::Tested, "checks", true),
     (
         "cybersecurity-verification",
         Part::Tested,
@@ -325,11 +351,26 @@ fn cells(
                     })
                 }
                 "tests" => f.tests.as_ref().map(|r| {
-                    let mut sub = vec![plural(r.runs, "run", "runs")];
-                    if r.failed > 0 {
-                        sub.insert(0, format!("{} failed", r.failed));
+                    let (passed, failed) = (
+                        format!("{} passed", r.passed),
+                        format!("{} failed", r.failed),
+                    );
+                    let mut c = if !r.ran() {
+                        Cell {
+                            main: "no test ran".into(),
+                            ..Cell::none()
+                        }
+                    } else if r.failed > 0 {
+                        Cell::has(failed, vec![passed])
+                    } else {
+                        Cell::has(passed, vec![failed])
+                    };
+                    for (n, what) in [(r.skipped, "skipped"), (r.not_run, "not run")] {
+                        if n > 0 {
+                            c.sub.push(format!("{n} {what}"));
+                        }
                     }
-                    Cell::has(format!("{} passed", r.passed), sub)
+                    c
                 }),
                 "branches" => f.branches.as_ref().map(|b| match b {
                     Branches::Decisions {
@@ -375,6 +416,10 @@ fn cells(
             }
             let mut none = Cell::none();
             if *column == "tests" {
+                if let Some(r) = &f.recorded {
+                    let runs = plural(r.runs, "run", "runs");
+                    none.sub.push(format!("{runs}, version not named"));
+                }
                 let n = counted(f, Part::Tested);
                 if n > 0 {
                     none.sub.push(format!("{n} in the plan"));
@@ -433,11 +478,93 @@ fn problems(layer: &Value, tag: &str, newest: bool, parts: &BTreeSet<String>) ->
             "not certain",
             vec![format!("{unmatched} listed without a clear tool")],
         ),
-        Some("problems" | "none_listed") if s["covered"] == true => {
-            cell("has", "none listed", vec!["by the layer".into()])
+        Some("problems" | "none_listed") if s["covered"] == true => nothing_listed(BY_LAYER),
+        Some("problems" | "not_covered") => nothing_listed("layer not covered yet"),
+        _ => nothing_listed("the layer has no list"),
+    }
+}
+
+const BY_LAYER: &str = "by the layer";
+
+/// Never "no problems": nobody has looked at everything.
+fn nothing_listed(whose: &str) -> Cell {
+    Cell {
+        main: "nothing listed".into(),
+        sub: vec![whose.into()],
+        ..Cell::none()
+    }
+}
+
+// ── publicly known faults ───────────────────────────────────────────────
+
+/// One entry of `data/known-faults.toml`; the fields are explained there.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fault {
+    id: String,
+    tool: String,
+    from: Version,
+    to: Version,
+    line: String,
+    #[serde(default)]
+    detail: String,
+    url: String,
+}
+
+/// The list is this site's own, so a mistake in it stops the build.
+fn read_faults(root: &Path) -> Result<Vec<Fault>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct List {
+        #[serde(default)]
+        fault: Vec<Fault>,
+    }
+    let path = root.join("data/known-faults.toml");
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let list: List = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    for f in &list.fault {
+        if f.from > f.to {
+            return Err(format!(
+                "{}: {} ends before it starts",
+                path.display(),
+                f.id
+            ));
         }
-        Some("problems" | "not_covered") => cell("none", "not covered yet", vec![]),
-        _ => cell("none", "no list", vec![]),
+        if !f.url.starts_with("https://") {
+            return Err(format!("{}: {} has no public source", path.display(), f.id));
+        }
+    }
+    Ok(list.fault)
+}
+
+/// The faults whose source names this version.
+fn faults_of<'a>(list: &'a [Fault], t: &Tool) -> Vec<&'a Fault> {
+    let Ok(v) = Version::parse(&t.release) else {
+        return Vec::new();
+    };
+    list.iter()
+        .filter(|f| f.tool == t.key && f.from <= v && v <= f.to)
+        .collect()
+}
+
+/// Adds `n` publicly known faults to what the layer or the errata list.
+fn with_faults(mut listed: Cell, n: usize, t: &Tool) -> Cell {
+    if n == 0 {
+        return listed;
+    }
+    if listed.state == "has" {
+        listed.sub.push(format!("{n} more known"));
+        return listed;
+    }
+    let whose = match listed.sub.first().map(String::as_str) {
+        Some(BY_LAYER) => "not in the layer's list".into(),
+        _ => listed.sub.concat(),
+    };
+    Cell {
+        state: "has",
+        main: format!("{n} known"),
+        sub: vec![whose],
+        href: Some(format!("{}#what-can-go-wrong", t.page())),
     }
 }
 
@@ -544,6 +671,36 @@ struct Reports<'a> {
     fetched: &'a [Fetched],
     releases: &'a Releases,
     config: &'a PageConfig,
+    files: &'a ReleaseFiles,
+}
+
+/// The files of this tool version that `reports.toml` names and its release
+/// really has.
+fn on_release<'a>(
+    config: &'a PageConfig,
+    t: &Tool,
+    release: Option<&ReleaseInfo>,
+) -> Vec<(&'a OnRelease, String)> {
+    let Some(release) = release else {
+        return Vec::new();
+    };
+    config
+        .on_release
+        .iter()
+        .filter(|o| o.repo == t.repo)
+        .map(|o| {
+            let file = o
+                .file
+                .replace("{tag}", &t.tag)
+                .replace("{version}", &t.release);
+            (o, file)
+        })
+        .filter(|(_, file)| release.files.contains(file))
+        .collect()
+}
+
+fn release_of<'a>(releases: &'a Releases, t: &Tool) -> Option<&'a ReleaseInfo> {
+    releases.get(&t.repo)?.iter().find(|r| r.tag == t.tag)
 }
 
 struct Report {
@@ -552,6 +709,8 @@ struct Report {
     original: Option<String>,
     cells: Vec<Cell>,
     files: Vec<(String, String)>,
+    /// The release files whose numbers are on the page.
+    read: Vec<String>,
     release: Option<ReleaseInfo>,
 }
 
@@ -574,13 +733,13 @@ impl Reports<'_> {
         let project = self.fetched.iter().find(|p| p.repo == t.repo);
         let wanted = Version::parse(&t.release).ok();
         let (mut facts, mut original, mut older) = (Facts::default(), None, None);
-        let mut unreadable = None;
+        let mut unreadable = Vec::new();
         if let (Some(p), Some(v)) = (project, &wanted) {
             let column = if p.mcdc { "branches" } else { "requirements" };
             let have = self.versions(p);
             if p.unreadable.contains(v) {
                 facts = facts::unreadable();
-                unreadable = Some(column);
+                unreadable.push(column);
             } else if have.contains(&v) {
                 let dir = self
                     .root
@@ -600,35 +759,39 @@ impl Reports<'_> {
                     .map(|h| (column, h, self.url(p, h)));
             }
         }
-        let release = self
-            .releases
-            .get(&t.repo)
-            .and_then(|l| l.iter().find(|r| r.tag == t.tag))
-            .cloned();
-        let has = |name: &str| {
-            release
-                .as_ref()
-                .is_some_and(|r| r.files.iter().any(|f| f == name))
-        };
-        let on_release: Vec<(&OnRelease, String)> = self
-            .config
-            .on_release
-            .iter()
-            .filter(|o| o.repo == t.repo)
-            .map(|o| {
-                (
-                    o,
-                    o.file
-                        .replace("{tag}", &t.tag)
-                        .replace("{version}", &t.release),
-                )
-            })
-            .filter(|(_, file)| has(file))
-            .collect();
-        let mut cells = cells(t, &facts, older, &on_release);
+        let release = release_of(self.releases, t).cloned();
+        let on_release = on_release(self.config, t, release.as_ref());
+        let mut read = Vec::new();
+        let mut not_read = Vec::new();
+        for (o, file) in &on_release {
+            let key = (t.repo.clone(), t.tag.clone(), file.clone());
+            let (Some(reader), Some(got)) = (o.reader, self.files.get(&key)) else {
+                not_read.push((*o, file.clone()));
+                continue;
+            };
+            let more = got.clone().and_then(|f| {
+                release_file::read(reader, &f.path, &t.key, &t.tag, f.commit.as_deref())
+            });
+            match more {
+                Ok(more) => {
+                    facts.add(more);
+                    read.push(file.clone());
+                }
+                Err(why) => {
+                    facts
+                        .unread
+                        .push(format!("{file} on this release can't be used: {why}."));
+                    unreadable.extend(o.column.as_deref());
+                }
+            }
+        }
+        let mut cells = cells(t, &facts, older, &not_read);
         for (cell, (column, _)) in cells.iter_mut().zip(COLUMNS) {
-            if Some(column) == unreadable {
-                cell.main = "report can't be read".into();
+            if cell.state != "has" && unreadable.contains(&column) {
+                *cell = Cell {
+                    main: "report can't be read".into(),
+                    ..Cell::none()
+                };
             }
         }
         let mut files: Vec<(String, String)> = on_release
@@ -658,6 +821,7 @@ impl Reports<'_> {
             original,
             cells,
             files,
+            read,
             release,
         }
     }
@@ -671,7 +835,15 @@ fn say(entries: Vec<(u64, &'static str, bool)>) -> Value {
 }
 
 /// The data of one page. The headings and fixed sentences are in the template.
-fn page(t: &Tool, r: &Report, about: Option<&String>, layers: &[String], known: &Cell) -> Value {
+fn page(
+    t: &Tool,
+    r: &Report,
+    about: Option<&String>,
+    layers: &[String],
+    known: &Cell,
+    faults: &[&Fault],
+    errata: &[String],
+) -> Value {
     let f = &r.facts;
     let other: Vec<Value> = f
         .types
@@ -697,8 +869,8 @@ fn page(t: &Tool, r: &Report, about: Option<&String>, layers: &[String], known: 
         "tested": say(entries(f, Part::Tested)),
         "wrong": say(entries(f, Part::Wrong)),
         "other": other,
-        "trace": f.trace, "validation": f.validation, "tests": f.tests, "branches": f.branches,
-        "unread": f.unread, "missing": missing, "known": known,
+        "trace": f.trace, "validation": f.validation, "tests": f.tests, "recorded": f.recorded, "branches": f.branches,
+        "unread": f.unread, "missing": missing, "known": known, "faults": faults, "errata": errata, "note": f.note, "read": r.read,
         "original": r.original,
         "files": r.files.iter().map(|(what, name)| json!({
             "what": what, "name": name,
@@ -745,54 +917,57 @@ fn remove_old_pages(root: &Path) {
     let _ = fs::remove_file(root.join("static/reports/overview.json"));
 }
 
-/// Writes the overview and the pages; returns the number of pages.
-pub fn build(
-    root: &Path,
-    config: &PageConfig,
-    fetched: &[Fetched],
-    releases: &Releases,
-) -> Result<usize, String> {
-    remove_old_pages(root);
-    let reports = Reports {
-        root,
-        fetched,
-        releases,
-        config,
-    };
+/// Every tool version that gets a page, and where it is listed.
+struct Listing {
+    layers_read: Value,
+    /// Layer tags, newest first.
+    order: Vec<String>,
+    /// Row id → the tool, the layers it is in (newest first), and what is
+    /// known to be wrong with it as of the newest of them.
+    tools: BTreeMap<String, (Tool, Vec<String>, Cell)>,
+    by_layer: BTreeMap<String, Vec<Value>>,
+    products: Vec<Value>,
+    unread_products: Vec<String>,
+}
+
+fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &[Fault]) -> Listing {
     let layers: Value = fs::read_to_string(root.join("static/layers.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
     let realm = &layers["realms"][REALM];
-    let order: Vec<&str> = realm["order"]
+    let order: Vec<String> = realm["order"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|t| t.as_str())
         .filter(|t| plain(t) && realm["layers"][*t].is_object())
+        .map(String::from)
         .collect();
 
+    let front = read_errata(root);
     // Every tool version, the layers it is in (newest first), and what the
     // newest of them lists as known problems.
     let mut tools: BTreeMap<String, (Tool, Vec<String>, Cell)> = BTreeMap::new();
     let mut by_layer: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     for (i, tag) in order.iter().enumerate() {
-        let layer = &realm["layers"][*tag];
+        let layer = &realm["layers"][tag];
         let mut rows = Vec::new();
         for t in tools_of(layer) {
-            let known = problems(layer, tag, i == 0, &t.parts);
+            let here = Version::parse(&t.release).map(|v| errata(&front, &t.key, &v).len());
+            let n = faults_of(faults, &t).len() + here.unwrap_or(0);
+            let known = with_faults(problems(layer, tag, i == 0, &t.parts), n, &t);
             rows.push(json!({"id": t.id(), "known": known}));
             tools
                 .entry(t.id())
                 .or_insert_with(|| (t, Vec::new(), known))
                 .1
-                .push((*tag).into());
+                .push(tag.clone());
         }
-        by_layer.insert((*tag).into(), rows);
+        by_layer.insert(tag.clone(), rows);
     }
 
     // Products: the newest release, whether or not it has a report.
-    let front = read_errata(root);
     let mut products = Vec::new();
     let mut unread_products = Vec::new();
     for p in &config.products {
@@ -827,17 +1002,78 @@ pub fn build(
                 sub: vec!["in the errata".into()],
                 href: Some(format!("/errata/#{}", id.to_lowercase())),
             },
-            None => Cell {
-                state: "none",
-                main: "no list".into(),
-                sub: vec!["not in a layer".into()],
-                href: None,
-            },
+            None => nothing_listed("not in a layer"),
         };
+        let known = with_faults(known, faults_of(faults, &t).len(), &t);
         products.push(json!({"id": t.id(), "known": known}));
         tools.insert(t.id(), (t, Vec::new(), known));
     }
+    Listing {
+        layers_read: layers["generated_utc"].clone(),
+        order,
+        tools,
+        by_layer,
+        products,
+        unread_products,
+    }
+}
 
+/// The release files to fetch: those with a reader, of every version shown.
+pub fn wanted(
+    root: &Path,
+    config: &PageConfig,
+    releases: &Releases,
+) -> Result<Vec<Wanted>, String> {
+    let list = listing(root, config, releases, &read_faults(root)?);
+    let mut out = Vec::new();
+    for (t, _, _) in list.tools.values() {
+        let release = release_of(releases, t);
+        for (o, file) in on_release(config, t, release) {
+            if o.reader.is_none() {
+                continue;
+            }
+            out.push(Wanted {
+                repo: t.repo.clone(),
+                tag: t.tag.clone(),
+                file,
+                sums: ["SHA256SUMS.txt", "SHA256SUMS"]
+                    .into_iter()
+                    .filter(|s| release.is_some_and(|r| r.files.iter().any(|f| f == s)))
+                    .map(String::from)
+                    .collect(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// Writes the overview and the pages; returns the number of pages.
+pub fn build(
+    root: &Path,
+    config: &PageConfig,
+    fetched: &[Fetched],
+    releases: &Releases,
+    files: &ReleaseFiles,
+) -> Result<usize, String> {
+    remove_old_pages(root);
+    let faults = read_faults(root)?;
+    let reports = Reports {
+        root,
+        fetched,
+        releases,
+        config,
+        files,
+    };
+    let Listing {
+        layers_read,
+        order,
+        tools,
+        mut by_layer,
+        products,
+        unread_products,
+    } = listing(root, config, releases, &faults);
+
+    let front = read_errata(root);
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
     for (id, (t, in_layers, known)) in &tools {
         let r = reports.of(t);
@@ -847,7 +1083,17 @@ pub fn build(
         write_page(
             root,
             t,
-            &page(t, &r, config.about.get(&t.key), in_layers, known),
+            &page(
+                t,
+                &r,
+                config.about.get(&t.key),
+                in_layers,
+                known,
+                &faults_of(&faults, t),
+                &Version::parse(&t.release)
+                    .map(|v| errata(&front, &t.key, &v))
+                    .unwrap_or_default(),
+            ),
         )?;
         rows.insert(
             id.clone(),
@@ -883,11 +1129,15 @@ pub fn build(
         .filter(|p| p["versions"] != json!([]) || p["unreadable"] != json!([]))
         .collect();
 
+    let some_not_read = rows
+        .values()
+        .any(|r| r.cells.iter().any(|c| c.state == "release"));
     let columns: Vec<Value> = COLUMNS.iter().map(|c| json!(c.1)).collect();
     let overview = json!({
-        "layers_read": layers["generated_utc"], "realm": REALM, "columns": columns,
+        "layers_read": layers_read, "realm": REALM, "columns": columns,
         "order": order, "layers": by_layer, "products": products,
         "unread_products": unread_products, "rows": rows, "archive": archive,
+        "some_not_read": some_not_read,
     });
     let path = root.join("static/reports/overview.json");
     fs::create_dir_all(root.join("static/reports")).map_err(|e| e.to_string())?;

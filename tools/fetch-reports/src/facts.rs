@@ -29,13 +29,17 @@ pub struct Facts {
     pub types: Option<BTreeMap<String, u64>>,
     pub trace: Option<Trace>,
     pub validation: Option<Validation>,
-    pub tests: Option<TestRuns>,
+    pub tests: Option<TestRun>,
+    /// Test runs the report lists without naming the version that was tested.
+    pub recorded: Option<Recorded>,
     pub branches: Option<Branches>,
     /// The version the archive names, when that is not the release's version.
     /// Nothing else is filled then.
     pub other_version: Option<String>,
     /// What could not be read, in plain words.
     pub unread: Vec<String>,
+    /// What a reader should know about where the numbers come from.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -64,11 +68,49 @@ pub struct Message {
     pub text: String,
 }
 
+impl Facts {
+    /// Takes over what a file beside the report adds. A number the report
+    /// gives itself stays.
+    pub fn add(&mut self, more: Facts) {
+        self.types = self.types.take().or(more.types);
+        self.trace = self.trace.take().or(more.trace);
+        self.validation = self.validation.take().or(more.validation);
+        self.tests = self.tests.take().or(more.tests);
+        self.recorded = self.recorded.take().or(more.recorded);
+        self.note = self.note.take().or(more.note);
+        self.unread.extend(more.unread);
+    }
+}
+
+/// The test results of one version.
+#[derive(Debug, Default, Clone, Serialize, PartialEq)]
+pub struct TestRun {
+    pub passed: u64,
+    pub failed: u64,
+    pub skipped: u64,
+    pub not_run: u64,
+    pub date: Option<String>,
+}
+
+impl TestRun {
+    pub fn total(&self) -> u64 {
+        self.passed + self.failed + self.skipped + self.not_run
+    }
+    /// A file in which no test ran says nothing about the tool.
+    pub fn ran(&self) -> bool {
+        self.passed + self.failed > 0
+    }
+}
+
+/// Test runs listed in a rivet report. rivet copies them from release to
+/// release, and they name no version: rivet's own reports still listed a run
+/// of March 2026 in December.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct TestRuns {
+pub struct Recorded {
     pub runs: u64,
     pub passed: u64,
     pub failed: u64,
+    pub newest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -86,7 +128,7 @@ pub enum Branches {
 
 // ── text out of HTML ────────────────────────────────────────────────────
 
-fn decode_entities(s: &str) -> String {
+pub fn decode_entities(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(i) = rest.find('&') {
@@ -269,21 +311,31 @@ fn types_from_html(html: &str) -> Option<BTreeMap<String, u64>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// A share in percent with one decimal. `None` when nothing was counted.
+pub fn share(covered: u64, total: u64) -> Option<Trace> {
+    (total > 0 && covered <= total).then(|| Trace {
+        percent: format!("{:.1}", covered as f64 * 100.0 / total as f64),
+        covered: Some(covered),
+        total: Some(total),
+    })
+}
+
+/// The day of a timestamp such as `2026-12-09T19:58:56Z`.
+pub fn day(timestamp: &str) -> Option<String> {
+    let day = timestamp.get(..10)?;
+    let fits = day.char_indices().all(|(i, c)| match i {
+        4 | 7 => c == '-',
+        _ => c.is_ascii_digit(),
+    });
+    fits.then(|| day.to_string())
+}
+
 fn trace_from_html(html: &str) -> Option<Trace> {
     // One page per view: "1108 / 1547 coverage checks across 35 rules".
     if let Some(end) = html.find(" coverage checks across") {
         let line = html[..end].rsplit('>').next()?;
         let (covered, total) = line.split_once(" / ")?;
-        let (covered, total): (u64, u64) =
-            (covered.trim().parse().ok()?, total.trim().parse().ok()?);
-        if total == 0 || covered > total {
-            return None;
-        }
-        return Some(Trace {
-            percent: format!("{:.1}", covered as f64 * 100.0 / total as f64),
-            covered: Some(covered),
-            total: Some(total),
-        });
+        return share(covered.trim().parse().ok()?, total.trim().parse().ok()?);
     }
     // One long page: "Overall coverage: 88.7%". An export without rules
     // prints a percentage all the same, so a counted rule must be there.
@@ -315,7 +367,12 @@ fn rules_of(messages: &[Message], count: u64) -> Vec<(String, u64)> {
     out
 }
 
-fn validation(errors: u64, warnings: u64, mut e: Vec<Message>, mut w: Vec<Message>) -> Validation {
+pub fn validation(
+    errors: u64,
+    warnings: u64,
+    mut e: Vec<Message>,
+    mut w: Vec<Message>,
+) -> Validation {
     let warning_rules = rules_of(&w, warnings);
     e.truncate(MAX_ERRORS);
     w.truncate(MAX_WARNINGS);
@@ -393,15 +450,20 @@ fn validation_from_view(html: &str) -> Option<Validation> {
     Some(validation(errors, warnings, e, w))
 }
 
-fn tests_from_html(html: &str) -> Option<TestRuns> {
+fn recorded_from_html(html: &str, results: Option<String>) -> Option<Recorded> {
     let card = between(html, "<h3>Test Results</h3>", "View all test runs")?;
     let text = text_of(&card.replace("</", " </"));
-    let t = TestRuns {
+    let r = Recorded {
         runs: number_before(&text, "run")?,
         passed: number_before(&text, "passed")?,
         failed: number_before(&text, "failed")?,
+        newest: results.and_then(|page| {
+            let rows = first_table(&page)?;
+            let column = rows.first()?.iter().position(|h| h == "Timestamp")?;
+            rows.iter().filter_map(|r| day(r.get(column)?)).max()
+        }),
     };
-    (t.runs > 0).then_some(t)
+    (r.runs > 0).then_some(r)
 }
 
 fn semver_of(s: &str) -> Option<&str> {
@@ -465,15 +527,22 @@ pub fn rivet(dir: &Path, version: &str) -> Facts {
     if let Some(f) = another_version(dir, "README.md", version) {
         return f;
     }
+    let list = fs::symlink_metadata(dir.join("artifacts.yaml")).is_ok();
+    rivet_pages(&|name| read(dir, name), list)
+}
+
+/// A rivet report from its files. `list` says that `artifacts.yaml` is there,
+/// readable or not.
+pub fn rivet_pages(get: &dyn Fn(&str) -> Option<String>, list: bool) -> Facts {
     let mut f = Facts::default();
-    let Some(html) = read(dir, "index.html") else {
+    let Some(html) = get("index.html") else {
         f.unread
             .push("The report's first page could not be read.".into());
         return f;
     };
     let shown = types_from_html(&html);
-    f.types = if fs::symlink_metadata(dir.join("artifacts.yaml")).is_ok() {
-        let counted = read(dir, "artifacts.yaml").and_then(|y| types_from_yaml(&y));
+    f.types = if list {
+        let counted = get("artifacts.yaml").and_then(|y| types_from_yaml(&y));
         if counted.is_none() {
             f.unread
                 .push("The report's list of entries (artifacts.yaml) could not be read.".into());
@@ -491,8 +560,8 @@ pub fn rivet(dir: &Path, version: &str) -> Facts {
     };
     f.trace = trace_from_html(&html);
     f.validation = validation_from_section(&html)
-        .or_else(|| validation_from_view(&read(dir, "validate/index.html")?));
-    f.tests = tests_from_html(&html);
+        .or_else(|| validation_from_view(&get("validate/index.html")?));
+    f.recorded = recorded_from_html(&html, get("results/index.html"));
     f
 }
 
@@ -643,7 +712,7 @@ mod tests {
                 .is_none()
         );
         assert!(validation_from_section(&LONG.replace(">Errors</div>", ">Faults</div>")).is_none());
-        assert!(tests_from_html(LONG).is_none());
+        assert!(recorded_from_html(LONG, None).is_none());
     }
 
     #[test]
@@ -653,14 +722,15 @@ mod tests {
         let t = trace_from_html(over).unwrap();
         assert_eq!((t.percent.as_str(), t.covered), ("71.6", Some(1108)));
         assert_eq!(
-            tests_from_html(over).unwrap(),
-            TestRuns {
+            recorded_from_html(over, None).unwrap(),
+            Recorded {
                 runs: 1,
                 passed: 10,
-                failed: 0
+                failed: 0,
+                newest: None
             }
         );
-        assert!(tests_from_html(&over.replace("1 runs", "0 runs")).is_none());
+        assert!(recorded_from_html(&over.replace("1 runs", "0 runs"), None).is_none());
         let v = validation_from_view(
             r#"<div class="validation-bar fail">3 issues found &mdash; 1 errors, 1 warnings, 1 info</div>
 <table><thead><tr><th>Severity</th><th>Artifact</th><th>Rule</th><th>Message</th></tr></thead><tbody>
