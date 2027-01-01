@@ -125,13 +125,22 @@
         {# Five entries named after the home page's districts (site rework,
            track A); the logo is the way home. Every page kept its URL and
            lights up the entry it belongs to: How it works, the tools and the
-           docs under Factory; evidence, reports, layers and the timeline
-           under Qualification; the blog, tags and publications under
+           docs under Factory; evidence, layers, errata, reports and the
+           timeline under Qualification, which lists them in a small menu; the blog, tags and publications under
            Writing; Run it yourself under Start. data-area lets the home page
            mark the district being read. #}
         <a href="{{ get_url(path='@/products/_index.md') }}" data-area="prod"{% if current_path is starting_with(pat="/products") %} class="active" aria-current="page"{% endif %}>Products</a>
         <a href="{{ get_url(path='@/how-it-works.md') }}" data-area="fac"{% if current_path is starting_with(pat="/how-it-works") or current_path is starting_with(pat="/tools") or current_path is starting_with(pat="/docs") %} class="active"{% endif %}>Factory</a>
-        <a href="{{ get_url(path='@/evidence.md') }}" data-area="qual"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") %} class="active"{% endif %}>Qualification</a>
+        <div class="nav-group">
+          <a href="{{ get_url(path='@/evidence.md') }}" data-area="qual"{% if current_path is starting_with(pat="/evidence") or current_path is starting_with(pat="/reports") or current_path is starting_with(pat="/layers") or current_path is starting_with(pat="/timeline") or current_path is starting_with(pat="/errata") %} class="active"{% endif %}>Qualification</a>
+          <button type="button" class="nav-group__btn" id="nav-qual-btn" aria-expanded="false" aria-controls="nav-qual" aria-label="More under Qualification"></button>
+          <div class="nav-group__menu" id="nav-qual">
+            <a href="{{ get_url(path='@/layers/_index.md') }}"{% if current_path is starting_with(pat="/layers") %} aria-current="page"{% endif %}>Layers</a>
+            <a href="{{ get_url(path='@/errata.md') }}"{% if current_path is starting_with(pat="/errata") %} aria-current="page"{% endif %}>Errata</a>
+            <a href="{{ get_url(path='@/reports/_index.md') }}"{% if current_path is starting_with(pat="/reports") %} aria-current="page"{% endif %}>Reports</a>
+            <a href="{{ get_url(path='@/timeline.md') }}"{% if current_path is starting_with(pat="/timeline") %} aria-current="page"{% endif %}>Timeline</a>
+          </div>
+        </div>
         <a href="{{ get_url(path='@/writing.md') }}"{% if current_path is starting_with(pat="/writing") or current_path is starting_with(pat="/blog") or current_path is starting_with(pat="/publications") or current_path is starting_with(pat="/tags") %} class="active"{% endif %}>Writing</a>
         <a href="{{ get_url(path='@/adopt.md') }}" class="nav-start{% if current_path is starting_with(pat="/adopt") %} active{% endif %}"{% if current_path is starting_with(pat="/adopt") %} aria-current="page"{% endif %}>Start</a>
         </div>

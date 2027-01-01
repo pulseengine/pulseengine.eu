@@ -229,3 +229,73 @@ $nav-collapse: 860px;
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) { @include light-toggle; }
 }
+
+// The small menu under Qualification.
+.nav-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nav-group__btn {
+  background: none;
+  border: 0;
+  color: $text-dim;
+  cursor: pointer;
+  min-width: 28px;
+  min-height: 40px;
+  padding: 0;
+
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  &:hover { color: $text; }
+}
+
+.nav-group__menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: -0.75rem;
+  min-width: 10rem;
+  padding: 0.35rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: 8px;
+
+  .site-nav & a {
+    display: block;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 0;
+    border-radius: 6px;
+
+    &:hover, &[aria-current] { color: $text; background: color-mix(in srgb, #{$accent} 12%, transparent); }
+  }
+}
+
+.nav-group.is-open .nav-group__menu { display: block; }
+
+@media (hover: hover) {
+  .nav-group:hover .nav-group__menu { display: block; }
+}
+
+@media (max-width: $nav-collapse) {
+  .nav-group { display: block; }
+  .nav-group > a { display: block; }
+  .nav-group__btn { display: none; }
+
+  .nav-group__menu {
+    display: block;
+    position: static;
+    padding: 0 0 0.35rem 1rem;
+    border: 0;
+    background: none;
+  }
+}
