@@ -1,4 +1,5 @@
 // rivet: implements REQ-LAYERS-FETCH-PAGINATED
+// rivet: implements REQ-LAYERS-KNOWN-PROBLEMS
 //! Fetch every published varve layer's signed metadata from ghcr.io into
 //! static/layers.json. A port of scripts/fetch-layers.py: same output bytes,
 //! same stdout, same exit codes (tests/equivalence.rs holds it to that).
@@ -10,6 +11,15 @@
 //!
 //! The tag list is paginated: ghcr answers 100 tags per page and points at the
 //! next one with `Link: <...>; rel="next"`. Every page is followed.
+//!
+//! Known problems: a layer's state comes from its line's status document
+//! (tag `line-status-YYYY.MM`, or a baseline copy in a layer's own blobs;
+//! the highest counter is used, as varve does). A document without the field
+//! `known-problems` holds no list, which is not an empty one. See the Python
+//! script's docstring for the states.
+//!
+//! Checked here: every manifest and every blob hashes to the digest that
+//! names it. NOT checked here: the DSSE signatures.
 //!
 //! Exit: 0 wrote the file (or kept the committed one after a registry
 //! hiccup) · 1 a realm answered but held no usable layer · 2 cannot reach
@@ -37,6 +47,7 @@ const REALMS: [(&str, &str); 3] = [
 const MANIFEST_ACCEPT: &str = "application/vnd.oci.image.manifest.v1+json";
 const TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_PAGES: usize = 100;
+const SEVERITIES: [&str; 4] = ["critical", "high", "medium", "low"];
 
 /// How a step failed, in the Python script's terms. `Fetch` is what it
 /// catches (URLError, TimeoutError, KeyError): a registry hiccup that keeps
@@ -106,11 +117,16 @@ impl Registry {
         }
     }
 
-    fn get_json(&self, repo: &str, path: &str) -> R<Value> {
-        let url = format!("{}/v2/pulseengine/{repo}/{path}", self.base);
+    /// A blob's JSON, after its bytes hashed to the digest that names it.
+    fn blob(&self, repo: &str, digest: &str) -> R<Value> {
+        let url = format!("{}/v2/pulseengine/{repo}/blobs/{digest}", self.base);
         let auth = format!("Bearer {}", self.token(repo)?);
-        let (body, _) = self.get(&url, &[("Authorization", &auth)], &[])?;
-        parse(&body)
+        let (raw, _) = self.get(&url, &[("Authorization", &auth)], &[])?;
+        let computed = format!("sha256:{}", hex(&Sha256::digest(&raw)));
+        if computed != digest {
+            return Err(key_error(&format!("{repo}: blob {digest} hashes to {computed}")));
+        }
+        parse(&raw)
     }
 
     /// Every tag of the repository, following the registry's pagination.
@@ -153,8 +169,8 @@ impl Registry {
     }
 
     /// A DSSE envelope's payload is base64 of the JSON it signs.
-    fn dsse(&self, repo: &str, digest: &str) -> R<Value> {
-        let blob = self.get_json(repo, &format!("blobs/{digest}"))?;
+    fn signed(&self, repo: &str, digest: &str) -> R<Vec<u8>> {
+        let blob = self.blob(repo, digest)?;
         let payload = match blob.get("payload") {
             Some(Value::String(p)) => p.clone(),
             Some(_) => return Err(crash("payload is not a string")),
@@ -165,10 +181,13 @@ impl Registry {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
             .collect();
-        let bytes = base64::engine::general_purpose::STANDARD
+        base64::engine::general_purpose::STANDARD
             .decode(clean.as_bytes())
-            .map_err(|e| crash(format!("base64: {e}")))?;
-        parse(&bytes)
+            .map_err(|e| crash(format!("base64: {e}")))
+    }
+
+    fn dsse(&self, repo: &str, digest: &str) -> R<Value> {
+        parse(&self.signed(repo, digest)?)
     }
 }
 
@@ -315,10 +334,105 @@ fn is_layer_tag(t: &str) -> bool {
         && p.iter().all(|s| s.bytes().all(|c| c.is_ascii_digit()))
 }
 
-fn fetch_realm(reg: &Registry, repo: &str) -> R<Map<String, Value>> {
+/// The line of a `line-status-YYYY.MM` tag.
+fn status_tag_line(t: &str) -> Option<&str> {
+    let line = t.strip_prefix("line-status-")?;
+    let b = line.as_bytes();
+    let ok = b.len() == 7 && b[4] == b'.' && b.iter().enumerate().all(|(i, c)| i == 4 || c.is_ascii_digit());
+    ok.then_some(line)
+}
+
+fn line_of(tag: &str, layer: &Value) -> R<String> {
+    if truthy(layer.get("line")) {
+        return Ok(as_str(&layer["line"], "line")?.to_string());
+    }
+    Ok(tag.rsplit_once('.').map(|(a, _)| a.to_string()).unwrap_or_else(|| tag.to_string()))
+}
+
+/// The manifest's blobs by their `eu.pulseengine.varve.role` annotation.
+fn roles(manifest: &Value) -> R<HashMap<Option<String>, String>> {
+    let manifest = as_obj(manifest, "manifest")?;
+    let mut roles = HashMap::new();
+    for l in as_list(idx(manifest, "layers")?, "layers")? {
+        let l = as_obj(l, "layer")?;
+        let role = match l.get("annotations") {
+            Some(a) => as_obj(a, "annotations")?.get("eu.pulseengine.varve.role").cloned(),
+            None => None,
+        };
+        let role = match role {
+            None | Some(Value::Null) => None,
+            Some(Value::String(s)) => Some(s),
+            Some(_) => return Err(crash("role is not a string")),
+        };
+        roles.insert(role, as_str(idx(l, "digest")?, "digest")?.to_string());
+    }
+    Ok(roles)
+}
+
+/// A line's status document, and where it was read.
+struct StatusDoc {
+    counter: i64,
+    source: String,
+    digest: String,
+    doc: Map<String, Value>,
+}
+
+/// A line's newest status document, and its newest one with a list of problems,
+/// with withdrawn layers and with a support end: a deposit can make one
+/// without, and what is already published must not vanish with it.
+#[derive(Default)]
+struct LineDocs {
+    newest: Option<StatusDoc>,
+    listed: Option<StatusDoc>,
+    yanks: Option<StatusDoc>,
+    support: Option<StatusDoc>,
+}
+
+/// An empty list says "none listed"; a missing one says nothing.
+fn has_list(doc: &Map<String, Value>) -> bool {
+    doc.get("known-problems").is_some_and(Value::is_array)
+}
+
+/// Keep `doc` unless the line has one with a higher counter, in each of the
+/// places it belongs to. One for another line, or without a counter or
+/// an issue date, is not used.
+fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &Map<String, Value>) -> R<()> {
+    let counter = match (doc.get("line"), doc.get("counter").and_then(Value::as_i64), doc.get("issued-at")) {
+        (Some(Value::String(l)), Some(c), Some(Value::String(_))) if l == line => c,
+        _ => {
+            eprintln!("warning: {source}: not a usable status document for line {line}");
+            return Ok(());
+        }
+    };
+    let kept = docs.entry(line.to_string()).or_default();
+    let keep = |slot: &mut Option<StatusDoc>| {
+        if slot.as_ref().is_none_or(|d| counter >= d.counter) {
+            *slot = Some(StatusDoc { counter, source: source.clone(), digest: digest.to_string(), doc: doc.clone() });
+        }
+    };
+    keep(&mut kept.newest);
+    if has_list(doc) {
+        keep(&mut kept.listed);
+    }
+    match doc.get("yanked") {
+        None | Some(Value::Null) => {}
+        Some(Value::Object(_)) => keep(&mut kept.yanks),
+        Some(_) => return Err(key_error(&format!("{source}: yanked is not a map"))),
+    }
+    if doc.get("support-until").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) {
+        keep(&mut kept.support);
+    }
+    Ok(())
+}
+
+type Docs = HashMap<String, LineDocs>;
+
+fn fetch_realm(reg: &Registry, repo: &str) -> R<(Map<String, Value>, Docs)> {
+    let every = reg.tags(repo)?;
+    let mut docs = Docs::new();
     let mut tags = Vec::new();
-    for t in reg.tags(repo)? {
-        let s = as_str(&t, "tag")?;
+    for t in &every {
+        let s = as_str(t, "tag")?;
         if is_layer_tag(s) {
             tags.push(s.to_string());
         }
@@ -327,24 +441,10 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<Map<String, Value>> {
     let mut layers = Map::new();
     for tag in &tags {
         let (manifest, digest) = reg.manifest(repo, tag)?;
-        let manifest = as_obj(&manifest, "manifest")?;
-        let mut roles: HashMap<Option<String>, String> = HashMap::new();
-        for l in as_list(idx(manifest, "layers")?, "layers")? {
-            let l = as_obj(l, "layer")?;
-            let role = match l.get("annotations") {
-                Some(a) => as_obj(a, "annotations")?.get("eu.pulseengine.varve.role").cloned(),
-                None => None,
-            };
-            let role = match role {
-                None | Some(Value::Null) => None,
-                Some(Value::String(s)) => Some(s),
-                Some(_) => return Err(crash("role is not a string")),
-            };
-            let d = as_str(idx(l, "digest")?, "digest")?.to_string();
-            roles.insert(role, d);
-        }
+        let roles = roles(&manifest)?;
         let env_digest = roles.get(&Some("envelope".into())).ok_or_else(|| key_error("'envelope'"))?;
-        let env = reg.dsse(repo, env_digest)?;
+        let signed = reg.signed(repo, env_digest)?;
+        let env = parse(&signed)?;
         let status = match roles.get(&Some("line-status".into())) {
             Some(d) => reg.dsse(repo, d)?,
             None => json!({}),
@@ -398,6 +498,9 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<Map<String, Value>> {
         let mut l = Map::new();
         l.insert("layer".into(), ann.get("eu.pulseengine.varve.layer").cloned().unwrap_or(Value::String(tag.clone())));
         l.insert("digest".into(), Value::String(digest));
+        // What a composition names: the signed layer manifest itself, not the
+        // registry's wrapper around it.
+        l.insert("manifest_digest".into(), Value::String(format!("sha256:{}", hex(&Sha256::digest(&signed)))));
         l.insert("counter".into(), json!(py_int(ann.get("eu.pulseengine.varve.counter").unwrap_or(&json!(0)))?));
         l.insert("channel".into(), get_or_null(ann, "eu.pulseengine.varve.channel"));
         l.insert("line".into(), get_or_null(ann, "eu.pulseengine.varve.line"));
@@ -407,13 +510,32 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<Map<String, Value>> {
         l.insert("payloads".into(), json!(manifests.len()));
         l.insert("tools".into(), Value::Object(tools));
         l.insert("includes".into(), Value::Array(includes));
-        layers.insert(tag.clone(), Value::Object(l));
+        let l = Value::Object(l);
+        if let Some(d) = roles.get(&Some("line-status".into())) {
+            keep_newest(&mut docs, &line_of(tag, &l)?, format!("layer {tag}"), d, status)?;
+        }
+        layers.insert(tag.clone(), l);
+    }
+
+    // The line's own tag comes last, so it wins over a baseline copy with the
+    // same counter.
+    let lines = layers.iter().map(|(t, l)| line_of(t, l)).collect::<R<Vec<_>>>()?;
+    for tag in &every {
+        let tag = as_str(tag, "tag")?;
+        let Some(line) = status_tag_line(tag).filter(|l| lines.iter().any(|x| x == l)) else { continue };
+        let (manifest, _) = reg.manifest(repo, tag)?;
+        let roles = roles(&manifest)?;
+        let digest = roles.get(&Some("line-status".into())).ok_or_else(|| key_error("'line-status'"))?;
+        let doc = reg.dsse(repo, digest)?;
+        keep_newest(&mut docs, line, tag.to_string(), digest, as_obj(&doc, "line-status")?)?;
     }
     let mut realm = Map::new();
     realm.insert("registry".into(), Value::String(format!("oci://ghcr.io/pulseengine/{repo}")));
     realm.insert("order".into(), Value::Array(tags.iter().rev().map(|t| Value::String(t.clone())).collect()));
     realm.insert("layers".into(), Value::Object(layers));
-    Ok(realm)
+    // Filled by add_status; placed here to keep the key order of the script.
+    realm.insert("status".into(), json!({}));
+    Ok((realm, docs))
 }
 
 fn tool_names(tools: &Value) -> Vec<String> {
@@ -447,12 +569,7 @@ fn add_diffs(realm: &mut Map<String, Value>) -> R<()> {
     let layer_tags: Vec<String> = realm["layers"].as_object().unwrap().keys().cloned().collect();
     let mut by_line: Vec<(String, Vec<String>)> = Vec::new();
     for tag in &layer_tags {
-        let layer = &realm["layers"][tag];
-        let line = if truthy(layer.get("line")) {
-            as_str(&layer["line"], "line")?.to_string()
-        } else {
-            tag.rsplit_once('.').map(|(a, _)| a.to_string()).unwrap_or_else(|| tag.clone())
-        };
+        let line = line_of(tag, &realm["layers"][tag])?;
         match by_line.iter_mut().find(|(l, _)| *l == line) {
             Some((_, v)) => v.push(tag.clone()),
             None => by_line.push((line, vec![tag.clone()])),
@@ -569,6 +686,226 @@ fn add_diffs(realm: &mut Map<String, Value>) -> R<()> {
     Ok(())
 }
 
+/// A UTC time in the one form that compares as text, or None.
+fn instant(v: &Value) -> Option<&str> {
+    let s = v.as_str()?;
+    let ok = s.len() == 20
+        && s.bytes().zip(b"dddd-dd-ddTdd:dd:ddZ").all(|(c, p)| if *p == b'd' { c.is_ascii_digit() } else { c == *p });
+    ok.then_some(s)
+}
+
+/// Was the status document issued after the layer? Unknown counts as no.
+fn newer(doc: &Map<String, Value>, layer: &Value) -> bool {
+    let made = if truthy(layer.get("created")) { &layer["created"] } else { &layer["issued"] };
+    matches!((instant(&doc["issued-at"]), instant(made)), (Some(i), Some(m)) if i > m)
+}
+
+/// The https:// links in a problem's `detection` text, each once.
+fn https_links(text: &str) -> Vec<String> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || "._~:/?#@!$&*+=%-".contains(c);
+    let mut links: Vec<String> = Vec::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("https://") {
+        let tail = &rest[i..];
+        let end = tail.find(|c| !allowed(c)).unwrap_or(tail.len());
+        rest = &tail[end..];
+        if end == "https://".len() {
+            continue;
+        }
+        let link = tail[..end].trim_end_matches(['.', ':', '!', '?']).to_string();
+        if !links.contains(&link) {
+            links.push(link);
+        }
+    }
+    links
+}
+
+/// One known problem, with its affected layers as ranges over the line.
+fn problem(p: &Value, tags: &[String], covered: &[bool]) -> R<Value> {
+    let p = as_obj(p, "known problem")?;
+    // Names no layer: nobody can say which layers are free of it.
+    let none = vec![];
+    let affected = match idx(p, "affected")? {
+        Value::Array(a) if a.iter().all(|t| t.as_str().is_some_and(is_layer_tag)) => a,
+        _ => &none,
+    };
+    let listed = |t: &String| affected.iter().any(|a| a.as_str() == Some(t));
+    let hit: Vec<usize> = (0..tags.len()).filter(|i| listed(&tags[*i])).collect();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for &i in &hit {
+        match runs.last_mut() {
+            Some(r) if r.1 + 1 == i => r.1 = i,
+            _ => runs.push((i, i)),
+        }
+    }
+    let mut ranges: Vec<Value> = runs.iter().map(|(a, b)| json!([tags[*a], tags[*b]])).collect();
+    ranges.extend(affected.iter().filter(|a| !tags.iter().any(|t| a.as_str() == Some(t))).map(|a| json!([a, a])));
+    let next = hit.last().map(|i| i + 1).filter(|i| *i < tags.len());
+    let severity = as_str(idx(p, "severity")?, "severity")?.trim();
+    let title = as_str(idx(p, "title")?, "title")?.trim();
+    let detection = match p.get("detection") {
+        d if !truthy(d) => "",
+        d => as_str(d.unwrap(), "detection")?,
+    };
+    Ok(json!({
+        "id": idx(p, "id")?,
+        "title": if title.is_empty() { "No title given" } else { title },
+        "severity": severity,
+        // 0: a word varve does not know comes before critical, as in varve
+        "rank": SEVERITIES.iter().position(|s| *s == severity.to_lowercase()).map_or(0, |i| i + 1),
+        "affected": affected,
+        "ranges": ranges,
+        "next": next.map(|i| json!({"layer": tags[i], "covered": covered[i]})),
+        "workaround": get_or_null(p, "workaround"),
+        "detection": get_or_null(p, "detection"),
+        "mitigation": get_or_null(p, "mitigation"),
+        "links": https_links(detection),
+    }))
+}
+
+/// Give every layer its state, from its line's newest list of problems. The
+/// withdrawn layers and the support end come from the newest document that has
+/// them.
+fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
+    let mut out = Map::new();
+    for entry in realm["lines"].as_array().unwrap().clone() {
+        let line = entry["line"].as_str().unwrap();
+        let tags: Vec<String> =
+            entry["layers"].as_array().unwrap().iter().rev().map(|t| t.as_str().unwrap().to_string()).collect();
+        let newest = docs.get(line).and_then(|d| d.newest.as_ref());
+        let found = docs.get(line).and_then(|d| d.listed.as_ref()).or(newest);
+        let covered: Vec<bool> =
+            tags.iter().map(|t| found.is_some_and(|d| newer(&d.doc, &realm["layers"][t]))).collect();
+        let mut problems = Vec::new();
+        let yanked = docs.get(line).and_then(|d| d.yanks.as_ref()).map_or(json!({}), |d| d.doc["yanked"].clone());
+        if let Some(d) = found {
+            if has_list(&d.doc) {
+                for p in as_list(&d.doc["known-problems"], "known-problems")? {
+                    problems.push(problem(p, &tags, &covered)?);
+                }
+            }
+        }
+        let support = docs.get(line).and_then(|d| d.support.as_ref()).map(|d| d.doc["support-until"].clone());
+        let yanks = as_obj(&yanked, "yanked")?;
+        let issued = found.map(|d| d.doc["issued-at"].clone()).unwrap_or(Value::Null);
+        for (tag, covered) in tags.iter().zip(&covered) {
+            let listed = |p: &Value| {
+                let affected = p["affected"].as_array().unwrap();
+                affected.is_empty() || affected.iter().any(|a| a.as_str() == Some(tag))
+            };
+            let mut hits: Vec<usize> = (0..problems.len()).filter(|i| listed(&problems[*i])).collect();
+            hits.sort_by_key(|i| problems[*i]["rank"].as_u64());
+            let state = match (found, hits.is_empty(), covered) {
+                (None, _, _) => "no_document",
+                (Some(d), _, _) if !has_list(&d.doc) => "no_list",
+                (_, false, _) => "problems",
+                (_, _, true) => "none_listed",
+                _ => "not_covered",
+            };
+            realm["layers"][tag].as_object_mut().unwrap().insert(
+                "status".into(),
+                json!({
+                    "state": state,
+                    "issued": issued,
+                    "covered": covered,
+                    "count": hits.len(),
+                    "worst": hits.first().map(|i| problems[*i]["severity"].clone()),
+                    "problems": hits,
+                    "withdrawn": yanks.contains_key(tag),
+                    "yanked": yanks.get(tag).and_then(Value::as_str).map(str::trim).filter(|r| !r.is_empty()),
+                }),
+            );
+        }
+        if let Some(d) = found {
+            out.insert(
+                line.to_string(),
+                json!({
+                    "counter": d.counter,
+                    "issued": issued,
+                    "support_until": support,
+                    "source": d.source,
+                    "digest": d.digest,
+                    "has_list": has_list(&d.doc),
+                    "yanked": yanked,
+                    "problems": problems,
+                }),
+            );
+        }
+    }
+    realm.insert("status".into(), Value::Object(out));
+    Ok(())
+}
+
+/// Which tool of the layer each listed problem is about: the one whose name is
+/// exactly the title's first word. Anything else is counted, not guessed.
+fn add_tools_concerned(realms: &mut Map<String, Value>) -> R<()> {
+    let snapshot = realms.clone();
+    for (_, realm) in realms.iter_mut() {
+        let status = realm["status"].clone();
+        for (tag, layer) in realm["layers"].as_object_mut().unwrap().iter_mut() {
+            let line = line_of(tag, layer)?;
+            let has = |name: &str| {
+                layer["tools"].get(name).is_some()
+                    || layer["includes"].as_array().unwrap().iter().any(|i| {
+                        i["resolved"] == json!(true)
+                            && snapshot[i["realm"].as_str().unwrap()]["layers"][i["layer"].as_str().unwrap()]["tools"]
+                                .get(name)
+                                .is_some()
+                    })
+            };
+            let mut tools = Map::new();
+            let mut unmatched = 0;
+            for n in layer["status"]["problems"].as_array().unwrap() {
+                let p = &status[&line]["problems"][n.as_u64().unwrap() as usize];
+                let word = as_str(&p["title"], "title")?.split_whitespace().next().unwrap_or("");
+                if !has(word) {
+                    unmatched += 1;
+                    continue;
+                }
+                let t = tools
+                    .entry(word)
+                    .or_insert_with(|| json!({"count": 0, "worst": p["severity"], "rank": p["rank"], "first": n}));
+                t["count"] = json!(t["count"].as_u64().unwrap() + 1);
+            }
+            layer["status"]["tools"] = Value::Object(tools);
+            layer["status"]["unmatched"] = json!(unmatched);
+        }
+    }
+    Ok(())
+}
+
+/// The earliest end anyone signed: the layer's own, the line's, its parts'.
+/// None where nobody states one, and for a composition also where a part
+/// states none or could not be read.
+fn end(realms: &Map<String, Value>, realm: &str, tag: &str) -> R<Option<String>> {
+    let realm = &realms[realm];
+    let layer = &realm["layers"][tag];
+    let line = &realm["status"][&line_of(tag, layer)?];
+    let stated = [layer["support_until"].as_str(), line["support_until"].as_str()];
+    let mut ends: Vec<String> =
+        stated.into_iter().flatten().filter(|e| !e.is_empty()).min().map(String::from).into_iter().collect();
+    for i in layer["includes"].as_array().unwrap() {
+        if i["resolved"] != json!(true) {
+            return Ok(None);
+        }
+        match end(realms, as_str(&i["realm"], "realm")?, as_str(&i["layer"], "layer")?)? {
+            Some(e) => ends.push(e),
+            None => return Ok(None),
+        }
+    }
+    Ok(ends.into_iter().min())
+}
+
+fn add_supported_until(realms: &mut Map<String, Value>) -> R<()> {
+    let snapshot = realms.clone();
+    for (name, realm) in realms.iter_mut() {
+        for (tag, layer) in realm["layers"].as_object_mut().unwrap().iter_mut() {
+            layer.as_object_mut().unwrap().insert("supported_until".into(), json!(end(&snapshot, name, tag)?));
+        }
+    }
+    Ok(())
+}
+
 /// Days since 1970-01-01 for a strict YYYY-MM-DD date (date.fromisoformat).
 fn iso_days(s: &str) -> R<i64> {
     let b = s.as_bytes();
@@ -596,6 +933,10 @@ fn iso_days(s: &str) -> R<i64> {
     let doy = (153 * mp + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     Ok(era * 146097 + doe - 719468)
+}
+
+fn show(v: &Value) -> &str {
+    v.as_str().unwrap_or("?")
 }
 
 fn sorted_layer_tags(realm: &Value) -> R<Vec<String>> {
@@ -627,8 +968,17 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                     (Value::String(r), Value::String(l)) => snapshot.get(r).and_then(|x| x["layers"].get(l)),
                     _ => None,
                 };
-                let Some(src) = src else {
-                    inc.insert("resolved".into(), Value::Bool(false));
+                // A part is the layer whose digest the composition names; the
+                // name alone says nothing about what is under it now.
+                let why = match src {
+                    None => Some("missing"),
+                    Some(s) if s["manifest_digest"] != inc["digest"] => Some("changed"),
+                    Some(_) => None,
+                };
+                inc.insert("why".into(), json!(why));
+                inc.insert("resolved".into(), json!(why.is_none()));
+                let (Some(src), None) = (src, why) else {
+                    eprintln!("warning: {tag}: its part {} {} is {}", show(&inc["realm"]), show(&inc["layer"]), why.unwrap_or(""));
                     continue;
                 };
                 let r = inc["realm"].as_str().unwrap().to_string();
@@ -638,11 +988,16 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                     .as_object()
                     .map(|m| m.values().filter(|t| t["proof"] == Value::String("unverified".into())).count())
                     .unwrap_or(0) as i64;
-                inc.insert("resolved".into(), Value::Bool(true));
                 inc.insert("support_until".into(), src["support_until"].clone());
                 inc.insert("tools".into(), json!(n_tools));
                 inc.insert("unverified".into(), json!(n_unv));
                 inc.insert("issued".into(), src["issued"].clone());
+                let st = &src["status"];
+                inc.insert(
+                    "status".into(),
+                    json!({"state": st["state"], "count": st["count"], "worst": st["worst"],
+                           "withdrawn": st["withdrawn"], "yanked": st["yanked"]}),
+                );
                 let newest = snapshot[&r]["order"][0].as_str().unwrap().to_string();
                 inc.insert("newest_in_realm".into(), Value::String(newest.clone()));
                 let order = sorted_layer_tags(&snapshot[&r])?;
@@ -654,6 +1009,13 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                     windows.push(as_str(&src["support_until"], "support_until")?.to_string());
                 }
             }
+            // A composition's own document can list nothing while a layer inside
+            // it has problems, so the page needs both.
+            let parts_clear = includes.iter().all(|i| {
+                i["resolved"] == json!(true) && i["status"]["state"] == "none_listed" && i["status"]["withdrawn"] == json!(false)
+            });
+            let any = |why: &str| includes.iter().any(|i| i["why"] == why);
+            let part = if any("changed") { Some("part_changed") } else { any("missing").then_some("part_missing") };
             let min = windows.iter().min().cloned();
             let constrained: Vec<Value> = match &min {
                 Some(m) => includes
@@ -679,6 +1041,10 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
             eff.insert("overstated_days".into(), json!(overstated));
             eff.insert("tools".into(), json!(tools));
             eff.insert("unverified".into(), json!(unverified));
+            if let Some(part) = part.filter(|_| layer["status"]["state"] != "problems") {
+                layer["status"]["state"] = json!(part);
+            }
+            layer["status"]["parts_clear"] = json!(parts_clear);
             layer.insert("effective".into(), Value::Object(eff));
         }
     }
@@ -722,15 +1088,22 @@ fn run() -> R<i32> {
     let reg = Registry::new();
     let mut realms = Map::new();
     for (realm, repo) in REALMS {
-        let fetched = fetch_realm(&reg, repo).and_then(|mut r| {
+        let fetched = fetch_realm(&reg, repo).and_then(|(mut r, docs)| {
             add_diffs(&mut r)?;
+            add_status(&mut r, &docs)?;
             Ok(r)
         });
         match fetched {
             Ok(r) => {
                 let order = r["order"].as_array().unwrap();
                 let newest = order.first().and_then(|v| v.as_str()).unwrap_or("-");
-                println!("  {realm:<18} {:>3} layers  newest {newest}", order.len());
+                let docs = r["status"].as_object().unwrap();
+                let problems: usize = docs.values().map(|d| d["problems"].as_array().unwrap().len()).sum();
+                println!(
+                    "  {realm:<18} {:>3} layers  newest {newest}  {} status documents, {problems} known problems",
+                    order.len(),
+                    docs.len()
+                );
                 realms.insert(realm.to_string(), Value::Object(r));
             }
             Err(Fail::Fetch(e)) => {
@@ -755,6 +1128,8 @@ fn run() -> R<i32> {
     }
 
     resolve_compositions(&mut realms)?;
+    add_tools_concerned(&mut realms)?;
+    add_supported_until(&mut realms)?;
     let total: usize = realms.values().map(|v| v["order"].as_array().unwrap().len()).sum();
     let n = realms.len();
     let mut doc = Map::new();
@@ -812,6 +1187,15 @@ mod tests {
         assert!(!is_layer_tag("line-index-2026.12"));
         assert!(!is_layer_tag("realm-bootstrap"));
         assert!(!is_layer_tag("2026.1.3"));
+        assert_eq!(status_tag_line("line-status-2026.12"), Some("2026.12"));
+        assert_eq!(status_tag_line("line-index-2026.12"), None);
+        assert_eq!(status_tag_line("line-status-2026.12.1"), None);
+    }
+
+    #[test]
+    fn links_only_https() {
+        let t = "kiln 0.9.1 (2026.12.0): https://a.b/x-1. http://c.d javascript:alert(1) \"https://a.b/x-1\", https://";
+        assert_eq!(https_links(t), ["https://a.b/x-1"]);
     }
 
     #[test]

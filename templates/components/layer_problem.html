@@ -1,0 +1,19 @@
+{% component layer_problem(p: map, line: string, id: string = "") %}
+{#
+  One known problem from a line's status document. Title, workaround and
+  detection are text somebody else wrote: they are escaped, and only an
+  https:// address becomes a link.
+#}
+<li class="lv__pb"{% if id %} id="{{ id }}"{% endif %}>
+  <p class="lv__pb-h"><span class="lv__sev {% if p.rank < 3 %}is-bad{% elif p.rank == 3 %}is-warn{% else %}is-none{% endif %}">{% if p.severity %}{{ p.severity }}{% else %}severity not given{% endif %}</span> <strong>{{ p.title }}</strong></p>
+  <p class="lv__aff">{% if not p.ranges %}The document does not say which layers, so it is shown for all of line {{ line }}.{% else %}In {% for r in p.ranges %}{% if r[0] == r[1] %}{{ r[0] }}{% else %}{{ r[0] }} to {{ r[1] }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+    {% if p.next and p.next.covered %}First later layer without it: {{ p.next.layer }}.{% elif p.next %}Not known yet for {{ p.next.layer }}.{% else %}No later layer in line {{ line }}.{% endif %}{% endif %}</p>
+  {% if p.workaround or p.mitigation %}<details class="lv__do"><summary>What to do</summary>
+    {% if p.workaround %}<p>{{ p.workaround }}</p>{% endif %}
+    {% if p.mitigation %}<p>{{ p.mitigation }}</p>{% endif %}
+    {% if p.detection and not p.detection is starting_with(pat="https://") %}<p>{{ p.detection }}</p>{% endif %}
+  </details>{% else %}<p class="lv__dim">No advice listed.</p>{% endif %}
+  {% set_global named = false %}{% for l in p.links %}{% if l is ending_with(pat=p.id) %}{% set_global named = true %}{% endif %}{% endfor %}
+  <p class="lv__links">{% if not named %}<span>{{ p.id }}</span>{% endif %}{% for l in p.links %}{% if l is starting_with(pat="https://") %} <a href="{{ l }}" rel="noopener">{{ l | split(pat="/") | last }}</a>{% endif %}{% endfor %}</p>
+</li>
+{% endcomponent %}

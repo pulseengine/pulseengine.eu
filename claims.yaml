@@ -4069,3 +4069,26 @@ claims:
         path: claude-tooling/plugins/pulseengine-claude/evals/claim-verification-before-done/case.yaml
       - kind: file-exists
         path: claude-tooling/plugins/pulseengine-claude/evals/oracle-gate-on-review-fix/case.yaml
+
+  # ── The layers page claims no more than it checks ───────────────────────────
+  # The states come from varve's signed status documents, but the deploy checks
+  # digests only. The page must say that, must not call anything verified, and
+  # may say "None listed" but never that a layer has no problems. That each
+  # state matches the data is scripts/check-layers-view.py's job.
+  - id: SITE-LAYERS-CLAIMS-NO-MORE-THAN-CHECKED
+    doc: templates/layers.html
+    text: "It does not check the signatures."
+    evidence:
+      - kind: count-max
+        pattern: '(?i)>[^<{]*\b(no known problems?|problem-free|verified|root verifies|all payloads signed)\b'
+        glob: ['templates/layers.html', 'templates/components/layer*.html']
+        max: 0
+      - kind: count-min
+        pattern: '>None listed</b>'
+        glob: ['templates/components/layer_state.html']
+        min: 1
+      # No version or date is typed: a layer name on the page comes from the data.
+      - kind: count-max
+        pattern: '\b20\d\d\.\d\d'
+        glob: ['templates/layers.html', 'templates/components/layer*.html', 'content/layers/_index.md']
+        max: 0

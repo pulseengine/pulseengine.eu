@@ -1,0 +1,5 @@
+{% component layers_old(read: string, days: integer) %}
+{# Shown instead of the figures when the data is older than `days`. #}
+<p><strong>No current data.</strong> {% if read %}This page last read the registry on {{ read | date(format="%-d %B %Y") }}. That is more than {{ days }} days ago, so it does not show those figures: a newer layer or a newly found problem could be missing.{% else %}The registry was not read for this build.{% endif %}</p>
+<p>Ask varve instead: <code>varve outdated</code> looks for a newer layer, and <code>varve status</code> says how many problems are listed for yours.</p>
+{% endcomponent %}

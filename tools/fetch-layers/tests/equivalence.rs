@@ -1,4 +1,5 @@
 // rivet: verifies REQ-LAYERS-FETCH-PAGINATED
+// rivet: verifies REQ-LAYERS-KNOWN-PROBLEMS
 
 //! Equivalence gate: scripts/fetch-layers.py (the oracle, while it exists)
 //! and the fetch-layers binary run against the same registry and must agree
@@ -9,17 +10,21 @@
 //! or pages with ghcr's `Link: <...?last=X&n=0>; rel="next"`), manifests
 //! (with a Docker-Content-Digest header, right, wrong or absent) and blobs.
 //! Inputs:
-//!  * recorded: real manifests and DSSE blobs of 12 layers across the three
-//!    realms, fetched from ghcr.io on 2026-12-04, stored as the exact text
+//!  * recorded: real manifests and DSSE blobs of 17 layers across the three
+//!    realms and every line's status document, fetched from ghcr.io on
+//!    2027-01-01, stored as the exact text
 //!    served (tests/fixtures/recorded.json;
 //!    `cargo test -- --ignored record` refreshes it), served as one page and
 //!    as pages of 4 tags;
 //!  * 60 seeded random registries: back-patched lines, missing line-status,
 //!    missing issued dates, compositions with resolvable and unresolvable
-//!    includes, platform churn, non-ASCII tool names, non-layer tags; each
+//!    includes, platform churn, non-ASCII tool names, non-layer tags, status
+//!    documents older and newer than their layers, for the wrong line, with
+//!    withdrawn layers and with HTML in a title; each
 //!    served as one page and as pages of 3;
 //!  * failure paths: registry unreachable with and without a committed file,
 //!    a realm answering 500 after another succeeded, a wrong digest header, a
+//!    blob whose bytes do not match its digest, a
 //!    manifest without an envelope, a realm with no layer tag.
 //!
 //! Normalisation: none on stdout, exit code or the written file. stderr is
@@ -28,7 +33,11 @@
 //! Negative controls: a planted mutant of the script that stops after the
 //! first tag page must agree on single-page registries and differ on every
 //! paged one; a mutant that reverses `order` must differ; one perturbed input
-//! (generated_utc) given to one side must differ. The reference needs
+//! (generated_utc) given to one side must differ. For the layers' states, a
+//! mutant that drops a known problem and one that calls a layer clear although
+//! its status document is not newer must fail both the comparison and the
+//! table of expected states, and so must one that reads a document without a
+//! list of problems as an empty list. The reference needs
 //! python3: without it the test FAILS, never skips.
 
 use base64::Engine;
@@ -330,6 +339,260 @@ fn blob(repo: &mut Repo, payload: &Value) -> String {
     d
 }
 
+/// One layer per realm, 2026.12.0 of 1 December. It carries a first document;
+/// a second one, of 5 December, is on the line's tag. `change` edits both.
+fn one_layer_each(change: impl Fn(&str, &mut Value, &mut Value)) -> HashMap<String, Repo> {
+    let doc = |counter: u64, day: u64| {
+        json!({"line": "2026.12", "counter": counter, "issued-at": format!("2026-12-{day:02}T00:00:00Z"),
+               "support-until": "2027-01-01"})
+    };
+    let mut repos = HashMap::new();
+    for name in REPOS {
+        let mut repo = Repo { tags: vec!["2026.12.0".into()], ..Repo::default() };
+        let env = blob(&mut repo, &json!({"manifests": [], "annotations": {
+            "eu.pulseengine.varve.line": "2026.12", "org.opencontainers.image.created": "2026-12-01T00:00:00Z"}}));
+        let (mut first, mut last) = (doc(1, 1), doc(2, 5));
+        change(name, &mut first, &mut last);
+        let first = blob(&mut repo, &first);
+        let manifest = json!({"layers": [
+            {"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}},
+            {"digest": first, "annotations": {"eu.pulseengine.varve.role": "line-status"}}]});
+        repo.manifests.insert("2026.12.0".into(), serde_json::to_vec(&manifest).unwrap());
+        push_status(&mut repo, "line-status-2026.12", &last);
+        repos.insert(name.to_string(), repo);
+    }
+    repos
+}
+
+/// One document without the field `known-problems`, one with an empty list, and
+/// one without the field on top of an older one that names the layer.
+fn list_or_no_list() -> HashMap<String, Repo> {
+    one_layer_each(|name, first, last| match name {
+        "layers" => {}
+        "wasm-layers" => last["known-problems"] = json!([]),
+        _ => {
+            first["known-problems"] =
+                json!([{"id": "T-1", "title": "a fault", "severity": "critical", "affected": ["2026.12.0"]}]);
+            last["yanked"] = json!({"2026.12.0": "withdrawn for a test"});
+        }
+    })
+}
+
+/// Withdrawn in the first document, and the second one does not speak of
+/// withdrawals; withdrawn without a reason; withdrawn, then taken back.
+fn withdrawals() -> HashMap<String, Repo> {
+    one_layer_each(|name, first, last| {
+        last["known-problems"] = json!([]);
+        match name {
+            "layers" => first["yanked"] = json!({"2026.12.0": "wrong code"}),
+            "wasm-layers" => last["yanked"] = json!({"2026.12.0": " "}),
+            _ => {
+                first["yanked"] = json!({"2026.12.0": "wrong code"});
+                last["yanked"] = json!({});
+            }
+        }
+    })
+}
+
+/// What varve calls a layer's manifest digest: that of the signed JSON inside
+/// the envelope, not that of the registry's manifest around it.
+fn signed_digest(repo: &Repo, tag: &str) -> Option<String> {
+    let m: Value = serde_json::from_slice(repo.manifests.get(tag)?).unwrap();
+    let env = m["layers"].as_array()?.iter().find(|l| l["annotations"]["eu.pulseengine.varve.role"] == "envelope")?;
+    let env: Value = serde_json::from_slice(&repo.blobs[env["digest"].as_str()?]).unwrap();
+    Some(format!("sha256:{:x}", Sha256::digest(B64.decode(env["payload"].as_str()?).unwrap())))
+}
+
+/// Fields that are empty, unknown or left out. pulseengine: a problem without
+/// affected layers, one that names something that is no layer, and one with an
+/// unknown severity next to a critical one. wasm: the second document leaves out
+/// the support end of the first, which only 2026.12.0 carries. covalent: made of
+/// both, and of a layer that is not there.
+fn gaps() -> HashMap<String, Repo> {
+    let mut repos = one_layer_each(|name, first, last| {
+        last["known-problems"] = json!([]);
+        match name {
+            "layers" => {
+                last["known-problems"] = json!([
+                    {"id": "T-1", "title": "", "severity": "critical", "affected": []},
+                    {"id": "T-2", "title": "a fault", "severity": "grave", "affected": ["2026.12.x"]},
+                    {"id": "T-3", "title": "a fault", "severity": " HIGH ", "affected": ["2026.12.0"]}]);
+                last["support-until"] = json!("2026-12-20");
+            }
+            "wasm-layers" => {
+                first["support-until"] = json!("2026-12-24");
+                last.as_object_mut().unwrap().remove("support-until");
+            }
+            _ => {}
+        }
+    });
+    let digest = |repo: &str| signed_digest(&repos[repo], "2026.12.0").unwrap();
+    let parts: Vec<Value> = [("pulseengine", digest("layers")), ("pulseengine-wasm", digest("wasm-layers"))]
+        .iter()
+        .map(|(realm, digest)| json!({"digest": digest, "annotations": {
+            "eu.pulseengine.varve.kind": "layer",
+            "eu.pulseengine.varve.include.realm": realm,
+            "eu.pulseengine.varve.include.layer": "2026.12.0"}}))
+        .collect();
+    for (repo, tag, entries) in [
+        ("covalent-layers", "2026.12.1", parts),
+        ("covalent-layers", "2026.12.2", vec![missing_part()]),
+        ("wasm-layers", "2026.12.1", vec![]),
+    ] {
+        let repo = repos.get_mut(repo).unwrap();
+        let env = blob(repo, &json!({"manifests": entries, "annotations": {"eu.pulseengine.varve.line": "2026.12"}}));
+        let manifest = json!({"layers": [{"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}}]});
+        repo.manifests.insert(tag.into(), serde_json::to_vec(&manifest).unwrap());
+        repo.tags.push(tag.into());
+    }
+    repos
+}
+
+fn missing_part() -> Value {
+    json!({"digest": "sha256:00", "annotations": {
+        "eu.pulseengine.varve.kind": "layer",
+        "eu.pulseengine.varve.include.realm": "pulseengine",
+        "eu.pulseengine.varve.include.layer": "2026.12.9"}})
+}
+
+fn gaps_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("pulseengine 2026.12.0", "status.count", json!(3)),
+        ("pulseengine 2026.12.0", "status.worst", json!("grave")),
+        ("pulseengine 2026.12.0", "status.problems", json!([1, 0, 2])),
+        ("pulseengine 2026.12.0", "supported_until", json!("2026-12-20")),
+        ("pulseengine-wasm 2026.12.0", "supported_until", json!("2026-12-24")),
+        ("pulseengine-wasm 2026.12.1", "supported_until", json!("2026-12-24")),
+        ("covalent 2026.12.1", "supported_until", json!("2026-12-20")),
+        // a part nobody can read has an end nobody knows
+        ("covalent 2026.12.2", "supported_until", Value::Null),
+        // no issue date of its own, so no document can be shown to be newer
+        ("covalent 2026.12.1", "status.state", json!("not_covered")),
+    ]
+}
+
+/// Three covalent layers made of pulseengine 2026.12.0, all listed as free of
+/// problems: one names the digest the registry serves, one names another, and
+/// one names a layer the registry does not have.
+fn compositions() -> HashMap<String, Repo> {
+    let mut repos = one_layer_each(|_, _, last| last["known-problems"] = json!([]));
+    let served = signed_digest(&repos["layers"], "2026.12.0").unwrap();
+    let other = format!("sha256:{:064x}", 1);
+    let repo = repos.get_mut("covalent-layers").unwrap();
+    for (tag, part, digest) in
+        [("2026.12.1", "2026.12.0", &served), ("2026.12.2", "2026.12.0", &other), ("2026.12.3", "2026.12.9", &served)]
+    {
+        let env = blob(repo, &json!({
+            "manifests": [{"digest": digest, "annotations": {
+                "eu.pulseengine.varve.kind": "layer",
+                "eu.pulseengine.varve.include.realm": "pulseengine",
+                "eu.pulseengine.varve.include.layer": part}}],
+            "annotations": {"eu.pulseengine.varve.line": "2026.12",
+                            "org.opencontainers.image.created": "2026-12-02T00:00:00Z"}}));
+        let manifest = json!({"layers": [{"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}}]});
+        repo.manifests.insert(tag.into(), serde_json::to_vec(&manifest).unwrap());
+        repo.tags.push(tag.into());
+    }
+    repos
+}
+
+fn recorded_parts() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("covalent 2026.12.13", "includes.0.resolved", json!(true)),
+        ("covalent 2026.12.13", "includes.1.resolved", json!(true)),
+        // the recording leaves pulseengine 2026.10.4 out
+        ("covalent 2026.10.0", "includes.0.why", json!("missing")),
+    ]
+}
+
+fn composed_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("covalent 2026.12.1", "status.state", json!("none_listed")),
+        ("covalent 2026.12.1", "status.parts_clear", json!(true)),
+        ("covalent 2026.12.1", "includes.0.resolved", json!(true)),
+        ("covalent 2026.12.2", "status.state", json!("part_changed")),
+        ("covalent 2026.12.2", "status.parts_clear", json!(false)),
+        ("covalent 2026.12.2", "includes.0.resolved", json!(false)),
+        ("covalent 2026.12.2", "includes.0.why", json!("changed")),
+        ("covalent 2026.12.3", "status.state", json!("part_missing")),
+        ("covalent 2026.12.3", "includes.0.why", json!("missing")),
+    ]
+}
+
+/// (layer, field of its entry, value), typed by hand.
+type Fields<'a> = &'a [(&'a str, &'a str, Value)];
+
+fn fields(out: &Outcome, want: Fields) -> Result<(), String> {
+    let doc: Value = serde_json::from_slice(out.file.as_deref().ok_or("no layers.json")?).unwrap();
+    for (layer, field, value) in want {
+        let (realm, tag) = layer.split_once(' ').unwrap();
+        let got = &doc["realms"][realm]["layers"][tag];
+        let got = field.split('.').fold(got, |v, k| match k.parse::<usize>() {
+            Ok(i) => &v[i],
+            Err(_) => &v[k],
+        });
+        if got != value {
+            return Err(format!("{layer}: {field} must be {value}, is {got}"));
+        }
+    }
+    Ok(())
+}
+
+fn withdrawn_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("pulseengine 2026.12.0", "status.withdrawn", json!(true)),
+        ("pulseengine 2026.12.0", "status.yanked", json!("wrong code")),
+        ("pulseengine-wasm 2026.12.0", "status.withdrawn", json!(true)),
+        ("pulseengine-wasm 2026.12.0", "status.yanked", Value::Null),
+        ("covalent 2026.12.0", "status.withdrawn", json!(false)),
+    ]
+}
+
+const LISTS: [(&str, &str); 3] = [
+    ("pulseengine 2026.12.0", "no_list 0 -"),
+    ("pulseengine-wasm 2026.12.0", "none_listed 0 -"),
+    ("covalent 2026.12.0", "problems 1 critical"),
+];
+
+/// Tag a status document the way `varve docs attach-status` pushes one.
+fn push_status(repo: &mut Repo, tag: &str, doc: &Value) {
+    let d = blob(repo, doc);
+    let manifest = json!({"schemaVersion": 2, "artifactType": "application/vnd.pulseengine.varve.line-status.v1+json",
+        "layers": [{"mediaType": "application/json", "digest": d,
+                    "annotations": {"eu.pulseengine.varve.role": "line-status"}}]});
+    repo.manifests.insert(tag.into(), serde_json::to_vec(&manifest).unwrap());
+    repo.tags.push(tag.into());
+}
+
+const HTML_TITLE: &str = "<img src=x onerror=alert(1)> & \"quoted\"";
+
+/// Known problems over random layers of one line.
+fn problems(rng: &mut Rng, line: &str, n_layers: u64) -> Vec<Value> {
+    (0..rng.below(4))
+        .map(|i| {
+            let mut affected: Vec<String> =
+                (0..n_layers).filter(|_| rng.chance(50)).map(|p| format!("{line}.{p}")).collect();
+            if rng.chance(20) {
+                affected.push(format!("{line}.99")); // no longer in the registry
+            }
+            if rng.chance(5) {
+                affected = [vec![], vec![line.to_string()]][rng.below(2) as usize].clone(); // names no layer
+            }
+            let severity = ["critical", "High", "medium", "low", "unrated"][rng.below(5) as usize];
+            let title = [HTML_TITLE, "a fault in meld", "meld 0.1.0: a fault", "loom a fault"][rng.below(4) as usize];
+            let mut p = json!({"id": format!("T-{i}"), "affected": affected, "severity": severity,
+                "title": title});
+            if rng.chance(60) {
+                p["workaround"] = json!("use 1.2.3");
+            }
+            if rng.chance(60) {
+                p["detection"] = json!("in 1.2.2: https://example.org/a/GHSA-1. http://plain.example javascript:alert(1)\n(https://example.org/b)");
+            }
+            p
+        })
+        .collect()
+}
+
 /// One random registry: three realms, the third holding compositions.
 fn synthetic(seed: u64) -> HashMap<String, Repo> {
     let mut rng = Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1);
@@ -361,7 +624,10 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
                         .get(inc_repo)
                         .and_then(|(_, t)| t.get(rng.below(t.len() as u64 + 1) as usize).cloned())
                         .unwrap_or_else(|| "2025.01.0".into());
-                    entries.push(json!({"digest": format!("sha256:{:064x}", rng.next()), "annotations": {
+                    let digest = signed_digest(&repos[REPOS[inc_repo]], &target)
+                        .filter(|_| rng.chance(80))
+                        .unwrap_or_else(|| format!("sha256:{:064x}", rng.next()));
+                    entries.push(json!({"digest": digest, "annotations": {
                         "eu.pulseengine.varve.kind": "layer",
                         "eu.pulseengine.varve.include.realm": inc_realm,
                         "eu.pulseengine.varve.include.layer": target}}));
@@ -419,6 +685,14 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
                 if rng.chance(85) {
                     st["issued-at"] = json!(format!("2026-{month}-{day:02}T{:02}:00:00Z", rng.below(24)));
                 }
+                if rng.chance(70) {
+                    // a baseline varve would accept; the rest lack line and counter
+                    st["line"] = json!(line);
+                    st["counter"] = json!(k + 1);
+                    if rng.chance(60) {
+                        st["known-problems"] = json!(problems(&mut rng, line, 6));
+                    }
+                }
                 let sd = blob(&mut repo, &st);
                 layers.push(json!({"digest": sd, "annotations": {"eu.pulseengine.varve.role": "line-status"}}));
             }
@@ -428,7 +702,27 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
                                   "layers": layers});
             repo.manifests.insert(tag.clone(), serde_json::to_vec_pretty(&manifest).unwrap());
         }
+        for m in 0..months {
+            if rng.chance(30) {
+                continue; // a line without a status tag
+            }
+            let line = format!("2026.{:02}", 9 + m);
+            let mut doc = json!({
+                "line": if rng.chance(90) { line.clone() } else { "2020.01".into() },
+                "counter": rng.below(20),
+                "issued-at": format!("2026-{:02}-{:02}T12:00:00Z", 9 + m, 1 + rng.below(28)),
+                "support-until": format!("2027-{:02}-01", 1 + rng.below(12))});
+            if rng.chance(80) {
+                doc["known-problems"] = json!(problems(&mut rng, &line, 6));
+            }
+            if rng.chance(30) {
+                let reason = if rng.chance(70) { "wrong code; use a later layer" } else { "" };
+                doc["yanked"] = json!({(format!("{line}.0")): reason});
+            }
+            push_status(&mut repo, &format!("line-status-{line}"), &doc);
+        }
         let mut tag_list: Vec<String> = tags.iter().map(|(_, t)| t.clone()).collect();
+        tag_list.append(&mut repo.tags);
         tag_list.push("realm-bootstrap".into());
         if rng.chance(50) {
             tag_list.push("line-index-2026.10".into());
@@ -440,6 +734,54 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
     }
     repos
 }
+
+/// "realm layer" -> "state count worst", as the page will say it.
+fn states(out: &Outcome) -> HashMap<String, String> {
+    let doc: Value = serde_json::from_slice(out.file.as_deref().expect("layers.json")).unwrap();
+    let mut got = HashMap::new();
+    for (realm, r) in doc["realms"].as_object().unwrap() {
+        for (tag, l) in r["layers"].as_object().unwrap() {
+            let s = &l["status"];
+            got.insert(
+                format!("{realm} {tag}"),
+                format!("{} {} {}", s["state"].as_str().unwrap(), s["count"], s["worst"].as_str().unwrap_or("-")),
+            );
+        }
+    }
+    got
+}
+
+/// The states of recorded real layers, read off the documents by hand, so
+/// that the two programs agreeing on a wrong state does not pass.
+const RECORDED: [(&str, &str); 6] = [
+    ("pulseengine 2026.12.24", "problems 4 high"),
+    ("pulseengine 2026.12.25", "problems 3 high"),
+    // named by the document of 2027-01-01, which is newer than the layer
+    ("pulseengine 2026.12.26", "problems 1 high"),
+    ("pulseengine 2026.12.1", "problems 6 critical"),
+    ("pulseengine-wasm 2026.12.9", "none_listed 0 -"),
+    ("covalent 2026.12.13", "problems 3 high"),
+];
+
+/// The recorded registry as it stood before that document: the newest one for
+/// line 2026.12 is then the copy deposited together with 2026.12.26. It lists
+/// nothing for that layer, and 2026.12.26 did have a fault.
+fn before_the_correction() -> HashMap<String, Repo> {
+    let mut repos = load_recorded();
+    repos.get_mut("layers").unwrap().tags.retain(|t| t != "line-status-2026.12");
+    repos
+}
+
+fn expected(got: &HashMap<String, String>, want: &[(&str, &str)]) -> Result<(), String> {
+    for (layer, state) in want {
+        if got.get(*layer).map(String::as_str) != Some(*state) {
+            return Err(format!("{layer}: expected {state:?}, got {:?}", got.get(*layer)));
+        }
+    }
+    Ok(())
+}
+
+const NOT_COVERED: (&str, &str) = ("pulseengine 2026.12.26", "not_covered 0 -");
 
 // ------------------------------------------------------------------- tests
 
@@ -461,16 +803,65 @@ fn equivalence_with_fetch_layers_py() {
     assert_eq!(one.code, 0, "recorded run must succeed:\n{}", one.stdout);
     assert_eq!(one.file, paged.file, "pagination must not change the result");
     let n_layers: usize = one.stdout.lines().last().unwrap().split_whitespace().next().unwrap().parse().unwrap();
-    assert_eq!(n_layers, 12, "all 12 recorded layers are read");
+    assert_eq!(n_layers, 17, "all 17 recorded layers are read");
+    expected(&states(&one), &RECORDED).unwrap();
+    // covalent's parts are the recorded layers, by the digests it names
+    fields(&one, &recorded_parts()).unwrap();
+    // sieve 0.4.6 is in that layer and the one problem is about it
+    let doc: Value = serde_json::from_slice(one.file.as_deref().unwrap()).unwrap();
+    let st = &doc["realms"]["pulseengine"]["layers"]["2026.12.26"]["status"];
+    assert_eq!((st["tools"]["sieve"]["count"].as_u64(), st["tools"].as_object().unwrap().len()), (Some(1), 1), "{st}");
+    // the payload was called kilnd until 2026.10.31, and the title says kiln: not matched
+    let st = &doc["realms"]["pulseengine"]["layers"]["2026.10.0"]["status"];
+    assert_eq!((st["unmatched"].as_u64(), st["tools"].get("kiln"), st["tools"].get("kilnd")), (Some(4), None, None), "{st}");
+    let earlier = check("recorded-not-covered", Fixture::new(before_the_correction()));
+    expected(&states(&earlier), &[NOT_COVERED]).unwrap();
+
+    // a document without a list, one with an empty list
+    let lists = check("list-or-no-list", Fixture::new(list_or_no_list()));
+    expected(&states(&lists), &LISTS).unwrap();
+    let doc: Value = serde_json::from_slice(lists.file.as_deref().unwrap()).unwrap();
+    assert_eq!(doc["realms"]["covalent"]["layers"]["2026.12.0"]["status"]["yanked"], "withdrawn for a test");
+
+    // a withdrawal stays until a document speaks of withdrawals again
+    let w = check("withdrawals", Fixture::new(withdrawals()));
+    fields(&w, &withdrawn_as()).unwrap();
+
+    // a part is the layer whose digest the composition names, not its name
+    let c = check("compositions", Fixture::new(compositions()));
+    fields(&c, &composed_as()).unwrap();
+
+    // what is empty, unknown or left out never reads as fine
+    let g = check("gaps", Fixture::new(gaps()));
+    fields(&g, &gaps_as()).unwrap();
 
     // seeded random registries, one page and pages of 3
+    let (mut seen, mut yanked, mut html) = (HashMap::<String, usize>::new(), 0, 0);
     for seed in 0..60 {
         let fx = Fixture::new(synthetic(seed));
         let a = check(&format!("seed{seed}-1page"), fx.clone());
         let b = check(&format!("seed{seed}-paged"), fx.paged(3));
         assert_eq!(a.code, 0, "seed {seed} must succeed:\n{}", a.stdout);
         assert_eq!(a.file, b.file, "seed {seed}: pagination changed the result");
+        for s in states(&a).values() {
+            *seen.entry(s.split(' ').next().unwrap().to_string()).or_default() += 1;
+        }
+        let doc: Value = serde_json::from_slice(a.file.as_deref().unwrap()).unwrap();
+        for r in doc["realms"].as_object().unwrap().values() {
+            yanked += r["layers"].as_object().unwrap().values().filter(|l| l["status"]["withdrawn"] == json!(true)).count();
+            for p in r["status"].as_object().unwrap().values().flat_map(|d| d["problems"].as_array().unwrap()) {
+                html += (p["title"] == HTML_TITLE) as usize;
+                for l in p["links"].as_array().unwrap() {
+                    assert!(["https://example.org/a/GHSA-1", "https://example.org/b"].contains(&l.as_str().unwrap()), "{l}");
+                }
+            }
+        }
     }
+    eprintln!("states over the random registries: {seen:?}, {yanked} withdrawn, {html} HTML titles kept as text");
+    for s in ["problems", "none_listed", "not_covered", "no_list", "no_document", "part_changed", "part_missing"] {
+        assert!(seen.get(s).is_some_and(|n| *n > 10), "the random registries hardly exercise {s}: {seen:?}");
+    }
+    assert!(yanked > 0 && html > 0);
 
     // a wrong digest header and a missing header
     let mut wrong = Fixture::new(synthetic(7));
@@ -479,6 +870,14 @@ fn equivalence_with_fetch_layers_py() {
     assert_eq!((w.code, w.file.is_none()), (2, true), "a wrong digest stops the fetch");
     wrong.digest_header = DigestHeader::Absent;
     assert_eq!(check("digest-absent", wrong).code, 0);
+
+    // a blob whose bytes do not hash to the digest that names it
+    let mut forged = synthetic(7);
+    for b in forged.get_mut("layers").unwrap().blobs.values_mut() {
+        b.push(b' ');
+    }
+    let f = check("blob-digest-wrong", Fixture::new(forged));
+    assert_eq!((f.code, f.file.is_none()), (2, true), "a blob that is not what its digest says stops the fetch");
 
     // the second realm answers 500 after the first succeeded
     let mut half = Fixture::new(synthetic(8));
@@ -551,7 +950,73 @@ fn negative_controls() {
     let p = python(&script(), &reg, &scratch("m3-py"));
     let r = rust(&reg, &scratch("m3-rs"), "2026-12-05T00:00:00Z");
     assert_ne!(p, r, "a different generated_utc must show");
-    eprintln!("negative controls: 3 of 3 caught (one-page mutant on 11 paged registries)");
+
+    // 4. Drop the first known problem of every document.
+    // 5. Count a document issued together with the layer as covering it, so a
+    //    layer nobody has looked at since reads as clear.
+    // 6. Read a document without the field `known-problems` as an empty list.
+    let now = Fixture::new(load_recorded());
+    let earlier = Fixture::new(before_the_correction());
+    let lists = Fixture::new(list_or_no_list());
+    for (n, from, to, fx, want) in [
+        (4, "in doc.get(\"known-problems\") or []]", "in (doc.get(\"known-problems\") or [])[1:]]", now, &RECORDED[..]),
+        (5, "issued > made)", "issued >= made)", earlier, &[NOT_COVERED][..]),
+        (6, "return isinstance(doc.get(\"known-problems\"), list)", "return True", lists, &LISTS[..]),
+    ] {
+        let mutant = src.replace(from, to);
+        assert_ne!(mutant, src, "mutant {n} did not apply");
+        let m = dir.join(format!("state-{n}.py"));
+        std::fs::write(&m, mutant).unwrap();
+        let (p, r) = both_with(&m, &format!("m{n}"), &serve(fx), None);
+        assert_ne!(p, r, "the comparison missed mutant {n}");
+        let red = expected(&states(&p), want).expect_err("the expected states missed a mutant");
+        expected(&states(&r), want).unwrap();
+        eprintln!("mutant {n} red: {red}");
+    }
+
+    // 7. Guess: take any word of the title for the tool, not only the first.
+    let guess = src.replace("word = (p[\"title\"].split() or [\"\"])[0]",
+        "word = next((w for w in p[\"title\"].split() if w in names), \"\")");
+    assert_ne!(guess, src, "mutant 7 did not apply");
+    let m7 = dir.join("guess.py");
+    std::fs::write(&m7, guess).unwrap();
+    let caught = (0..10)
+        .filter(|seed| {
+            let (p, r) = both_with(&m7, &format!("m7-{seed}"), &serve(Fixture::new(synthetic(*seed))), None);
+            p != r
+        })
+        .count();
+    assert!(caught > 0, "the harness missed a generator that guesses the tool");
+    eprintln!("mutant 7 red on {caught} of 10 registries");
+    // 8. Take the withdrawals from the newest document only.
+    // 9. Take a layer as withdrawn only when a reason is given.
+    // 12. A problem that names no layer concerns none.
+    // 13. An unknown severity is the mildest one.
+    // 14. Take the support end from the newest document only.
+    // 15. Ignore the support end of a composition's parts.
+    // 10. Take a part by its name, whatever its digest is.
+    // 11. Compare with the registry's digest, which is never the one named.
+    for (n, from, to, fx, want) in [
+        (8, "slots.append(\"yanks\")", "pass", withdrawals(), withdrawn_as()),
+        (9, "\"withdrawn\": tag in yanked", "\"withdrawn\": bool(reason)", withdrawals(), withdrawn_as()),
+        (11, "elif src[\"manifest_digest\"] !=", "elif src[\"digest\"] !=", load_recorded(), recorded_parts()),
+        (10, "elif src[\"manifest_digest\"] != inc[\"digest\"]:", "elif False:", compositions(), composed_as()),
+        (12, "if not _names_layers(affected):", "if False:", gaps(), gaps_as()),
+        (13, "else 0,", "else 9,", gaps(), gaps_as()),
+        (14, "slots.append(\"support\")", "pass", gaps(), gaps_as()),
+        (15, "ends += [end(realms[", "ends += [] and [end(realms[", gaps(), gaps_as()),
+    ] {
+        let mutant = src.replace(from, to);
+        assert_ne!(mutant, src, "mutant {n} did not apply");
+        let m = dir.join(format!("field-{n}.py"));
+        std::fs::write(&m, mutant).unwrap();
+        let (p, r) = both_with(&m, &format!("m{n}"), &serve(Fixture::new(fx)), None);
+        assert_ne!(p, r, "the comparison missed mutant {n}");
+        let red = fields(&p, &want).expect_err("the expected fields missed a mutant");
+        fields(&r, &want).unwrap();
+        eprintln!("mutant {n} red: {red}");
+    }
+    eprintln!("negative controls: 15 of 15 caught (one-page mutant on 11 paged registries)");
 }
 
 /// Refresh tests/fixtures/recorded.json from ghcr.io. Network; run by hand:
@@ -560,9 +1025,9 @@ fn negative_controls() {
 #[ignore]
 fn record() {
     let pick: [(&str, &[&str]); 3] = [
-        ("layers", &["2026.09.20", "2026.10.0", "2026.11.0", "2026.11.49", "2026.11.50", "2026.12.0", "2026.12.1"]),
-        ("wasm-layers", &["2026.11.8", "2026.12.0"]),
-        ("covalent-layers", &["2026.10.0", "2026.11.32", "2026.11.33"]),
+        ("layers", &["2026.09.20", "2026.10.0", "2026.11.0", "2026.11.49", "2026.11.50", "2026.12.0", "2026.12.1", "2026.12.24", "2026.12.25", "2026.12.26"]),
+        ("wasm-layers", &["2026.11.8", "2026.12.0", "2026.12.9"]),
+        ("covalent-layers", &["2026.10.0", "2026.11.32", "2026.11.33", "2026.12.13"]),
     ];
     let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(true).build().into();
     let get = |url: &str, tok: Option<&str>, accept: Option<&str>| -> (Vec<u8>, Option<String>) {
@@ -599,7 +1064,8 @@ fn record() {
         let layer_tag = |t: &str| t.split('.').count() == 3 && t.split('.').all(|p| p.bytes().all(|c| c.is_ascii_digit()));
         let kept: Vec<String> = all.into_iter().filter(|t| tags.contains(&t.as_str()) || !layer_tag(t)).collect();
         let (mut manifests, mut blobs) = (serde_json::Map::new(), serde_json::Map::new());
-        for t in tags {
+        let statuses = kept.iter().map(String::as_str).filter(|t| t.starts_with("line-status-"));
+        for t in tags.iter().copied().chain(statuses) {
             let (raw, _) = get(
                 &format!("https://ghcr.io/v2/pulseengine/{repo}/manifests/{t}"),
                 Some(&tok),

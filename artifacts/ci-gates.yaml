@@ -239,9 +239,9 @@ artifacts:
 
   - id: REQ-VIEW-STYLED
     type: requirement
-    title: Every class the layer view emits is styled
+    title: Every class the layers page emits is styled
     description: >-
-      The view builds its whole DOM in JavaScript, so a class the script emits and the stylesheet does not define renders unstyled while everything still builds. Porting the prototype produced six such defects, all of which built cleanly.
+      The page's template, its components and layers.js write class names, and a class the stylesheet does not define renders unstyled while everything still builds. Porting the first version of the page produced six such defects, all of which built cleanly. Since the page was rebuilt in January 2027 its rows come from the template, not from JavaScript, so the template's components are read too.
     status: verified
     release: "0.34.0"
     category: functional
@@ -251,7 +251,7 @@ artifacts:
     type: verification
     title: check-layers-view.py
     description: >-
-      Diffs the classes layers.js emits against those _layers.scss defines, and catches a class name assigned where a CSS value belongs.
+      Diffs the classes templates/layers.html, its components and layers.js emit against those _layers.scss defines, and catches a class name assigned where a CSS value belongs.
     status: verified
     release: "0.34.0"
     method: automated-test
@@ -2012,7 +2012,7 @@ artifacts:
     type: verification
     title: fetch-layers equivalence with fetch-layers.py, one page and paged, negative-controlled
     description: >-
-      CI job fetch-layers-rust runs tools/fetch-layers/tests/equivalence.rs offline against a fixture registry: 12 recorded real layers (ghcr.io, 2026-12-04) and 60 seeded random registries, each served as one page and as pages of 3 or 4, plus seven failure paths; 129 of 129 cases identical on 2026-12-04, and a live run against ghcr.io gave byte-identical files (1,308,957 bytes, 108 pulseengine layers, newest 2026.12.1). Negative controls on every run: a script mutant that reads only the first tag page agrees on one-page registries and differs on all 11 paged ones; a mutant with `order` oldest-first differs; a perturbed generated_utc differs.
+      CI job fetch-layers-rust runs tools/fetch-layers/tests/equivalence.rs offline against a fixture registry: 17 recorded real layers with every line's status document (ghcr.io, 2027-01-01; 12 layers until then) and 60 seeded random registries, each served as one page and as pages of 3 or 4, plus eight failure paths and five status cases; 135 of 135 cases identical on 2027-01-01. On 2026-12-04 a live run against ghcr.io gave byte-identical files (1,308,957 bytes, 108 pulseengine layers, newest 2026.12.1). Negative controls on every run: a script mutant that reads only the first tag page agrees on one-page registries and differs on all 11 paged ones; a mutant with `order` oldest-first differs; a perturbed generated_utc differs.
     status: verified
     release: "0.72.0"
     method: automated-test
@@ -2120,3 +2120,28 @@ artifacts:
     links:
       - type: verifies
         target: REQ-SKILL-TRIGGERS-REAL-SESSIONS
+
+  - id: REQ-LAYERS-KNOWN-PROBLEMS
+    type: requirement
+    title: The layers page says what is listed for a layer, and never more
+    description: >-
+      Until January 2027 /layers showed only green badges, also on layers with published critical faults. tools/fetch-layers now reads each line's status document (tag line-status-YYYY.MM, or the copy a layer carries; highest counter) and gives every layer one state: problems, none_listed, not_covered, no_list, no_document, part_changed or part_missing. Only none_listed may read as clear, and it says "None listed" with the document's date. A layer that the document does not name and that is not older than the document is not_covered: covalent 2026.12.13's own copy listed two problems fewer than the document of the next day. A document without the field known-problems has no list, which is not an empty one. The same holds for withdrawn layers and the support end: each comes from the newest document that has it, and a layer is withdrawn when it is named, with or without a reason. A composition's part counts only if the digest the composition names is that of the signed layer manifest under that name; otherwise the layer is part_changed or part_missing. A problem that names no layer counts for its whole line, and an unknown severity comes before critical. The tool badges on /adopt/ name the newest layer, so they name its listed problem for that tool too. A tool is marked in the contents table only when its name is the first word of the problem's title; the rest are counted as not matched, for example kiln's in layers that carry it as kilnd. Titles and advice are shown as text, and only https:// addresses become links. Data older than seven days is not shown, by the template for a build that kept an old file and by layers.js for a page nobody rebuilt. Digests are checked; the DSSE signatures are not, and the page says so.
+    verification-criteria: >-
+      Fails if a known problem is missing from the page, if a layer whose status document is not newer reads as clear, if a missing list, withdrawal or support end reads as none, if a part replaced under the same name passes for the one that was named, if a badge on /adopt/ is silent about a listed problem, if HTML in a title reaches the page as markup, or if the page shows a layer from data more than seven days old.
+    status: verified
+    release: "0.89"
+    category: functional
+    priority: must
+
+  - id: VER-LAYERS-KNOWN-PROBLEMS
+    type: verification
+    title: Expected states in the fetch-layers tests, and the built page read back by check-layers-view.py
+    description: >-
+      tools/fetch-layers/tests/equivalence.rs holds six recorded layers to states read off the documents by hand, the recorded registry without its last correction to not_covered for 2026.12.26, and small registries to no_list, none_listed, a problem and a withdrawal kept from an older document, a withdrawal without a reason, changed and missing parts, and fields that are empty, unknown or left out. Mutants seen red on every run: the first known problem of each document dropped, a document issued together with the layer counted as covering it, a missing list read as empty, the tool guessed from any word of the title, withdrawals or support ends taken from the newest document only, a withdrawal taken only with a reason, a part taken by name or by the registry's digest, a problem without layers dropped, an unknown severity ranked last, and the support end of parts ignored. scripts/check-layers-view.py builds the page with zola from the committed snapshot with every state planted, and compares each row, each block, each title and the marks on the newest layer's tools with the data; a second build with data 7.5 days old must show no layer. Planted on every run and seen red: a dropped problem, a newer layer, a withdrawn one or one with a changed part shown as clear, a silent badge on /adopt/, HTML in a title, old figures on the page. Not covered: the age rule inside layers.js and the picking of another layer, which were tried by hand in Chrome on 2027-01-01, and the signatures.
+    status: verified
+    release: "0.89"
+    method: automated-test
+    test-location: tools/fetch-layers/tests/equivalence.rs
+    links:
+      - type: verifies
+        target: REQ-LAYERS-KNOWN-PROBLEMS

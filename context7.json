@@ -25,7 +25,7 @@
     "Claims that are load-bearing strings in a document are bound to evidence in `claims.yaml` and checked by the plugin's own `claim-verification` skill. Add a claim there rather than asserting it in prose.",
     "The CI gates are modelled in rivet: `artifacts/ci-gates.yaml` holds one `requirement` per gate with a `verification` that links to it, and each gate script carries a `# rivet: verifies REQ-...` marker. Run `rivet validate` and `rivet coverage --tests --scan-paths scripts`.",
     "A release is cut by bumping the version in both `.claude-plugin/marketplace.json` and the plugin's `plugin.json`, merging, then pushing a `vX.Y.Z` tag. The tag triggers `release.yml`; the workflow does not create tags. `scripts/check-plugin-version-current.py` makes the bump mandatory whenever the plugin changes.",
-    "Layer data on `/layers` comes from `static/layers.json`, written at deploy time by `scripts/fetch-layers.py` reading signed varve manifests from ghcr.io. It is never hand-edited, and the page states how old its data is."
+    "Layer data on `/layers` comes from `static/layers.json`, written at deploy time by `tools/fetch-layers` (equivalence oracle: `scripts/fetch-layers.py`) from varve's layer manifests and status documents on ghcr.io. Digests are checked, signatures are not. It is never hand-edited, and the page shows no figures older than seven days."
   ],
   "url": "https://context7.com/pulseengine/pulseengine.eu"
 }

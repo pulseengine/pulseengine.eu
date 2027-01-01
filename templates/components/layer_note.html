@@ -1,0 +1,21 @@
+{% component layer_note(state: string, layer: string, prev: string = "", before: string = "") %}
+{# What to say above the problem list when the layer has none of its own.
+   `before` is the state of `prev`, the layer before it. layers.js fills the
+   same sentences, from <template> copies, for another layer. #}
+{%- if state == "not_covered" -%}
+There is no status newer than {{ layer }} yet.
+  {%- if before == "problems" %} These are the problems of the layer before it, {{ prev }}. Some may be fixed in {{ layer }}, others may still be there.
+  {%- elif before == "none_listed" %} For {{ prev }}, the layer before it, none are listed either.
+  {%- endif -%}
+{%- elif state == "none_listed" -%}
+The status document lists no problem for {{ layer }}.
+{%- elif state == "no_list" -%}
+The status document for {{ layer }} has no list of problems, so this page cannot say.
+{%- elif state == "part_changed" -%}
+A layer that {{ layer }} is made of has changed under its name, so this page cannot say.
+{%- elif state == "part_missing" -%}
+A layer that {{ layer }} is made of is not in the registry, so this page cannot say.
+{%- elif state == "no_document" -%}
+There is no status document for {{ layer }}, so this page cannot say.
+{%- endif -%}
+{% endcomponent %}

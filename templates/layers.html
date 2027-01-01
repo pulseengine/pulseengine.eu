@@ -5,130 +5,215 @@
 
 {% block content %}
 {#
-  The layer evidence view. Everything on this page is read from
-  static/layers.json, which scripts/fetch-layers.py writes during the deploy by
-  pulling each layer's DSSE-wrapped metadata from ghcr.io. Manifest digests are
-  checked at ingest; DSSE signature verification is not yet done there. No figure
-  here is typed by hand, and the page states how old its data is.
+  Which layer to take, what is known to be wrong with it, what is in it, and
+  the older ones. Everything is read from static/layers.json, which
+  tools/fetch-layers writes during the deploy from the registry. No version,
+  date or state is typed here. Every manifest and blob is checked against its
+  digest there; the DSSE signatures are not, and the page says so.
 
-  A committed snapshot of layers.json keeps `zola build` working locally and in
-  CI, where there is no network. The freshness strip reports its age, so a stale
-  snapshot is visible rather than silently presented as current.
+  The whole page is rendered here, so it works without JavaScript. layers.js
+  only swaps in another layer when a reader picks one (#realm/layer), and it
+  copies the parts that carry a state from the nodes below instead of wording
+  them again.
+
+  Data older than `max_age` days is not shown. Two places apply it: this
+  template, for a build that kept an old file because the registry did not
+  answer, and layers.js, for a page nobody has rebuilt since.
 #}
 {% set layers = load_data(path="static/layers.json", required=false) %}
+{% set max_age = 7 %}
+{% set_global fresh = false %}
+{% if layers and layers.realms and layers.generated_utc %}
+  {% set read_at = layers.generated_utc | date(format="%s") | int %}
+  {% set built_at = now(utc=true) | date(format="%s") | int %}
+  {% if built_at - read_at <= max_age * 86400 %}{% set_global fresh = true %}{% endif %}
+{% endif %}
+{% set today = now(utc=true) | date(format="%Y-%m-%d") %}
+{% set names = ["pulseengine", "covalent", "pulseengine-wasm"] %}
 
-<div class="container lv" id="lv-root" data-src="{{ get_url(path='layers.json', cachebust=true) }}">
+<div class="container lv" id="lv-root" data-src="{{ get_url(path='layers.json', cachebust=true) }}"{% if layers and layers.generated_utc %} data-read="{{ layers.generated_utc }}"{% endif %} data-max-age="{{ max_age }}">
   <section class="page-section">
     <h1 class="section-heading">{{ section.title }}</h1>
-    <p style="max-width:62ch;">{{ section.description }}</p>
+    <p class="lv__lead">A layer is a dated, signed set of tool versions that belong together. You name one layer in your project, and everybody who works on it gets the same tools.</p>
 
-    {% if not layers or not layers.realms %}
-      <p class="lv__noscript" style="margin-top:1.5rem;">
-        Layer metadata has not been fetched for this build. Run
-        <code>python3 scripts/fetch-layers.py</code> to populate
-        <code>static/layers.json</code>.
-      </p>
-    {% else %}
+    {% if not fresh %}
+    <div class="lv__old">{{ <layers_old read={layers.generated_utc | default(value="")} days={max_age} /> }}</div>
+    {% endif %}
 
-    {# ── evidence figures (#201) ─────────────────────────────────────── #}
-    <div class="lv__eyebrow"><b>evidence</b> · measured, not stated</div>
-    <p class="lv__sub">Four figures, each re-derivable from a public registry.
-    Tap one for the exact command that produces it.
-    <span class="lv__stamp" id="lv-gen"></span></p>
+    {% if fresh %}
+    <div id="lv-data">
+    <p class="lv__age">Read from the registry on {{ layers.generated_utc | date(format="%-d %B %Y, %H:%M") }} UTC<span id="lv-ago"></span>.</p>
 
-    <div class="lv__figs" id="lv-figs"></div>
-
-    <div class="lv__fresh" id="lv-fresh" data-state="live">
-      <span class="lv__dot"></span>
-      <span id="lv-fresh-txt"></span>
-      <span class="lv__seg" role="group" aria-label="Preview freshness states">
-        <button type="button" data-st="live" aria-pressed="true">live</button>
-        <button type="button" data-st="aging" aria-pressed="false">aging</button>
-        <button type="button" data-st="stale" aria-pressed="false">stale</button>
-      </span>
+    <h2 class="lv__h" id="take">Which layer do I take, and is it all right?</h2>
+    <div class="lv__cards">
+    {% for name in names %}{% if name in layers.realms %}
+    {% set realm = layers.realms[name] %}
+    {% set tag = realm.order | first %}
+    {% set L = realm.layers[tag] %}
+    <article class="lv__take" id="take-{{ name }}" data-realm="{{ name }}" data-newest="{{ tag }}" data-channel="{{ L.channel }}">
+        <h3>{{ name }}</h3>
+        <p class="lv__for">{% if name == "pulseengine" %}Our own tools. Start here.{% elif name == "covalent" %}Our tools and the WebAssembly tools together. It names one layer of each and holds no tools itself.{% else %}WebAssembly tools made by others, such as wasmtime and wasm-tools.{% endif %}</p>
+        <p class="lv__num" data-f="layer">{{ tag }}</p>
+        <p class="lv__st" data-f="state">{{ <layer_state layer={L} /> }}</p>
+        <dl class="lv__facts">
+          <div><dt>Issued</dt><dd data-f="issued">{{ L.created | default(value=L.issued) | date(format="%-d %B %Y") }}</dd></div>
+          <div><dt>Supported until</dt><dd data-f="until">{% if L.supported_until %}{{ L.supported_until | date(format="%-d %B %Y") }}{% if L.supported_until < today %} (ended){% endif %}{% else %}not stated{% endif %}</dd></div>
+          {% if L.includes %}<div><dt>Made of</dt><dd data-f="parts">{% for i in L.includes %}<a href="#{{ i.realm }}/{{ i.layer }}">{{ i.realm }} {{ i.layer }}</a>{% if i.why %} ({{ i.why }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+        </dl>
+    </article>
+    {% endif %}{% endfor %}
     </div>
-    <p class="lv__sub" style="margin-top:.75rem;">The strip derives its state from
-    the age of the fetch: under a day is current, under a week is aging, beyond that
-    the figures are withheld rather than shown undated. The three buttons preview the
-    other states.</p>
 
-    {# ── the time machine (#205) ─────────────────────────────────────── #}
-    <div class="lv__eyebrow" style="margin-top:2.75rem;"><b>history</b> · what changed, layer by layer</div>
-    <h2 class="section-heading" style="font-size:1.35rem;">Layers, receding into the past</h2>
-    <p class="lv__sub">The front card is the layer you are reading; the cards behind it
-    are what came before. Scrub with the ruler, the arrows, or the arrow keys. For an
-    ordinary layer the diff is computed against the one behind it at two levels — tool
-    versions, and per-platform payloads. The second level catches a layer that ships
-    fewer builds than its predecessor without any version changing.
-    <strong>covalent</strong> carries no payloads of its own, so it gets a view of its own.</p>
+    <section class="lv__setup" id="setup">
+      <h3>Put it in your project</h3>
+      {% set first = layers.realms[names[0]] %}
+      <div class="lv__setup-in">
+        <div>
+          <p class="lv__cap">In <code>varve.toml</code>:</p>
+<pre class="lv__code"><code>manifest-version = 1
 
-    <div class="lv__realms" id="lv-realms" role="group" aria-label="Realm"></div>
-
-    {# Lines run in parallel, so chronology and line membership are two axes.
-       The chart puts time on the horizontal and gives each line its own lane,
-       which is the only shape that can show a layer cut into an older line
-       after a newer line opened. #}
-    <div class="lv__timeline" id="lv-timeline" aria-label="Layers by issue date"></div>
-    <p class="lv__sub" style="margin-top:.5rem">Time runs left to right and each
-    line has its own lane. The solid bar is the span a line received deposits;
-    the lighter tail is how long its newest layer stays supported. Two lanes
-    overlapping is two lines supported at once, which is the normal state once a
-    new line opens.</p>
-
-    <div class="lv__tm">
-      <div class="lv__stage" id="lv-stage">
-        <div class="lv__deck" id="lv-deck"></div>
-        <div class="lv__ctrl">
-          <button type="button" id="lv-older" aria-label="Older layer">← older</button>
-          <button type="button" id="lv-newer" aria-label="Newer layer">newer →</button>
+[toolchain]
+realm   = "<span data-s="realm">{{ names[0] }}</span>"
+channel = "<span data-s="channel">{{ first.layers[first.order | first].channel }}</span>"
+layer   = "<span data-s="layer">{{ first.order | first }}</span>"</code></pre>
+          <details class="lv__do" id="lv-others"><summary>The same for another realm</summary>
+            {% for name in names %}{% if name in layers.realms and not loop.first %}{% set realm = layers.realms[name] %}
+<pre class="lv__code"><code>realm   = "{{ name }}"
+channel = "{{ realm.layers[realm.order | first].channel }}"
+layer   = "{{ realm.order | first }}"</code></pre>
+            {% endif %}{% endfor %}
+          </details>
+        </div>
+        <div>
+          <p class="lv__cap">Then install it, and ask how many problems are listed for it:</p>
+<pre class="lv__code"><code>varve install
+varve status</code></pre>
+          <p class="lv__cap"><strong>First time?</strong> Get <a href="https://github.com/pulseengine/varve#readme" rel="noopener">varve</a>, and next to your <code>varve.toml</code> the file with the registries and their keys:</p>
+<pre class="lv__code"><code>curl -LO https://github.com/pulseengine/varve/releases/latest/download/varve-realms.toml</code></pre>
         </div>
       </div>
-      <div class="lv__scale" id="lv-scale" role="group" aria-label="Layer timeline"></div>
-      <div class="lv__det" id="lv-det"></div>
-    </div>
+    </section>
+    <p class="lv__sub"><strong>What this page checks.</strong> The states are read from varve's signed status documents. This page checks that each file matches its digest. It does not check the signatures. <code>varve install</code> and <code>varve status</code> do.</p>
 
-    <p class="lv__sub" style="margin-top:1.25rem;">
-      <strong>Reading the provenance column.</strong>
-      <code>cosign-sums</code> and <code>build-provenance</code> mean a signature or
-      an attestation covers the bytes, and the row says what it asserts.
-      <code>unverified</code> means nothing vouched for them: the payload was ingested
-      on an explicit operator decision, and the reason is signed into the layer
-      alongside it. Ingest checks each manifest's digest; it does not yet verify the
-      DSSE signatures, so this describes what the layers carry, not what this page
-      has verified. Showing that number is the point. A view that could only report
-      green would not be evidence.
-    </p>
-
-    <noscript>
-      <div class="lv__noscript" style="margin-top:1.5rem;">
-        <p><strong>The interactive view needs JavaScript.</strong> The underlying data
-        is <a href="{{ get_url(path='layers.json', cachebust=true) }}">layers.json</a>; what follows is
-        a plain summary of the same file, rendered at build time.</p>
-        {% for name, realm in layers.realms %}
-          <h3 style="font-family:var(--font-mono);font-size:1rem;margin-top:1rem;">{{ name }}</h3>
-          <table class="lv__tools">
-            <thead><tr><th>layer</th><th>issued</th><th>payloads</th><th>supported until</th></tr></thead>
-            <tbody>
-            {% for tag in realm.order %}
-              {% set L = realm.layers[tag] %}
-              <tr>
-                <td class="lv__n">{{ L.layer }}</td>
-                <td class="lv__p is-dim">{{ L.issued | default(value="—") | truncate(length=10, end="") }}</td>
-                <td class="lv__p is-dim">{{ L.payloads }}</td>
-                <td class="lv__p is-dim">{{ L.support_until | default(value="—") }}</td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
+    <h2 class="lv__h" id="problems">What is known to be wrong?</h2>
+    <p class="lv__sub">When a fault is found in a layer that is already out, it is written into the status document of its month. A layer itself never changes. This page shows what is listed for the tools of a layer. <a href="{{ get_url(path='@/errata.md') }}">Errata</a> is the page for everything we ship, products included.</p>
+    {% for name in names %}{% if name in layers.realms %}
+    {% set realm = layers.realms[name] %}
+    {% set tag = realm.order | first %}
+    {% set L = realm.layers[tag] %}
+    {% set_global from = L %}{% set_global before = "" %}
+    {% if L.status.state == "not_covered" and L.prev %}{% set_global from = realm.layers[L.prev] %}{% set_global before = from.status.state %}{% endif %}
+    <section class="lv__group" id="problems-{{ name }}">
+      <h3>{{ name }} <span data-f="layer">{{ tag }}</span></h3>
+      <p class="lv__note" data-f="note">{% if L.status.state != "problems" %}{{ <layer_note state={L.status.state} layer={tag} prev={L.prev | default(value="")} before={before} /> }}{% endif %}</p>
+      <ul class="lv__pbs" data-f="problems">
+        {% for n in from.status.problems %}
+        {{ <layer_problem p={realm.status[from.line_position.line].problems[n]} line={from.line_position.line} id={"problem/" ~ name ~ "/" ~ n} /> }}
         {% endfor %}
-      </div>
-    </noscript>
+      </ul>
+      {% set_global any = false %}{% for line, doc in realm.status %}{% if doc.problems %}{% set_global any = true %}{% endif %}{% endfor %}
+      {% if any %}
+      <details class="lv__fold"><summary>Older layers' problems</summary>
+        {% for line in realm.lines %}{% if line.line in realm.status and realm.status[line.line].problems %}
+        {% set doc = realm.status[line.line] %}
+        <h4>{{ line.line }} <span class="lv__dim">{{ doc.problems | length }} listed, status of {{ doc.issued | date(format="%-d %B %Y") }}</span></h4>
+        <ul class="lv__pbs">
+          {% for rank in range(end=5) %}{% for p in doc.problems %}{% if p.rank == rank %}
+          {{ <layer_problem p={p} line={line.line} id={name ~ "/" ~ line.line ~ "/" ~ loop.index0} /> }}
+          {% endif %}{% endfor %}{% endfor %}
+        </ul>
+        {% endif %}{% endfor %}
+      </details>
+      {% endif %}
+    </section>
+    {% endif %}{% endfor %}
 
+    <h2 class="lv__h" id="contents">What is in it?</h2>
+    <p class="lv__sub">The last column says how a tool's origin was checked when the layer was made. <em>Signed checksums</em>: the tool's own release signed them. <em>Signed build record</em>: the maker's build service signed what it built and from which source. <em>Not checked</em>: the maker publishes neither, and the layer carries our reason for taking it anyway.</p>
+    {% for name in names %}{% if name in layers.realms %}
+    {% set realm = layers.realms[name] %}
+    {% set tag = realm.order | first %}
+    {% set L = realm.layers[tag] %}
+    <details class="lv__fold" id="contents-{{ name }}"{% if loop.first %} open{% endif %}><summary>{{ name }} <span data-f="layer">{{ tag }}</span></summary>
+      <div data-f="contents">
+      {% set_global was = "" %}
+      {% if L.prev %}{% set_global was = L.prev %}{% set_global d = L.diff %}{% elif L.branched_from %}{% set_global was = L.branched_from.layer %}{% set_global d = L.branched_from %}{% endif %}
+      {% if was %}
+      <p class="lv__chg"><b>Changed since {{ was }}:</b> {% set_global any = false -%}
+        {%- if L.includes -%}
+          {%- for i in L.includes %}{% for o in realm.layers[was].includes %}{% if o.realm == i.realm and o.layer != i.layer %}{% if any %}, {% endif %}{{ i.realm }} {{ o.layer }} → {{ i.layer }}{% set_global any = true %}{% endif %}{% endfor %}{% endfor -%}
+        {%- else -%}
+          {%- for v in d.versions %}{% if any %}, {% endif %}{{ v.tool }} {{ v.from }} → {{ v.to }}{% set_global any = true %}{% endfor -%}
+          {%- for a in d.added %}{% if any %}, {% endif %}new: {{ a.tool | default(value=a) }}{% set_global any = true %}{% endfor -%}
+          {%- for r in d.removed %}{% if any %}, {% endif %}gone: {{ r }}{% set_global any = true %}{% endfor -%}
+          {%- for p in L.diff.platforms %}{% if p.lost %}{% if any %}, {% endif %}{{ p.tool }} no longer built for {{ p.lost | join(sep=" and ") }}{% set_global any = true %}{% endif %}{% endfor -%}
+        {%- endif -%}
+        {%- if not any %}no version{% endif %}.</p>
+      {% endif %}
+      {% if L.status.unmatched %}<p class="lv__note">{{ L.status.unmatched }} listed problem{{ L.status.unmatched | pluralize }} could not be matched to a tool for certain. See the list above.</p>{% endif %}
+      {% for i in L.includes %}{% if i.why %}<p class="lv__note">{{ i.realm }} {{ i.layer }} is {{ i.why }}, so its tools are not shown.</p>{% endif %}{% endfor %}
+      <div class="lv__scroll"><table class="lv__tools">
+        <thead><tr><th>Tool</th><th>Version</th>{% if L.includes %}<th>From</th>{% endif %}<th>Origin</th></tr></thead>
+        <tbody>
+        {% if L.includes %}
+          {% for i in L.includes %}{% if i.resolved %}{% for k, t in layers.realms[i.realm].layers[i.layer].tools %}
+          {{ <layer_tool t={t} realm={name} status={L.status} from={i.realm} /> }}
+          {% endfor %}{% endif %}{% endfor %}
+        {% else %}
+          {% for k, t in L.tools %}
+          {{ <layer_tool t={t} realm={name} status={L.status} /> }}
+          {% endfor %}
+        {% endif %}
+        </tbody>
+      </table></div>
+      </div>
+    </details>
+    {% endif %}{% endfor %}
+
+    <h2 class="lv__h" id="older">Older layers</h2>
+    <p class="lv__sub">Pick one to see it in the blocks above. The address then names it, so you can send the link.</p>
+    {% for name in names %}{% if name in layers.realms %}
+    {% set realm = layers.realms[name] %}
+    <section class="lv__group">
+      <h3>{{ name }}</h3>
+      {% for line in realm.lines %}
+      <details class="lv__fold"{% if loop.first %} open{% endif %}><summary>{{ line.line }} <span class="lv__dim">{{ line.layers | length }} layer{{ line.layers | length | pluralize }}</span></summary>
+        <table class="lv__list">
+          <thead><tr><th>Layer</th><th>Issued</th><th>Supported until</th><th>State</th></tr></thead>
+          <tbody>
+          {% for tag in line.layers %}
+          {% set L = realm.layers[tag] %}
+          <tr id="{{ name }}/{{ tag }}" data-state="{{ L.status.state }}" data-line="{{ line.line }}" data-p="{{ L.status.problems | join(sep=" ") }}" data-prev="{{ L.prev | default(value="") }}">
+            <td><a href="#{{ name }}/{{ tag }}">{{ tag }}</a></td>
+            <td data-l="Issued">{{ L.created | default(value=L.issued) | date(format="%-d %B %Y") }}</td>
+            <td data-l="Supported until">{% if L.supported_until %}{{ L.supported_until | date(format="%-d %B %Y") }}{% if L.supported_until < today %} (ended){% endif %}{% else %}not stated{% endif %}</td>
+            <td>{{ <layer_state layer={L} /> }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </details>
+      {% endfor %}
+    </section>
+    {% endif %}{% endfor %}
+
+    <p class="lv__sub">The same data as a file: <a href="{{ get_url(path='layers.json', cachebust=true) }}">layers.json</a>.</p>
+    </div>
     {% endif %}
   </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{# Sentences layers.js fills in for another layer, worded once, by the same
+   components as above. Outside <main>, so they are not part of the page's text. #}
+{% for s in ["none_listed", "no_list", "no_document", "part_changed", "part_missing"] %}
+<template data-note="{{ s }}">{{ <layer_note state={s} layer="{layer}" /> }}</template>
+{% endfor %}
+{% for b in ["problems", "none_listed", ""] %}
+<template data-note="not_covered {{ b }}">{{ <layer_note state="not_covered" layer="{layer}" prev="{prev}" before={b} /> }}</template>
+{% endfor %}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+<template id="lv-old">{{ <layers_old read={layers.generated_utc | default(value="")} days={7} /> }}</template>
 <script src="{{ get_url(path='layers.js', cachebust=true) }}" defer></script>
 {% endblock %}

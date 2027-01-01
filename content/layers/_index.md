@@ -1,5 +1,5 @@
 +++
 title = "Layers"
-description = "What the varve layers carry, how each one differs from the last, and how long it is supported — read from the layer manifests in the registry, whose digests are checked at ingest."
+description = "Which varve layer to take, how to install it, what is known to be wrong with it, and what is in it. Read from the registry at every deploy."
 template = "layers.html"
 +++
