@@ -29,6 +29,13 @@
       {% endif %}
     </header>
     <div class="blog-post__content">
+      {# One line per open erratum of this product, from the front matter of content/errata.md. #}
+      {% set errata = get_page(path="errata.md") %}
+      {% for e in errata.extra.errata %}
+      {% if e.product == page.title and not e.fixed_in %}
+      <p class="prod__erratum"><strong>Known fault {{ e.id }}</strong> {{ e.short }} <a href="{{ errata.permalink }}#{{ e.id | lower }}">What to do now</a></p>
+      {% endif %}
+      {% endfor %}
       {% set_global rest = content %}
       {% if page.extra.figures %}
       {% for fig in page.extra.figures %}
