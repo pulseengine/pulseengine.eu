@@ -30,10 +30,11 @@ The dashed border marks the part that nobody has to believe.
 
 Look at how careful engineering treats those who propose something:
 
-- **People.** In safety projects the author of a piece of work isn't the one who
-  signs it off. Somebody else looks at it, independently. That is no judgement
-  on the author.
-- **Software from elsewhere.** The standard for medical software has a name for it:
+- **People.** In safety projects the author of critical work isn't the only one who
+  signs it off. The higher the risk, the more independent the second look has to
+  be. That is no judgement on the author.
+- **Software from elsewhere.** The standard for medical software, IEC 62304, has a name
+  for it:
   *software of unknown provenance*. It may be used. But you have to say what you
   need from it, which version you have, and follow its known problems
   ([Johner Institute](https://blog.johner-institute.com/iec-62304-medical-software/off-the-shelf-software-ots-versus-soup/)).
@@ -47,7 +48,7 @@ Look at how careful engineering treats those who propose something:
   ([ORNL, 2012, pages 60 and 61](https://info.ornl.gov/sites/publications/files/Pub40293.pdf#page=82)).
   Engineers call that a *safety bag*.
 - **Mathematics.** In one old family of proof programs, called LCF, any helper may
-  search for a proof, however strange its way is. Only a small set of rules can
+  search for a proof, however strange its method. Only a small set of rules can
   turn the result into a theorem
   ([Gordon](https://www.cl.cam.ac.uk/archive/mjcg/papers/HolHistory.pdf)).
 
@@ -65,11 +66,11 @@ likely, but it doesn't show you the one that is there.
 the work and the test from the same misunderstanding. Both agree, and both are
 wrong. That happens to the best people, and it has nothing to do with effort.
 
-**Trust can't be handed on.** I may know a colleague for twenty years. The person
+**Trust can't be handed on.** I may have known a colleague for twenty years. The person
 who stands under the machine doesn't. What you can hand on is what was checked,
 how, and with which result.
 
-**Who can learn can't be certain.** Edward A. Lee argues that we can't have
+**Whoever can learn can't be certain.** Edward A. Lee argues that we can't have
 [certainty and intelligence](https://topos.institute/events/topos-colloquium/slides/2024-04-18.pdf)
 in the same thing: whoever is certain has nothing left to learn. That goes for
 people as well as for AI. So don't ask the proposer for certainty. Let it be
@@ -87,7 +88,8 @@ the check has to become a machine too. Products have worked like this for decade
 with one part that proposes and another that can say no. Now the same pattern
 moves into development.
 
-We aren't the first to see this. *rulewarden* puts
+We aren't the first to see this. Thanatchon
+Chongmankhong's *rulewarden* puts
 [run-time assurance around coding agents](https://thanatchon36.github.io/rulewarden/paper/paper.pdf),
 and Puxue Tan describes AI, for work that a machine can check, as an
 [untrusted generator behind a gate](https://arxiv.org/abs/2610.04084).
@@ -100,8 +102,9 @@ another agent does. Everything is green, and that is taken as enough.
 It isn't, for three reasons:
 
 - **The tests may only repeat the code.** They show that the code does what it
-  does, not that it does what was asked for. The misunderstanding is in both.
-- **A review sees what is there.** The test that is missing isn't on the page.
+  does, not that it does what was asked for.
+- **A review of the tests sees the tests.** The one that is missing isn't on the
+  page.
 - **Green doesn't say that red was possible.** A test that can't fail looks
   exactly like one that passed.
 
@@ -113,6 +116,7 @@ What helps:
    you think.
 3. **Ask for the gaps, not for the tests.** Which requirement has no test? Which
    case did nobody think of: too late, empty, twice, switched off in the middle?
+   A program can list the requirements without a test; a person looks at the cases.
 4. **Add a check of another kind.** A rule that has to hold for every input, a
    proof, a comparison with a second program, a trial on the real device.
 
@@ -147,12 +151,13 @@ wouldn't be enough.
 
 1. **The proposer never decides.** That goes for an agent and for me. And nobody
    may loosen the check to get through.
-2. **The check has to be able to say no.** We plant a mistake and look whether
-   the check finds it. Many of our older checks still have to go through this;
-   [this list](/tested-checks/) shows how far we are.
+2. **The check has to be able to say no.** We plant a mistake and see whether the
+   check finds it. Most of our
+   checks still have to go through this: on 24 December 2026 we could show it for
+   25 of 254 ([list](/tested-checks/)).
 3. **The check needs its own view.** The test comes from the requirement, not
    from the code, and from somebody who hasn't seen the code. If that is another
-   agent, it starts fresh, gets only the requirement, and is best a different
+   agent, it starts fresh, gets only the requirement, and is ideally a different
    model. Wherever possible, a program has the last word and not an agent.
 
 ## Can you certify that?
@@ -162,7 +167,8 @@ Not the agent, and we don't claim it. Nothing of ours is certified or qualified.
 A safety standard asks for more than a good result. It wants a plan, evidence for
 every requirement, independent checks, and people who answer for it. An agent
 can't answer for anything. It can help to produce the evidence, and evidence can
-be checked, whoever wrote it.
+be checked, whoever wrote it. Standards also ask how the work was done and whether
+the people were competent. What that means for agents is still open.
 
 That leads to the next question: who checks the checker? If the yes of a tool is
 to count, somebody has to show that the tool can be relied on for exactly that. A
@@ -178,8 +184,9 @@ the code?
 A safety bag asks whether a command is safe, not whether it is the right one.
 Our checks have a similar limit. They only know the rules that somebody wrote
 down. Whether these are the right rules, and whether one is missing, remains a
-question for people. And it goes wrong: our water alarm wohl can miss a leak.
-That is the first entry on our new [errata page](/errata/); the other projects
+question for people. And things do
+go wrong, whatever the cause: our water alarm wohl can miss a leak, so don't rely
+on it. That is the first entry on our new [errata page](/errata/); the other projects
 still have to follow.
 
 This is how we want to work in PulseEngine, and we don't keep all three rules
