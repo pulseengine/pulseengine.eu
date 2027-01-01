@@ -1,0 +1,26 @@
+{% component layer_state(layer: map) %}
+{#
+  A layer's state, in words. The state itself is computed by tools/fetch-layers
+  from the line's signed status document; this only says it. "None listed"
+  is for one state only, and never for a layer the document does not cover. It
+  says what the document lists, not that there are no problems.
+#}
+{%- set s = layer.status -%}
+{%- set_global on = s.issued | default(value="") -%}
+{%- if on -%}{%- set_global on = on | date(format="%-d %B %Y") -%}{%- endif -%}
+{%- if s.yanked -%}
+<b class="lv__state is-bad">Withdrawn</b> <span class="lv__why">{{ s.yanked }}</span>
+{%- elif s.state == "problems" -%}
+<b class="lv__state {% if s.worst | lower == "critical" or s.worst | lower == "high" %}is-bad{% else %}is-warn{% endif %}">{{ s.count }} known problem{{ s.count | pluralize }}, worst: {{ s.worst }}</b> <span class="lv__why">Status of {{ on }}{% if not s.covered %}, which is not newer than this layer, so there may be more{% endif %}.</span>
+{%- elif s.state == "none_listed" and layer.includes and not s.parts_clear -%}
+<b class="lv__state is-warn">None listed here, but see its parts</b> <span class="lv__why">Status of {{ on }}. Not every layer it is made of is free of known problems.</span>
+{%- elif s.state == "none_listed" -%}
+<b class="lv__state is-ok">None listed</b> <span class="lv__why">Status of {{ on }}.</span>
+{%- elif s.state == "not_covered" -%}
+{% if s.issued == layer.created %}<b class="lv__state is-warn">Not checked since it was issued</b> <span class="lv__why">Its status was written together with the layer, on {{ on }}, and lists nothing for it.</span>{% else %}<b class="lv__state is-warn">Not covered yet</b> <span class="lv__why">The status, of {{ on }}, is older than this layer.</span>{% endif %}
+{%- elif s.state == "no_list" -%}
+<b class="lv__state is-none">No list</b> <span class="lv__why">The status document, of {{ on }}, has no list of problems. Nothing is known either way.</span>
+{%- else -%}
+<b class="lv__state is-none">No status document</b> <span class="lv__why">Nothing is known either way.</span>
+{%- endif -%}
+{% endcomponent %}

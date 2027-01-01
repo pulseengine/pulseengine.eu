@@ -16,6 +16,7 @@ Chip makers publish one errata sheet per chip, with every known fault, the affec
 ours. A fault stays listed after it is fixed, with the version that fixes it.
 
 This page is new. So far only wohl is entered. For all other projects, look at the README and the release notes.
+What is listed for the tools of a varve layer is on the [layers](@/layers/_index.md) page.
 
 | Number | Product | Affected | Fixed in |
 |---|---|---|---|

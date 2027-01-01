@@ -165,7 +165,8 @@ binaries a project runs. Inside a pinned project a shim refuses any tool the
 layer does not carry unless you opt in per tool from a user-level file; outside
 one it refuses outright. It never silently falls back to whatever is on `PATH`.
 The
-[layers](@/layers/_index.md) page shows what each layer carries. The method
+[layers](@/layers/_index.md) page shows which layer to take, how to install it
+and what it carries. The method
 that drives the tools ships as
 [pulseengine-claude](https://github.com/pulseengine/pulseengine.eu/tree/main/claude-tooling),
 a Claude Code plugin; [How it works](@/how-it-works.md) explains its loop.
@@ -181,7 +182,8 @@ that were released. A pre-1.0 release does not promise:
   releases. Pin exact versions, either per tool or through a varve layer.
 - **Qualification.** No tool is qualified under a safety standard, and no
   external assessor has audited any of them. The schemas for safety standards
-  are schemas, not certification.
+  are schemas, not certification. What is known to be wrong with the tools of a
+  layer is listed on the [layers](@/layers/_index.md) page.
 - **A final trust root.** varve layers are signed with a provisional rolling
   key. The trust root of a qualified channel waits for a v1.0 ceremony that has
   not happened, and key rotation and revocation do not exist yet.

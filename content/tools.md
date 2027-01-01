@@ -156,7 +156,8 @@ In the Use it view, [varve](https://github.com/pulseengine/varve)'s band runs
 as one signed, dated, digest-pinned layer. sigil answers *"is this component what
 it claims to be?"*, and varve answers *"are the tools that produced it the ones
 you think, on every machine and every runner?"* varve is a packaging line outside
-the assembly line; it makes "which pipeline ran" answerable.
+the assembly line; it makes "which pipeline ran" answerable. The [layers](@/layers/_index.md) page
+says which layer to take and what is known to be wrong with it.
 
 A per-project `varve.toml` names a realm and a layer; the realm supplies both the
 registry and the trust root, so no environment variable is involved. Outside a

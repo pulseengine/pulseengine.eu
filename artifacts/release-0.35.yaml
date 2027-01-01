@@ -100,7 +100,9 @@ artifacts:
     description: >-
       /layers says what a layer carries and how long it is supported, and gives
       a reader no way to obtain it. The registry coordinates are already on the
-      page; the commands are not.
+      page; the commands are not. Since January 2027 the page's setup block
+      gives them, taken from `varve docs`; running them from a clean machine
+      is not tested yet, so this stays a draft.
     status: draft
     category: functional
     priority: could

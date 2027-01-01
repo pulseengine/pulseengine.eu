@@ -1,0 +1,11 @@
+{% component layer_tool(t: map, realm: string, status: map, from: string = "") %}
+{# One tool of a layer. layers.js builds the same row for another layer;
+   scripts/check-layers-view.py holds the two label lists to each other. #}
+{% set_global hit = {} %}{% if t.name in status.tools %}{% set_global hit = status.tools[t.name] %}{% endif %}
+<tr>
+  <td><span class="lv__n">{{ t.name }}</span>{% if t.kind != "tool" %} <span class="lv__dim">{{ t.kind }}</span>{% endif %}{% if hit.count %} <a class="lv__hit {% if hit.rank < 2 %}is-bad{% elif hit.rank == 2 %}is-warn{% else %}is-none{% endif %}" href="#problem/{{ realm }}/{{ hit.first }}">{{ hit.count }} known problem{{ hit.count | pluralize }}, {% if hit.count > 1 %}worst: {% endif %}{{ hit.worst }}</a>{% endif %}</td>
+  <td class="lv__v">{% if t.repo and t.release %}<a href="https://github.com/{{ t.repo }}/releases/tag/{{ t.release }}" rel="noopener">{{ t.version }}</a>{% else %}{{ t.version }}{% endif %}</td>
+  {% if from %}<td class="lv__dim">{{ from }}</td>{% endif %}
+  <td><details class="lv__do"><summary>{% if t.proof == "cosign-sums" %}Signed checksums{% elif t.proof == "build-provenance" %}Signed build record{% elif t.proof == "unverified" %}Not checked{% else %}{{ t.proof | default(value="Not stated") }}{% endif %}</summary><p>{{ t.asserts | default(value="The layer gives no detail.") }}</p></details></td>
+</tr>
+{% endcomponent %}

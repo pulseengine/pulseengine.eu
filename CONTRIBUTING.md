@@ -201,6 +201,11 @@ component nobody uses, and one the guide invents fails the build.
 | `tree(root, parts)` | ASCII-art directory tree | `{% <tree root="crates"> %}...{% </tree> %}` |
 | `factory_views` | The factory views panel; takes no arguments | `{{< factory_views />}}` |
 | `tstat(key, fallback)` | A tool's status badge (version, pre-1.0, varve layer) read from `static/layers.json`; for templates, not posts, since the markdown twins do not render it | `{% <tstat key="rivet"> %}{% </tstat> %}` |
+| `layer_state(layer)` | What is listed for a varve layer, in words; for `templates/layers.html` | `{{ <layer_state layer={L} /> }}` |
+| `layer_problem(p, line, id)` | One known problem from a line's status document; for `templates/layers.html` | `{{ <layer_problem p={p} line="2026.12" /> }}` |
+| `layer_note(state, layer, prev)` | The sentence above a layer's problem list; for `templates/layers.html` | `{{ <layer_note state={s} layer={tag} /> }}` |
+| `layer_tool(t, from)` | One tool's row; for `templates/layers.html` | `{{ <layer_tool t={t} /> }}` |
+| `layers_old(read, days)` | The notice shown instead of old layer data; for `templates/layers.html` | `{{ <layers_old read={d} days={n} /> }}` |
 | `extref(target, text)` | A link into another repo's docs, resolved against the pinned release inventory (`data/docs-pins.toml`); shows the tag. Never write a bare `extref://` markdown link: `docs-pins check` fails it | `{{< extref target="extref://loom/how-to/optimize#run" />}}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
 
