@@ -186,16 +186,16 @@ judged once and then says the same thing every time, and we can test it with a
 planted mistake. Nobody can do that with a reader who is tired on a Friday evening.
 
 And I can't look at everything any more. Agents are too fast for that, and they
-won't get slower. I can look closely in certain places, and there I want to or have
-to: where a mistake could hurt somebody, where a check is missing or weak, where
+won't get slower. I can still look closely in certain places: where a mistake could hurt somebody, where a check is missing or weak, where
 something surprises me. It should also be a few places picked by chance, because
 otherwise I only look where I already have a suspicion. But reading and
 understanding all of it, every time, won't work any more. The rest has to hold
 without me.
 
 I expect this to matter far beyond us. Functional safety asks what happens when
-something breaks. Its younger sister SOTIF asks what happens when nothing is broken
-and the situation is simply one that nobody thought of. Both will reach companies
+something breaks. SOTIF, the safety of the intended function, asks what happens when
+nothing is broken and the product still isn't up to the situation, or somebody uses
+it in a way you could have expected. Both will reach companies
 that have never done this, and many of them won't read what their agents have
 written. If safety then hangs on one person who reads and understands everything,
 it won't be there. It has to come with evidence that somebody else can check.
