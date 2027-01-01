@@ -118,6 +118,31 @@ What helps:
 
 Agents can help with all four. But none of the four rests on believing them.
 
+## The AI does it, a person understands it
+
+That is a good rule, and others have written it down.
+[Eclipse S-CORE](https://eclipse-score.github.io/process_description/main/process_areas/process_management/guidance/ai_usage_guideline.html),
+an open software platform for cars, allows AI. But whoever hands in a change has to
+have understood it and must be able to defend it. And what an AI tool puts out
+doesn't count as evidence until a person has reviewed it.
+
+Understanding can do something that our tests can't: it notices that we asked for
+the wrong thing. But a person who understands a change can still miss the mistake
+in it. So we need both, the person and the check. Three things make the
+understanding real:
+
+- **Small steps.** What is too big to explain is too big to accept. In S-CORE a
+  reviewer may turn down what they don't understand.
+- **Your own words.** What was asked for? What is different now? What happens when
+  it fails? How do we know? Whoever can only repeat the agent's summary hasn't
+  understood it yet.
+- **Time for it.** An agent is done in minutes. Understanding takes as long as it
+  always did, and that sets the pace.
+
+I don't read every line that our agents write. I have to understand the goal, the
+risk and the evidence. For a product that people's safety depends on, that
+wouldn't be enough.
+
 ## Three rules we take from it
 
 1. **The proposer never decides.** That goes for an agent and for me. And nobody
