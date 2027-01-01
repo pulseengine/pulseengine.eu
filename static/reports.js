@@ -37,6 +37,11 @@ function cell(c, label) {
   main.append(c.href ? link(c.href, c.main) : c.main);
   td.append(main);
   for (const s of c.sub || []) td.append(' ', el('span', 'rp__sub', s));
+  if (c.also) {
+    const more = el('span', 'rp__sub');
+    more.append(link(c.also.href, c.also.main));
+    td.append(' ', more);
+  }
   return td;
 }
 

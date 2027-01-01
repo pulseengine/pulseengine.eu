@@ -37,7 +37,7 @@
     </section>
 
     <section class="rp__part"><h2 id="what-was-tested">4. What was tested</h2>
-      {% if d.tests and d.tests.passed + d.tests.failed > 0 %}<p>Test run{% if d.tests.date %} of {{ d.tests.date | date(format="%-d %B %Y") }}{% endif %}: <b>{{ d.tests.passed }}</b> passed, <b>{{ d.tests.failed }}</b> failed, <b>{{ d.tests.skipped }}</b> skipped{% if d.tests.not_run %}, <b>{{ d.tests.not_run }}</b> not run{% endif %}. Tests that were left out of the run may be missing from this list.</p>
+      {% if d.tests and d.tests.passed + d.tests.failed > 0 %}<p>Test run{% if d.tests.date %} of {{ d.tests.date | date(format="%-d %B %Y") }}{% endif %}: <b>{{ d.tests.passed }}</b> test case{{ d.tests.passed | pluralize }} passed, <b>{{ d.tests.failed }}</b> failed, <b>{{ d.tests.skipped }}</b> skipped{% if d.tests.not_run %}, <b>{{ d.tests.not_run }}</b> not run{% endif %}. Counted in the file of this release; one case can be a single test or a group of them. Tests that were left out of the run may be missing from this list.</p>
       {% elif d.tests %}<p class="rp__no">The published test results contain no test that ran{% if d.tests.skipped %} ({{ d.tests.skipped }} skipped){% endif %}. That is not a pass.</p>
       {% else %}<p class="rp__no">Results of the test runs: {{ c.tests.main }}{% if c.tests.state == "release" %}, not shown yet. <a href="{{ c.tests.href }}">Open the release</a>{% else %}.{% endif %}</p>{% endif %}
       {% if d.recorded %}<p class="rp__no">The report also lists {{ d.recorded.runs }} test run{{ d.recorded.runs | pluralize }}{% if d.recorded.newest %}, the newest of {{ d.recorded.newest | date(format="%-d %B %Y") }}{% endif %}, with {{ d.recorded.passed }} passed and {{ d.recorded.failed }} failed. It does not say which version was tested, so it isn't counted as a result of this one.</p>{% endif %}
@@ -58,7 +58,8 @@
       <p>Known problems{% if d.layers %} in layer {{ d.layers[0] }}{% endif %}: {% if d.known.href %}<a href="{{ d.known.href }}">{{ d.known.main }}</a>{% else %}{{ d.known.main }}{% endif %}{% if d.known.sub %} ({{ d.known.sub | join(sep=", ") }}){% endif %}.</p>
       {% for f in d.faults %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>{% endfor %}
       {% if d.errata %}<p class="rp__warn">In our errata: {% for e in d.errata %}<a href="{{ get_url(path='@/errata.md') }}#{{ e | lower }}">{{ e }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-      <p>The <a href="{{ d.release_url }}" rel="noopener">release page</a> can name more.</p>
+      {% if d.notice %}<p class="rp__warn">The <a href="{{ d.notice }}" rel="noopener">release page</a> of this version names known faults. Read it before you use the tool.</p>
+      {% else %}<p>The <a href="{{ d.release_url }}" rel="noopener">release page</a> can name more.</p>{% endif %}
       {% if d.wrong %}<p>What the project itself has thought of:</p>{{ <report_numbers list={d.wrong} /> }}
       {% else %}<p class="rp__no">The project's own list of hazards: not in a report.</p>{% endif %}
     </section>

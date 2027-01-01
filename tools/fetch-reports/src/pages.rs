@@ -129,6 +129,15 @@ pub struct Cell {
     pub sub: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
+    /// A second link, where one cell has to name two sources.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub also: Option<Link>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Link {
+    pub main: String,
+    pub href: String,
 }
 
 impl Cell {
@@ -138,6 +147,7 @@ impl Cell {
             main,
             sub,
             href: None,
+            also: None,
         }
     }
     fn none() -> Cell {
@@ -146,6 +156,7 @@ impl Cell {
             main: "not in a report".into(),
             sub: vec![],
             href: None,
+            also: None,
         }
     }
 }
@@ -351,25 +362,32 @@ fn cells(
                     })
                 }
                 "tests" => f.tests.as_ref().map(|r| {
-                    let (passed, failed) = (
-                        format!("{} passed", r.passed),
-                        format!("{} failed", r.failed),
-                    );
+                    // What was counted stands in the cell: one entry of the
+                    // file can be a single test or a group of them.
+                    let cases =
+                        |n, what: &str| format!("{} {what}", plural(n, "test case", "test cases"));
                     let mut c = if !r.ran() {
                         Cell {
                             main: "no test ran".into(),
                             ..Cell::none()
                         }
                     } else if r.failed > 0 {
-                        Cell::has(failed, vec![passed])
+                        Cell::has(
+                            cases(r.failed, "failed"),
+                            vec![format!("{} passed", r.passed)],
+                        )
                     } else {
-                        Cell::has(passed, vec![failed])
+                        Cell::has(
+                            cases(r.passed, "passed"),
+                            vec![format!("{} failed", r.failed)],
+                        )
                     };
                     for (n, what) in [(r.skipped, "skipped"), (r.not_run, "not run")] {
                         if n > 0 {
                             c.sub.push(format!("{n} {what}"));
                         }
                     }
+                    c.sub.push("in the file of this release".into());
                     c
                 }),
                 "branches" => f.branches.as_ref().map(|b| match b {
@@ -404,6 +422,7 @@ fn cells(
                     main: "on the release".into(),
                     sub: vec!["not shown yet".into()],
                     href: Some(release_url(t)),
+                    also: None,
                 };
             }
             if let Some((_, v, href)) = older.as_ref().filter(|(c, _, _)| c == column) {
@@ -412,6 +431,7 @@ fn cells(
                     main: "older report".into(),
                     sub: vec![v.to_string()],
                     href: Some(href.clone()),
+                    also: None,
                 };
             }
             let mut none = Cell::none();
@@ -443,6 +463,7 @@ fn problems(layer: &Value, tag: &str, newest: bool, parts: &BTreeSet<String>) ->
         main: main.into(),
         sub,
         href: None,
+        also: None,
     };
     let hits: Vec<&Value> = parts.iter().filter_map(|p| s["tools"].get(p)).collect();
     if let Some(worst) = hits
@@ -469,6 +490,7 @@ fn problems(layer: &Value, tag: &str, newest: bool, parts: &BTreeSet<String>) ->
                 Some(f) if newest => format!("/layers/#problem/{REALM}/{f}"),
                 _ => format!("/layers/#{REALM}/{tag}"),
             }),
+            also: None,
         };
     }
     let unmatched = s["unmatched"].as_u64().unwrap_or(0);
@@ -509,19 +531,37 @@ pub struct Fault {
     #[serde(default)]
     detail: String,
     url: String,
+    /// A second public source.
+    #[serde(default)]
+    issue: String,
+}
+
+/// A version whose own release page names known faults. This site only links
+/// the page: it neither counts nor retells them.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Notice {
+    tool: String,
+    version: Version,
+    url: String,
+    /// Stands there word for word; for `check_faults`, never shown.
+    phrase: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Known {
+    #[serde(default)]
+    fault: Vec<Fault>,
+    #[serde(default)]
+    notice: Vec<Notice>,
 }
 
 /// The list is this site's own, so a mistake in it stops the build.
-fn read_faults(root: &Path) -> Result<Vec<Fault>, String> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct List {
-        #[serde(default)]
-        fault: Vec<Fault>,
-    }
+fn read_faults(root: &Path) -> Result<Known, String> {
     let path = root.join("data/known-faults.toml");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let list: List = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let list: Known = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
     for f in &list.fault {
         if f.from > f.to {
             return Err(format!(
@@ -534,7 +574,60 @@ fn read_faults(root: &Path) -> Result<Vec<Fault>, String> {
             return Err(format!("{}: {} has no public source", path.display(), f.id));
         }
     }
-    Ok(list.fault)
+    for n in &list.notice {
+        let page = format!("https://github.com/pulseengine/{}/releases/tag/", n.tool);
+        let tag = n.url.strip_prefix(&page);
+        // `v1.2.3`, or `falcon-v1.2.3` where a repository releases several things.
+        let fits = tag.is_some_and(|t| {
+            let v = format!("v{}", n.version);
+            t == v || t.ends_with(&format!("-{v}"))
+        });
+        let why = if !fits {
+            "does not link the release page of that version"
+        } else if n.phrase.trim().len() < 20 {
+            "has too short a phrase to look for"
+        } else {
+            continue;
+        };
+        return Err(format!(
+            "{}: the notice for {} {} {why}",
+            path.display(),
+            n.tool,
+            n.version
+        ));
+    }
+    Ok(list)
+}
+
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether every release page that is linked still holds its phrase; returns
+/// how many pages were looked at. None at all is an error.
+pub fn check_faults(
+    root: &Path,
+    get: &dyn Fn(&str) -> Result<String, String>,
+) -> Result<usize, String> {
+    let list = read_faults(root)?.notice;
+    let mut bad = 0;
+    for n in &list {
+        let says = match get(&n.url) {
+            Ok(html) if one_line(&facts::all_text_of(&html)).contains(&one_line(&n.phrase)) => "ok",
+            Ok(_) => "PHRASE GONE",
+            Err(_) => "PAGE NOT READ",
+        };
+        bad += usize::from(says != "ok");
+        println!(
+            "{says:<13} {} {}: \"{}\" {}",
+            n.tool, n.version, n.phrase, n.url
+        );
+    }
+    match (list.len(), bad) {
+        (0, _) => Err("no notice in data/known-faults.toml, so nothing was checked".into()),
+        (n, 0) => Ok(n),
+        (n, _) => Err(format!("{bad} of {n} linked pages failed")),
+    }
 }
 
 /// The faults whose source names this version.
@@ -547,8 +640,43 @@ fn faults_of<'a>(list: &'a [Fault], t: &Tool) -> Vec<&'a Fault> {
         .collect()
 }
 
-/// Adds `n` publicly known faults to what the layer or the errata list.
-fn with_faults(mut listed: Cell, n: usize, t: &Tool) -> Cell {
+/// The release page of exactly this version, if it names known faults.
+fn notice_of<'a>(list: &'a [Notice], t: &Tool) -> Option<&'a str> {
+    let v = Version::parse(&t.release).ok()?;
+    let n = list.iter().find(|n| n.tool == t.key && n.version == v)?;
+    Some(&n.url)
+}
+
+/// What the layer or the errata list, `n` publicly known faults, and the
+/// release page that names some.
+fn with_faults(listed: Cell, n: usize, notice: Option<&str>, t: &Tool) -> Cell {
+    let mut c = with_count(listed, n, t);
+    let Some(url) = notice else {
+        return c;
+    };
+    let (main, href) = ("named on the release page".to_string(), url.to_string());
+    if c.state == "has" {
+        c.also = Some(Link { main, href });
+        return c;
+    }
+    Cell {
+        state: "has",
+        main,
+        sub: vec![not_by(&c)],
+        href: Some(href),
+        also: None,
+    }
+}
+
+/// Where a fault is not listed, for a cell that so far names none.
+fn not_by(c: &Cell) -> String {
+    match c.sub.first().map(String::as_str) {
+        Some(BY_LAYER) => "not in the layer's list".into(),
+        _ => c.sub.concat(),
+    }
+}
+
+fn with_count(mut listed: Cell, n: usize, t: &Tool) -> Cell {
     if n == 0 {
         return listed;
     }
@@ -556,15 +684,12 @@ fn with_faults(mut listed: Cell, n: usize, t: &Tool) -> Cell {
         listed.sub.push(format!("{n} more known"));
         return listed;
     }
-    let whose = match listed.sub.first().map(String::as_str) {
-        Some(BY_LAYER) => "not in the layer's list".into(),
-        _ => listed.sub.concat(),
-    };
     Cell {
         state: "has",
         main: format!("{n} known"),
-        sub: vec![whose],
+        sub: vec![not_by(&listed)],
         href: Some(format!("{}#what-can-go-wrong", t.page())),
+        also: None,
     }
 }
 
@@ -841,7 +966,7 @@ fn page(
     about: Option<&String>,
     layers: &[String],
     known: &Cell,
-    faults: &[&Fault],
+    public: &Known,
     errata: &[String],
 ) -> Value {
     let f = &r.facts;
@@ -870,7 +995,7 @@ fn page(
         "wrong": say(entries(f, Part::Wrong)),
         "other": other,
         "trace": f.trace, "validation": f.validation, "tests": f.tests, "recorded": f.recorded, "branches": f.branches,
-        "unread": f.unread, "missing": missing, "known": known, "faults": faults, "errata": errata, "note": f.note, "read": r.read,
+        "unread": f.unread, "missing": missing, "known": known, "faults": faults_of(&public.fault, t), "notice": notice_of(&public.notice, t), "errata": errata, "note": f.note, "read": r.read,
         "original": r.original,
         "files": r.files.iter().map(|(what, name)| json!({
             "what": what, "name": name,
@@ -930,7 +1055,7 @@ struct Listing {
     unread_products: Vec<String>,
 }
 
-fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &[Fault]) -> Listing {
+fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &Known) -> Listing {
     let layers: Value = fs::read_to_string(root.join("static/layers.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
@@ -955,8 +1080,13 @@ fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &[Faul
         let mut rows = Vec::new();
         for t in tools_of(layer) {
             let here = Version::parse(&t.release).map(|v| errata(&front, &t.key, &v).len());
-            let n = faults_of(faults, &t).len() + here.unwrap_or(0);
-            let known = with_faults(problems(layer, tag, i == 0, &t.parts), n, &t);
+            let n = faults_of(&faults.fault, &t).len() + here.unwrap_or(0);
+            let known = with_faults(
+                problems(layer, tag, i == 0, &t.parts),
+                n,
+                notice_of(&faults.notice, &t),
+                &t,
+            );
             rows.push(json!({"id": t.id(), "known": known}));
             tools
                 .entry(t.id())
@@ -1001,10 +1131,16 @@ fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &[Faul
                 main: format!("{} listed", listed.len()),
                 sub: vec!["in the errata".into()],
                 href: Some(format!("/errata/#{}", id.to_lowercase())),
+                also: None,
             },
             None => nothing_listed("not in a layer"),
         };
-        let known = with_faults(known, faults_of(faults, &t).len(), &t);
+        let known = with_faults(
+            known,
+            faults_of(&faults.fault, &t).len(),
+            notice_of(&faults.notice, &t),
+            &t,
+        );
         products.push(json!({"id": t.id(), "known": known}));
         tools.insert(t.id(), (t, Vec::new(), known));
     }
@@ -1089,7 +1225,7 @@ pub fn build(
                 config.about.get(&t.key),
                 in_layers,
                 known,
-                &faults_of(&faults, t),
+                &faults,
                 &Version::parse(&t.release)
                     .map(|v| errata(&front, &t.key, &v))
                     .unwrap_or_default(),

@@ -266,8 +266,14 @@ sentence on what each tool is. A file is used only if it matches the release's c
 belongs to that version.
 
 The "Known problems" column joins three lists: the layer's own (shown on `/layers/`), the
-errata, and `data/known-faults.toml`. An entry there needs a public source that names the
-affected versions. Where no list has anything, the cell says "nothing listed", never "none".
+errata, and `data/known-faults.toml`. That file holds single faults with the versions a
+public source names, and links to release pages that name known faults themselves. Where no
+list has anything, the cell says "nothing listed", never "none". To see whether the linked
+pages still say so (needs the network, not part of the deploy):
+
+```sh
+cargo run --release --manifest-path tools/fetch-reports/Cargo.toml -- check-faults
+```
 
 To see the pages locally (downloads several GB):
 

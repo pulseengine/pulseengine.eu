@@ -2,16 +2,25 @@
 #
 # tools/fetch-reports counts them in the "Known problems" column, and the
 # report pages and the note about branch coverage take their words from here.
-# An entry needs a public source that names the affected versions: a version
-# counts as affected only if its own release page, an issue or an advisory says
-# so. What a varve layer lists itself stays on /layers/ and is not repeated.
+# What a varve layer lists itself stays on /layers/ and is not repeated.
 #
+# [[fault]]: one fault, counted and told here. It needs a public source that
+# names the affected versions: a version counts as affected only if its own
+# release page, an issue or an advisory says so.
 #   id      shown as the link's text
 #   tool    repository name
 #   from,to first and last affected version
 #   line    one line; it follows the tool's name and the versions
 #   detail  optional: what more a reader needs to know
 #   url     the public source
+#   issue   optional: a second public source; `id` is its link's text then
+#
+# [[notice]]: the release page of exactly this version names known faults. The
+# site links that page and says no more; it neither counts nor retells them.
+#   tool, version
+#   url     the release page of that version
+#   phrase  stands there word for word. Not shown. This looks them all up:
+#           cargo run --manifest-path tools/fetch-reports/Cargo.toml -- check-faults
 
 # Every release page from v0.6.1 to v0.46.4 names the fault and this issue
 # (looked at on 1 January 2027).
@@ -22,4 +31,72 @@ from = "0.6.1"
 to = "0.46.4"
 line = "can report a decision as fully covered or a condition as \"proved\" when it isn't, from v0.10.0 on also in decisions that feed a branch."
 detail = "We ran 11 of these versions; the others are inferred. Don't use a \"full\" or \"proved\" result on these pages as evidence without checking it another way."
-url = "https://github.com/pulseengine/witness/issues/358"
+url = "https://github.com/pulseengine/witness/releases/tag/v0.46.4"
+issue = "https://github.com/pulseengine/witness/issues/358"
+
+# The pages of these versions were read on 1 January 2027, no others.
+[[notice]]
+tool = "meld"
+version = "0.77.0"
+url = "https://github.com/pulseengine/meld/releases/tag/v0.77.0"
+phrase = "can produce programs that compute wrong results, without an error"
+
+[[notice]]
+tool = "spar"
+version = "0.51.0"
+url = "https://github.com/pulseengine/spar/releases/tag/v0.51.0"
+phrase = "Known wrong results, found on 23 December 2026"
+
+[[notice]]
+tool = "synth"
+version = "0.92.2"
+url = "https://github.com/pulseengine/synth/releases/tag/v0.92.2"
+phrase = "can report a bound that is too low"
+
+[[notice]]
+tool = "kiln"
+version = "0.10.0"
+url = "https://github.com/pulseengine/kiln/releases/tag/v0.10.0"
+phrase = "can report success with a wrong argument or a wrong result"
+
+[[notice]]
+tool = "rivet"
+version = "0.44.1"
+url = "https://github.com/pulseengine/rivet/releases/tag/v0.44.1"
+phrase = "These forms are not read correctly yet"
+
+[[notice]]
+tool = "witness"
+version = "0.46.4"
+url = "https://github.com/pulseengine/witness/releases/tag/v0.46.4"
+phrase = "this version can report a decision as fully covered"
+
+[[notice]]
+tool = "zwinger"
+version = "0.1.9"
+url = "https://github.com/pulseengine/zwinger/releases/tag/v0.1.9"
+phrase = "zwinger does not expand patterns such as"
+
+[[notice]]
+tool = "sigil"
+version = "0.13.1"
+url = "https://github.com/pulseengine/sigil/releases/tag/v0.13.1"
+phrase = "ELF and MCUboot signing in this release is experimental"
+
+[[notice]]
+tool = "gale"
+version = "0.10.0"
+url = "https://github.com/pulseengine/gale/releases/tag/v0.10.0"
+phrase = "Known faults in gust's partition switch and memory protection in this release"
+
+[[notice]]
+tool = "relay"
+version = "1.144.0"
+url = "https://github.com/pulseengine/relay/releases/tag/falcon-v1.144.0"
+phrase = "A working rotor can be switched off in flight"
+
+[[notice]]
+tool = "scry"
+version = "4.0.0"
+url = "https://github.com/pulseengine/scry/releases/tag/v4.0.0"
+phrase = "scry has no limit on its own run time"

@@ -65,6 +65,16 @@ from = "0.1.0"
 to = "1.9.9"
 line = "x"
 url = "https://example.org/9"
+[[notice]]
+tool = "synth"
+version = "2.0.0"
+url = "https://github.com/pulseengine/synth/releases/tag/v2.0.0"
+phrase = "can report a bound that is too low"
+[[notice]]
+tool = "loom"
+version = "3.0.0"
+url = "https://github.com/pulseengine/loom/releases/tag/v3.0.0"
+phrase = "can produce a program that is wrong"
 "#;
 
 fn site(name: &str) -> PathBuf {
@@ -427,9 +437,28 @@ fn a_public_fault_is_not_hidden_by_the_layers_list() {
     let d = page_data(&s, "loom/3.0.0");
     assert_eq!(d["faults"][0]["id"], "loom#1");
     assert_eq!(d["known"]["main"], "1 known");
-    // Only the versions the source names.
-    assert_eq!(known("2", "synth/2.0.0")["main"], "nothing listed");
-    assert_eq!(known("1", "synth/1.0.0")["main"], "1 known");
+    // Counted here and named on the release page: both are said.
+    assert_eq!(
+        k["also"],
+        json!({"main": "named on the release page",
+               "href": "https://github.com/pulseengine/loom/releases/tag/v3.0.0"})
+    );
+    // Only named there: no count of ours.
+    let k = known("2", "synth/2.0.0");
+    assert_eq!(k["main"], "named on the release page");
+    assert_eq!(k["sub"], json!(["not in the layer's list"]));
+    assert_eq!(k["state"], "has");
+    assert_eq!(
+        k["href"],
+        "https://github.com/pulseengine/synth/releases/tag/v2.0.0"
+    );
+    assert_eq!(page_data(&s, "synth/2.0.0")["notice"], k["href"]);
+    // Only the versions the source names, and the phrase stays in the list.
+    let k = known("1", "synth/1.0.0");
+    assert_eq!(k["main"], "1 known");
+    assert!(k["also"].is_null());
+    assert!(page_data(&s, "synth/1.0.0")["notice"].is_null());
+    assert!(!page_data(&s, "synth/2.0.0").to_string().contains("too low"));
     assert!(
         page_data(&s, "synth/2.0.0")["faults"]
             .as_array()
@@ -441,6 +470,9 @@ fn a_public_fault_is_not_hidden_by_the_layers_list() {
     fs::write(
         &path,
         FAULTS
+            .split("[[notice]]")
+            .next()
+            .unwrap()
             .replace("2.0.0", "3.0.0")
             .replace("\"3.0.0\"", "\"3.0.1\""),
     )
@@ -466,6 +498,9 @@ fn a_public_fault_is_not_hidden_by_the_layers_list() {
     assert_eq!(page_data(&s, "rivet/1.0.0")["errata"], json!(["WOHL-1"]));
     // Both lists have something: both are said.
     let more = FAULTS
+        .split("[[notice]]")
+        .next()
+        .unwrap()
         .replace("tool = \"loom\"", "tool = \"kiln\"")
         .replace("2.0.0", "0.1.0");
     fs::write(s.join("data/known-faults.toml"), more).unwrap();
@@ -486,6 +521,11 @@ fn a_fault_list_that_cannot_be_read_stops_the_build() {
         FAULTS.replace("from = \"2.0.0\"", "from = \"4.0.0\""),
         FAULTS.replace("https://example.org/1", "see chat"),
         FAULTS.replace("tool = \"loom\"", "tol = \"loom\""),
+        // A notice has to link the release page of exactly its version.
+        FAULTS.replace("synth/releases/tag/v2.0.0", "synth/releases/tag/v2.0.1"),
+        FAULTS.replace("synth/releases/tag/v2.0.0", "synth/releases/tag/v12.0.0"),
+        FAULTS.replace("synth/releases/tag/v2.0.0", "loom/releases/tag/v2.0.0"),
+        FAULTS.replace("can report a bound that is too low", "wrong"),
     ] {
         fs::write(s.join("data/known-faults.toml"), bad).unwrap();
         assert!(go().is_err());
@@ -500,6 +540,27 @@ fn the_fault_list_of_this_site_is_readable() {
     let s = site("faults-real");
     fs::copy(real, s.join("data/known-faults.toml")).unwrap();
     run(&s, &[], &Releases::new());
+}
+
+#[test]
+fn each_linked_page_must_still_hold_its_phrase() {
+    use fetch_reports::pages::check_faults;
+    let s = site("faults-linked");
+    let page = |text: &str| format!("<p>{}</p><p>{text}</p>", "word ".repeat(9000));
+    let good = |url: &str| -> Result<String, String> {
+        Ok(page(if url.contains("/synth/") {
+            "`x` <em>can</em> report\n a bound that is too low."
+        } else {
+            "can produce a program that is wrong"
+        }))
+    };
+    assert_eq!(check_faults(&s, &good).unwrap(), 2);
+    assert!(check_faults(&s, &|_| Ok(page("can produce a program that is wrong"))).is_err());
+    assert!(check_faults(&s, &|_| Err("404".into())).is_err());
+    // Nothing to check is no pass.
+    let path = s.join("data/known-faults.toml");
+    fs::write(path, FAULTS.split("[[notice]]").next().unwrap()).unwrap();
+    assert!(check_faults(&s, &good).is_err());
 }
 
 // ── files read from a release ───────────────────────────────────────────
@@ -544,8 +605,16 @@ fn passed_failed_skipped_and_not_run_are_kept_apart() {
         CASES,
     ));
     let c = cell(&o, "loom/3.0.0", 2);
-    assert_eq!(c["main"], "2 failed");
-    assert_eq!(c["sub"], json!(["2 passed", "1 skipped", "1 not run"]));
+    assert_eq!(c["main"], "2 test cases failed");
+    assert_eq!(
+        c["sub"],
+        json!([
+            "2 passed",
+            "1 skipped",
+            "1 not run",
+            "in the file of this release"
+        ])
+    );
     let t = &page_data(&s, "loom/3.0.0")["tests"];
     assert_eq!(
         t,
@@ -556,15 +625,18 @@ fn passed_failed_skipped_and_not_run_are_kept_apart() {
         "tests=\"1\" failures=\"0\" skipped=\"0\"",
         "<testcase name='x' />",
     ));
-    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 passed");
-    assert_eq!(cell(&o, "loom/3.0.0", 2)["sub"], json!(["0 failed"]));
+    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 test case passed");
+    assert_eq!(
+        cell(&o, "loom/3.0.0", 2)["sub"],
+        json!(["0 failed", "in the file of this release"])
+    );
     // A case that says both failed and skipped has failed.
     let o = go(&junit(
         "loom-v3.0.0",
         "tests=\"1\" failures=\"1\" skipped=\"0\"",
         "<testcase name='x'><failure/><skipped/></testcase>",
     ));
-    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 failed");
+    assert_eq!(cell(&o, "loom/3.0.0", 2)["main"], "1 test case failed");
 }
 
 #[test]
@@ -674,7 +746,10 @@ fn test_evidence_counts_only_for_the_tag_it_names() {
     };
     let junit = ("test-evidence/test-results/junit.xml", xml);
     let meta = |t| ("test-evidence/metadata.json", t);
-    assert_eq!(go(&[meta("{\"tag\": \"v2.0.0\"}"), junit]), "2 passed");
+    assert_eq!(
+        go(&[meta("{\"tag\": \"v2.0.0\"}"), junit]),
+        "2 test cases passed"
+    );
     assert_eq!(
         go(&[meta("{\"tag\": \"v1.9.0\"}"), junit]),
         "report can't be read"

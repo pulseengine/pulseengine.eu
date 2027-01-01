@@ -526,6 +526,16 @@ fn read_limited(from: impl Read) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// The HTML of a public page.
+pub fn page(url: &str) -> Result<String, String> {
+    let mut response = ureq::get(url)
+        .header("User-Agent", "fetch-reports/0.1.0")
+        .call()
+        .map_err(|e| format!("the download failed: {e}"))?;
+    let bytes = read_limited(response.body_mut().as_reader())?;
+    String::from_utf8(bytes).map_err(|_| "it is not text".into())
+}
+
 /// Downloads the files the pages want into `tools/fetch-reports/files/`, which
 /// is not published, and checks them against the release's checksums.
 pub fn release_files(root: &Path, wanted: &[Wanted]) -> ReleaseFiles {

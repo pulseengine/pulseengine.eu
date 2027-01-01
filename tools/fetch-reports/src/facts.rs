@@ -200,6 +200,11 @@ pub fn clean(s: &str) -> String {
 }
 
 fn text_of(html: &str) -> String {
+    clean(&all_text_of(html))
+}
+
+/// The text between the tags, at full length. Not for showing.
+pub fn all_text_of(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(i) = rest.find('<') {
@@ -212,7 +217,7 @@ fn text_of(html: &str) -> String {
         }
     }
     out.push_str(rest);
-    clean(&decode_entities(&out))
+    decode_entities(&out)
 }
 
 fn after<'a>(s: &'a str, mark: &str) -> Option<&'a str> {
