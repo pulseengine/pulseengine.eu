@@ -122,32 +122,62 @@ What helps:
 
 Agents can help with all four. But none of the four rests on believing them.
 
-## The AI does it, a person understands it
+## From clever to clever
 
-That is a good rule, and others have written it down.
-[Eclipse S-CORE](https://eclipse-score.github.io/process_description/main/process_areas/process_management/guidance/ai_usage_guideline.html),
-an open software platform for cars, allows AI. But whoever hands in a change has to
-have understood it and must be able to defend it. And what an AI tool puts out
-doesn't count as evidence until a person has reviewed it.
+The usual answer to all this is: the AI does it, and a person has to understand
+it. Eclipse S-CORE, an open software platform for cars, has it
+[as a rule](https://eclipse-score.github.io/process_description/main/process_areas/process_management/guidance/ai_usage_guideline.html).
+Whoever hands in a change must have understood it and be able to defend it. What an
+AI tool puts out doesn't count as evidence until a person has reviewed it.
 
-Understanding can do something that our tests can't: it notices that we asked for
-the wrong thing. But a person who understands a change can still miss the mistake
-in it. So we need both, the person and the check. Three things make the
-understanding real:
+That sounds safe. I think it is yesterday's way of thinking. We had a clever
+author, and now we add a clever reader. A second look finds things, so it isn't
+worthless. But we only go from clever to clever, and at the end there is still
+nothing but somebody who believes that it's right.
 
-- **Small steps.** What is too big to explain is too big to accept. In S-CORE, a
-  committer may turn down AI-assisted work they don't understand, or ask for
-  smaller pieces.
-- **Your own words.** What was asked for? What is different now? What happens when
-  it fails? How do we know? Whoever can only repeat the agent's summary hasn't
-  understood it yet.
-- **Time for it.** An agent is done in minutes. Understanding takes as long as it
-  always did. So a person's time goes to the goal, the risk and the evidence
-  first, and machines check as much of the rest as they can.
+How far that carries, we can look up:
 
-I don't read every line that our agents write. That is less than S-CORE asks for.
-For a product that people's safety depends on, it wouldn't be enough, and nothing
-of ours is ready for that use.
+- In [an experiment](https://people.eecs.berkeley.edu/%7Edaw/papers/coderev-essos13.pdf),
+  30 developers reviewed a small web application with seven known security holes.
+  Nobody found more than five. About one in five found none.
+- OpenSSL protects a large part of the internet, and experts have read it for
+  decades. In January 2026 it published twelve security holes, and
+  [a company that searches with AI](https://aisle.com/blog/aisle-discovered-12-out-of-12-openssl-vulnerabilities)
+  had found all twelve. Some go back to 1998.
+- Mozilla fixed [271 bugs](https://hacks.mozilla.org/2026/05/behind-the-scenes-hardening-firefox/)
+  in one Firefox release that an AI model had found. Among the published examples
+  are bugs that are 15 and 20 years old.
+- SQLite is one of the most thoroughly tested programs there is. It has about
+  [590 times as much test code](https://www.sqlite.org/testing.html) as code. In
+  two months it got more than 600 bug reports, most of them found by AI. Most are
+  harmless, a few are serious. Until then, people had written all of its code by
+  hand. Since December the team
+  [uses agents too](https://www.sqlite.org/news.html), because it sees no other way
+  to keep up.
+
+Good people had read that code, and many of them understood it. The mistakes were
+there all the same. SQLite shows one more thing: even very many tests leave gaps,
+and a different kind of search finds them.
+
+SQLite's agents may only propose, by the way. People review every patch and put it
+in. For now I think that's right. I just don't think that it can stay the main
+protection, when 600 reports come in two months.
+
+A clever AI as the reader isn't the answer either. The project curl
+[ended its rewards for security reports](https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/)
+because of a flood of bad AI reports; since 2025, fewer than one report in twenty
+had been real. At Mozilla it worked because the AI had to build a test that shows
+the bug. That is the step that counts: from clever to something that nobody can
+talk round.
+
+So what is left for the person? Everything that a check can't know. What do we
+want? What must never happen? Which risk do we accept? And is this check any good?
+That I have to understand. Reading line by line what a machine has written is not
+where safety comes from.
+
+We aren't there yet. Today's safety standards ask for reviews by people, and
+whoever builds such a product has to do them. Nothing of ours is ready for that
+use. But I'd rather put my time into better checks than into more reading.
 
 ## Three rules we take from it
 
