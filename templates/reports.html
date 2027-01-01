@@ -4,102 +4,95 @@
 {% block description %}{{ section.description }}{% endblock %}
 
 {% block content %}
-<div class="container">
+{#
+  What the published reports say about the tools of a varve layer, one row per
+  tool. tools/fetch-reports writes static/reports/overview.json in the deploy:
+  every row, every sentence in a cell, and the list of all reports. Nothing is
+  typed here. Without JavaScript the newest layer is shown; reports.js only
+  puts another layer's rows into the table.
+
+  The rows are drawn from static/layers.json. They are shown only when that is
+  the same copy /layers/ was built from, and not older than `max_age` days,
+  the rule of templates/layers.html.
+#}
+{% set o = load_data(path="static/reports/overview.json", required=false) %}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+{% set max_age = 7 %}
+{% set_global fresh = false %}
+{% if o and o.layers_read and o.order and layers and layers.generated_utc == o.layers_read %}
+  {% set read_at = o.layers_read | date(format="%s") | int %}
+  {% set built_at = now(utc=true) | date(format="%s") | int %}
+  {% if built_at - read_at <= max_age * 86400 %}{% set_global fresh = true %}{% endif %}
+{% endif %}
+
+<div class="container rp" id="rp-root"{% if fresh %} data-src="{{ get_url(path='reports/overview.json', cachebust=true) }}" data-read="{{ o.layers_read }}" data-max-age="{{ max_age }}"{% endif %}>
   <section class="page-section">
     <h1 class="section-heading">{{ section.title }}</h1>
-    {% if section.description %}
-    <p style="margin-bottom: 2rem;">{{ section.description }}</p>
-    {% endif %}
+    <p class="lv__lead">What is checked in the layer you install, and what is not. Every tool is shown in the same way.</p>
+    <p class="rp__jump"><a href="#layer">In the layer</a> <a href="#products">Not in a layer</a> <a href="#archive">All reports</a></p>
 
-    {# NOTE: load_data will error if the file does not exist.                    #}
-    {# fetch-reports (run in the deploy workflow) writes static/reports/index.json #}
-    {# before zola build. An empty skeleton is: {"projects": {}}                  #}
-    {% set report_index = load_data(path="static/reports/index.json") %}
-
-    {# Each project carries a `kind`: "compliance" (rivet HTML bundle, served at #}
-    {# .../compliance/) or "mcdc" (witness evidence, served at .../mcdc/verdict-evidence/suite-index.html). #}
-    {# Overview shows the latest 3 minor versions; the rest are one click away.   #}
-
-    {% if report_index.projects %}
-      {# ── Compliance reports (rivet) ────────────────────────────────── #}
-      <h2 class="section-heading" style="font-size:1.35rem;">Compliance Reports</h2>
-      <p style="margin-bottom:1rem; color:var(--text-dim);">Traceability and verification evidence from rivet.</p>
-      <div class="grid">
-        {% for name, project in report_index.projects %}
-          {% if project.kind != "mcdc" %}
-            {% set shown = project.display_versions[:3] %}
-            <div class="glass-card">
-              <div class="glass-card__title">{{ name }}</div>
-              <div class="glass-card__desc">Latest: v{{ project.latest }} &middot; {{ project.versions | length }} version{{ project.versions | length | pluralize }}</div>
-              <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; align-items: center;">
-                {% for version in shown %}
-                  <a href="{{ get_url(path='reports/' ~ name ~ '/' ~ version ~ '/' ~ project.entry | default(value='compliance/index.html')) }}"
-                     class="badge {% if version == project.latest %}badge--accent{% else %}badge--cyan{% endif %}" style="text-decoration: none;">v{{ version }}</a>
-                {% endfor %}
-                {% if project.versions | length > shown | length %}
-                  {# Every version is deployed at reports/<name>/<version>/, so the
-                     older ones are a disclosure rather than a link to one report.
-                     This used to point at .../latest/, which showed a single
-                     version while offering "all N". #}
-                  <details class="report-versions">
-                    <summary>all {{ project.versions | length }} versions</summary>
-                    <div class="report-versions__list">
-                      {% for version in project.versions %}
-                        <a href="{{ get_url(path='reports/' ~ name ~ '/' ~ version ~ '/' ~ project.entry | default(value='compliance/index.html')) }}"
-                           class="badge {% if version == project.latest %}badge--accent{% else %}badge--cyan{% endif %}"
-                           style="text-decoration: none;">v{{ version }}</a>
-                      {% endfor %}
-                    </div>
-                  </details>
-                {% endif %}
-              </div>
-            </div>
-          {% endif %}
-        {% endfor %}
+    <h2 class="lv__h" id="layer">In the layer</h2>
+    {% if fresh %}
+    {% set newest = o.order | first %}
+    <div id="rp-data">
+      <div class="rp__pick" id="rp-pick" data-newest="{{ newest }}">
+        <p class="rp__now">{{ o.realm }} <b id="rp-tag">{{ newest }}</b> <span id="rp-newest">(newest)</span></p>
       </div>
-
-      {# ── MC/DC coverage (witness) ──────────────────────────────────── #}
-      <h2 class="section-heading" style="font-size:1.35rem; margin-top:2.5rem;">Branch coverage (witness)</h2>
-      <p style="margin-bottom:1rem; color:var(--text-dim);">witness shows which branches of a module the tests took, measured on an instrumented copy of the compiled WebAssembly. It can't tell whether every condition in the source was shown; that has to be measured in the compiler, before it merges conditions. The reports themselves still use the older words &ldquo;MC/DC&rdquo;, &ldquo;full&rdquo; and &ldquo;proved&rdquo;.</p>
-      <p style="margin-bottom:1rem; color:var(--amber);"><strong>Known fault:</strong> witness v0.6.1 to v0.46.4 can report a decision as fully covered or a condition as "proved" when it isn't, from v0.10.0 on also in decisions that feed a branch. We ran 11 of these versions; the others are inferred. Don't use a "full" or "proved" result on these pages as evidence without checking it another way (<a href="https://github.com/pulseengine/witness/issues/358">witness#358</a>).</p>
-      <div class="grid">
-        {% for name, project in report_index.projects %}
-          {% if project.kind == "mcdc" %}
-            {% set shown = project.display_versions[:3] %}
-            <div class="glass-card">
-              <div class="glass-card__title">{{ name }}</div>
-              <div class="glass-card__desc">Latest: v{{ project.latest }} &middot; {{ project.versions | length }} version{{ project.versions | length | pluralize }}</div>
-              <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; align-items: center;">
-                {% for version in shown %}
-                  <a href="{{ get_url(path='reports/' ~ name ~ '/' ~ version ~ '/' ~ project.entry | default(value='mcdc/verdict-evidence/suite-index.html')) }}"
-                     class="badge {% if version == project.latest %}badge--accent{% else %}badge--cyan{% endif %}" style="text-decoration: none;">v{{ version }}</a>
-                {% endfor %}
-                {% if project.versions | length > shown | length %}
-                  {# Every version is deployed at reports/<name>/<version>/, so the
-                     older ones are a disclosure rather than a link to one report.
-                     This used to point at .../latest/, which showed a single
-                     version while offering "all N". #}
-                  <details class="report-versions">
-                    <summary>all {{ project.versions | length }} versions</summary>
-                    <div class="report-versions__list">
-                      {% for version in project.versions %}
-                        <a href="{{ get_url(path='reports/' ~ name ~ '/' ~ version ~ '/' ~ project.entry | default(value='mcdc/verdict-evidence/suite-index.html')) }}"
-                           class="badge {% if version == project.latest %}badge--accent{% else %}badge--cyan{% endif %}"
-                           style="text-decoration: none;">v{{ version }}</a>
-                      {% endfor %}
-                    </div>
-                  </details>
-                {% endif %}
-              </div>
-            </div>
-          {% endif %}
-        {% endfor %}
+      <p class="rp__state"><a href="{{ get_url(path='@/layers/_index.md') }}#{{ o.realm }}/{{ newest }}" id="rp-layer">What is known about this layer</a>: <span id="rp-state">{{ <layer_state layer={layers.realms[o.realm].layers[newest]} /> }}</span></p>
+      <div id="rp-rows" aria-live="polite">
+      {{ <report_table rows={o.layers[newest]} all={o.rows} columns={o.columns} first="Tool" caption="Each row is the version that is in the layer. Pick a tool for its full report." /> }}
       </div>
-    {% else %}
-    <div class="glass-card">
-      <p>No reports available yet.</p>
     </div>
+    {% else %}
+    <div class="lv__old" id="rp-data"><p><strong>No current data.</strong> The layers or the reports were not read for this build, so this page shows no table. Every published report is still listed <a href="#archive">below</a>.</p></div>
     {% endif %}
+
+    <h3 class="rp__h3" id="how-to-read">How to read it</h3>
+    <ul class="rp__read">
+      <li><b>Not in a report</b> means that we found nothing about it in a published report. It does not mean that all is well.</li>
+      <li><b>On the release, not shown yet</b> means that the file is on the tool's release page, but this site does not read it yet.</li>
+      <li><b>Trace</b> is the share of the links a project asks for, for example from a requirement to a test, that are there. Each project has its own set of rules, so these numbers can't be compared between projects.</li>
+      <li><b>Requirements</b>, parts and checks are counted as the project entered them. The count says nothing about their quality.</li>
+      <li>Everything here is work in progress.</li>
+    </ul>
+
+    <h3 class="rp__h3" id="branch-coverage">About branch coverage</h3>
+    <div class="rp__text">{{ <witness_fault /> }}</div>
+
+    <h2 class="lv__h" id="products">Not in a layer</h2>
+    {% if o and o.products %}
+    <p class="lv__sub">These products and tools are not part of a layer. Each is shown in its newest release.</p>
+    {{ <report_table rows={o.products} all={o.rows} columns={o.columns} first="Product" caption="The newest release of each, whether or not it has a report." /> }}
+    {% endif %}
+    {% if o and o.unread_products %}<p class="lv__note">The releases of {{ o.unread_products | join(sep=", ") }} could not be read for this build.</p>{% endif %}
+    {% if not o %}<p class="lv__note">The releases were not read for this build.</p>{% endif %}
+
+    <h2 class="lv__h" id="archive">All reports</h2>
+    <p class="lv__sub">Every report as the project published it, all versions. They look different from tool to tool.</p>
+    {% if o and o.archive %}
+    {% for p in o.archive %}
+    <details class="lv__fold"><summary>{{ p.name }} <span class="lv__dim">{{ p.what }}, {{ p.versions | length }} version{{ p.versions | length | pluralize }}, newest {{ p.versions[0].v }}</span></summary>
+      <p class="rp__versions">{% for v in p.versions %}<a href="{{ v.url }}">{{ v.v }}</a> {% endfor %}</p>
+    </details>
+    {% endfor %}
+    {% else %}
+    <p class="lv__note">No reports were fetched for this build.</p>
+    {% endif %}
+    {% if o %}<p class="lv__sub rp__file">The same data as a file: <a href="{{ get_url(path='reports/overview.json', cachebust=true) }}">overview.json</a>.</p>{% endif %}
   </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% set o = load_data(path="static/reports/overview.json", required=false) %}
+{% set layers = load_data(path="static/layers.json", required=false) %}
+{% if o and o.order and layers and layers.generated_utc == o.layers_read %}
+{# Each layer's state, worded by the component /layers/ uses. Outside <main>,
+   so it is not part of the page's text. #}
+{% for tag in o.order %}
+<template data-layer="{{ tag }}">{{ <layer_state layer={layers.realms[o.realm].layers[tag]} /> }}</template>
+{% endfor %}
+<template id="rp-old">{{ <layers_old read={o.layers_read} days={7} /> }}</template>
+<script src="{{ get_url(path='reports.js', cachebust=true) }}" defer></script>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,4 @@
+{% component report_numbers(list: array) %}
+{# Counts with what they count, on a report page. #}
+<ul class="rp__nums">{% for e in list %}<li><b>{{ e.n }}</b> {{ e.what }}</li>{% endfor %}</ul>
+{% endcomponent %}
