@@ -1,0 +1,89 @@
+// ─── Reports (/reports/ and /reports/<tool>/<version>/) ───────────────
+//
+// Shares the headings, notes and folds of the layers page (_layers.scss).
+// A cell says in words what it is; the tint only repeats that it is empty.
+
+.rp a { overflow-wrap: anywhere; }
+.rp__jump { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 1rem 0 0; a { padding: .35rem 0; } }
+.rp__h3 { font-size: 1.1rem; margin: 2rem 0 .5rem; color: $text; scroll-margin-top: 5rem; }
+
+.rp__pick { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2rem; }
+.rp__pick select {
+  font: inherit;
+  min-height: 44px;
+  margin-left: .35rem;
+  padding: .3rem .6rem;
+  color: $text;
+  background: $surface;
+  border: 1px solid $accent;
+  border-radius: 8px;
+}
+.rp__now { margin: 0; font-size: 1.15rem; color: $text; b { font-family: $font-mono; } }
+.rp__state { margin: .5rem 0 1rem; }
+
+.rp__table {
+  width: 100%;
+  border-collapse: collapse;
+  background: $surface;
+  font-size: .95rem;
+
+  caption { text-align: left; color: $text-dim; padding: 0 0 .6rem; }
+  th, td { padding: .6rem .7rem; text-align: left; vertical-align: top; border-bottom: 1px solid $border-subtle; }
+  thead th { font-size: .85rem; color: $text-dim; background: $bg-subtle; }
+  tbody th { font-weight: 600; }
+  td.is-none { background: color-mix(in srgb, $amber 7%, transparent); }
+  td.is-none .rp__main { font-weight: 400; color: $amber; font-size: .9rem; }
+}
+.rp__main { font-weight: 600; color: $text; }
+.rp__sub { display: block; font-size: .85rem; font-weight: 400; color: $text-dim; }
+
+.rp__read, .rp__text { max-width: 70ch; }
+.rp__read { padding-left: 1.2rem; margin: 0; li { margin: .3rem 0; } b { color: $text; } }
+.rp__warn { color: $amber; }
+.rp__text p, .rp__part p { margin: .4rem 0; }
+.rp__versions { display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding-bottom: .8rem; font-family: $font-mono; font-size: .92rem; a { padding: .25rem 0; } }
+.rp__file { margin-top: 1.5rem; }
+
+// ─── one report ───────────────────────────────────────────────────────
+.rp__back { margin: 0 0 .5rem; }
+.rp__v { font-family: $font-mono; font-weight: 400; }
+.rp__no { color: $amber; }
+.rp__parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.rp__part {
+  min-width: 0;
+  padding: 1.1rem 1.25rem;
+  background: $surface;
+  border: 1px solid $border-subtle;
+  border-radius: $glass-radius;
+
+  h2 { font-size: 1.15rem; margin: 0 0 .5rem; scroll-margin-top: 5rem; }
+  b { color: $text; }
+  .rp__sub { display: inline; }
+}
+.rp__part--miss { border-color: $amber; }
+.rp__nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1.5rem;
+  margin: .5rem 0;
+  padding: 0;
+  list-style: none;
+  li { max-width: 11rem; font-size: .95rem; color: $text-dim; }
+  b { display: block; font-size: 1.45rem; line-height: 1.2; }
+}
+.rp__files, .rp__msgs { margin: .3rem 0; padding-left: 1.1rem; li { margin: .3rem 0; overflow-wrap: anywhere; } }
+.rp__msgs { font-size: .9rem; max-height: 22rem; overflow-y: auto; }
+
+@media (max-width: 860px) {
+  // One tool per block, each cell with its column's name.
+  .rp__table {
+    background: none;
+    &, caption, tbody, tr, tbody th, td { display: block; }
+    thead { display: none; }
+    tr { margin-bottom: .9rem; padding: .7rem .9rem; background: $surface; border: 1px solid $border-subtle; border-radius: 8px; }
+    tbody th { padding: 0 0 .35rem; font-size: 1.1rem; }
+    td { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0 .75rem; padding: .3rem .4rem; border: 0; border-top: 1px solid $border-subtle; }
+    td::before { content: attr(data-l); color: $text-dim; font-size: .9rem; grid-row: span 4; }
+    td > * { grid-column: 2; }
+  }
+}

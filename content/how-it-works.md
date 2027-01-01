@@ -83,6 +83,7 @@ show the date they were measured.
 | Incident ledger entries | `docs/incidents/ledger.yaml` | curated, checked by `scripts/incident-ledger.py` in CI |
 | varve layers | `static/layers.json` | `fetch-layers`, at every deploy |
 | Verification reports | `static/reports/index.json` | `fetch-reports`, at every deploy |
+| Reports by layer and tool | `static/reports/overview.json` | `fetch-reports`, at every deploy |
 
 The North Star is the goal, and it has no date. An assessor should be able to
 re-check the evidence for one WebAssembly component that goes from an

@@ -1,0 +1,7 @@
+{% component witness_fault() %}
+{# What witness's branch coverage can't say, and its known faults from
+   data/known-faults.toml. On /reports/ and on every report page with such
+   numbers. #}
+<p>witness shows which branches of a module the tests took, measured on an instrumented copy of the compiled WebAssembly. It can't tell whether every condition in the source was shown; that has to be measured in the compiler, before it merges conditions. The reports themselves still use the older words &ldquo;MC/DC&rdquo;, &ldquo;full&rdquo; and &ldquo;proved&rdquo;.</p>
+{% set known = load_data(path="data/known-faults.toml") %}{% for f in known.fault %}{% if f.tool == "witness" %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>
+{% endif %}{% endfor %}{% endcomponent %}

@@ -18,6 +18,11 @@ use std::path::Path;
 /// an H1, a blockquote and H2 sections only, so there is no H3 per area.
 pub const OPTIONAL_AREAS: &[(&str, &str)] = &[("docs", "revised, not in navigation")];
 
+/// Pages a tool writes from data, one per tool and version. There are hundreds
+/// and their section's page lists them, so they go under `## Optional` too,
+/// while that page itself stays where the other pages are.
+pub const GENERATED: (&str, &str) = ("report.html", "one tool in one version");
+
 /// Areas listed before the others, in this order.
 const FIRST_AREAS: &[&str] = &["blog", "publications"];
 
@@ -53,6 +58,19 @@ pub fn groups(content: &Content) -> Vec<Group<'_>> {
         }
         let mut docs = Vec::new();
         collect(content, top, &mut docs);
+        let generated: Vec<&Doc> = docs
+            .iter()
+            .copied()
+            .filter(|d| d.template == GENERATED.0)
+            .collect();
+        docs.retain(|d| d.template != GENERATED.0);
+        if !generated.is_empty() {
+            areas.push(Group {
+                title: format!("{}, by version", top.title),
+                note: Some(GENERATED.1),
+                docs: generated,
+            });
+        }
         if docs.len() == 1 {
             pages.docs.push(top);
             continue;
@@ -162,6 +180,10 @@ pub fn data_links(site_dir: &Path) -> Vec<(&'static str, &'static str)> {
         (
             "reports/index.json",
             "index of versioned verification reports, fetched at deploy (listed at /reports/)",
+        ),
+        (
+            "reports/overview.json",
+            "what the published reports say per tool version, by varve layer (rendered at /reports/)",
         ),
         ("atom.xml", "Atom feed of the blog"),
         ("sitemap.xml", "every HTML page"),
@@ -332,4 +354,50 @@ pub fn write(content: &Content, site_dir: &Path) -> Result<[usize; 4], String> {
         fs::write(&p, text).map_err(|e| format!("{}: {}", p.display(), e))?;
     }
     Ok([a.len(), b.len(), c.len(), d.len()])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_pages_are_optional_and_their_section_is_not() {
+        let doc = |path: &str, kind, template: &str, parent: &str| Doc {
+            kind,
+            source: format!("{path}.md"),
+            path: path.into(),
+            title: path.into(),
+            description: String::new(),
+            date: None,
+            tags: Vec::new(),
+            template: template.into(),
+            body: String::new(),
+            parent: Some(parent.into()),
+            weight: None,
+            sort_by: None,
+        };
+        let content = Content {
+            site: Site {
+                base_url: "https://x".into(),
+                title: "x".into(),
+                description: "x".into(),
+            },
+            docs: vec![
+                doc("/reports/", Kind::Section, "reports.html", "/"),
+                doc("/reports/a/1/", Kind::Page, GENERATED.0, "/reports/"),
+            ],
+            by_source: BTreeMap::new(),
+        };
+        let seen: Vec<(String, bool)> = groups(&content)
+            .iter()
+            .flat_map(|g| g.docs.iter().map(|d| (d.path.clone(), g.note.is_some())))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("/reports/".to_string(), false),
+                ("/reports/a/1/".to_string(), true)
+            ]
+        );
+    }
 }

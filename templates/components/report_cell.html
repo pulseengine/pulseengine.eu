@@ -1,0 +1,6 @@
+{% component report_cell(c: map, label: string) %}
+{# One cell of the overview on /reports/. The words come from
+   tools/fetch-reports; static/reports.js builds the same cell for another
+   layer. #}
+<td data-l="{{ label }}" class="is-{{ c.state }}"><span class="rp__main">{% if c.href %}<a href="{{ c.href }}">{{ c.main }}</a>{% else %}{{ c.main }}{% endif %}</span>{% if c.sub %}{% for s in c.sub %} <span class="rp__sub">{{ s }}</span>{% endfor %}{% endif %}{% if c.also %} <span class="rp__sub"><a href="{{ c.also.href }}">{{ c.also.main }}</a></span>{% endif %}</td>
+{% endcomponent %}

@@ -96,6 +96,10 @@ const SHIPPED: &[(&str, &str)] = &[
         "reports/index.json",
         "index of versioned verification reports, fetched at deploy; listed at /reports/",
     ),
+    (
+        "reports/overview.json",
+        "what the published reports say per tool version, by varve layer; rendered at /reports/",
+    ),
 ];
 
 /// Writes every `data-agent-file` block (html::agent_files) next to its page,

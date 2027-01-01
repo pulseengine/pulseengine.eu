@@ -207,6 +207,11 @@ component nobody uses, and one the guide invents fails the build.
 | `layer_note(state, layer, prev)` | The sentence above a layer's problem list; for `templates/layers.html` | `{{ <layer_note state={s} layer={tag} /> }}` |
 | `layer_tool(t, from)` | One tool's row; for `templates/layers.html` | `{{ <layer_tool t={t} /> }}` |
 | `layers_old(read, days)` | The notice shown instead of old layer data; for `templates/layers.html` | `{{ <layers_old read={d} days={n} /> }}` |
+| `report_table(rows, all, columns, first, caption)` | Tools against the fixed columns; for `templates/reports.html` | `{{ <report_table rows={o.products} all={o.rows} columns={o.columns} first="Product" caption="..." /> }}` |
+| `report_cell(c, label)` | One cell of that table, in the words of `tools/fetch-reports`; `static/reports.js` builds the same one | `{{ <report_cell c={c} label="Tests" /> }}` |
+| `report_numbers(list)` | Counts with what they count; for `templates/report.html` | `{{ <report_numbers list={d.should} /> }}` |
+| `known_fault(f)` | One entry of `data/known-faults.toml`, in full | `{{ <known_fault f={f} /> }}` |
+| `witness_fault` | What witness's branch coverage can't say, and its known fault; wherever such numbers are shown | `{{ <witness_fault /> }}` |
 | `extref(target, text)` | A link into another repo's docs, resolved against the pinned release inventory (`data/docs-pins.toml`); shows the tag. Never write a bare `extref://` markdown link: `docs-pins check` fails it | `{{< extref target="extref://loom/how-to/optimize#run" />}}` |
 | `lang(code)` | One language block of a bilingual post (`en`, `de`), or a translator's note (`note`, shown only side by side); needs `[extra] bilingual = true` | `{% <lang code="de"> %}...{% </lang> %}` |
 
@@ -243,6 +248,39 @@ A template can also hand agents a JSON file: a
 next to its page by `site-agent index` (Zola writes every page as `index.html`,
 so this is how `/learn/learn.json` exists), and `validate` fails if the block
 does not parse or the file no longer matches it.
+
+### Report pages
+
+`/reports/` and `/reports/<tool>/<version>/` are written from data. In the deploy,
+`tools/fetch-reports` downloads the published report archives, reads them, joins them
+with the varve layers in `static/layers.json`, and writes `static/reports/overview.json`,
+a `report.json` per tool and version, and a page file without text of its own in
+`content/reports/`. None of that is committed. It has to run after `tools/fetch-layers`:
+the overview shows its table only if it was made from the same `layers.json` that
+`/layers/` shows.
+
+What a report does not say is shown as "not in a report", never as 0. Some evidence is a
+file of its own on a release: test results, or rivet's numbers as JSON. `reports.toml` names
+these files and how they are read, the products that are listed outside the layers, and the
+sentence on what each tool is. A file is used only if it matches the release's checksums and
+belongs to that version.
+
+The "Known problems" column joins three lists: the layer's own (shown on `/layers/`), the
+errata, and `data/known-faults.toml`. That file holds single faults with the versions a
+public source names, and links to release pages that name known faults themselves. Where no
+list has anything, the cell says "nothing listed", never "none". To see whether the linked
+pages still say so (needs the network, not part of the deploy):
+
+```sh
+cargo run --release --manifest-path tools/fetch-reports/Cargo.toml -- check-faults
+```
+
+To see the pages locally (downloads several GB):
+
+```sh
+cargo run --release --manifest-path tools/fetch-reports/Cargo.toml
+zola serve
+```
 
 ### Learn exercises
 

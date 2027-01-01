@@ -82,3 +82,107 @@ kind = "mcdc"
 asset_pattern = "{name}-v{version}-mcdc-evidence.tar.gz"
 entry = "mcdc/coverage-report.txt"
 exclude = ["*-rc*", "*-alpha*"]
+
+# ── the pages /reports/ and /reports/<tool>/<version>/ ────────────────
+# Read by tools/fetch-reports only.
+
+# Products that are in no varve layer. They are shown with their newest
+# release. `tag_prefix` is what stands before the version in the tag.
+[[product]]
+name = "gale"
+repo = "pulseengine/gale"
+
+[[product]]
+name = "relay"
+repo = "pulseengine/relay"
+tag_prefix = "falcon-v"
+
+[[product]]
+name = "scry"
+repo = "pulseengine/scry"
+
+[[product]]
+name = "wohl"
+repo = "pulseengine/wohl"
+
+# Files on a release that hold evidence of their own. They are looked for on the
+# release of every tool version that is shown, and used only if they match the
+# release's checksums and name that version or its commit. rivet's HTML names
+# neither; the page says so.
+#   column  the overview column they fill; without one, the file is only linked
+#   reader  how they are read (tools/fetch-reports/src/release_file.rs). Without
+#           one the page says "on the release, not shown yet".
+[[on_release]]
+repo = "pulseengine/rivet"
+file = "rivet-{tag}-test-evidence.tar.gz"
+what = "test evidence"
+column = "tests"
+reader = "test-evidence"
+
+[[on_release]]
+repo = "pulseengine/spar"
+file = "spar-{tag}-test-evidence.tar.gz"
+what = "test evidence"
+column = "tests"
+reader = "test-evidence"
+
+[[on_release]]
+repo = "pulseengine/witness"
+file = "witness-{tag}-verification.junit.xml"
+what = "test results"
+column = "tests"
+reader = "junit"
+
+[[on_release]]
+repo = "pulseengine/varve"
+file = "varve-{version}-traceability-html.tar.gz"
+what = "requirements and trace"
+column = "requirements"
+reader = "rivet-html"
+
+[[on_release]]
+repo = "pulseengine/kiln"
+file = "rivet-snapshot-{tag}.json"
+what = "requirements and trace, as numbers"
+column = "requirements"
+reader = "rivet-snapshot"
+
+[[on_release]]
+repo = "pulseengine/relay"
+file = "rivet-snapshot-{tag}.json"
+what = "requirements and trace, as numbers"
+column = "requirements"
+reader = "rivet-snapshot"
+
+[[on_release]]
+repo = "pulseengine/scry"
+file = "scry-{version}-compliance-evidence.tar.gz"
+what = "evidence archive"
+
+[[on_release]]
+repo = "pulseengine/wohl"
+file = "wohl-{tag}-evidence-bundle.tar.gz"
+what = "evidence archive"
+
+# One plain sentence on what each tool is, by repository name.
+[about]
+gale = "Operating system parts for microcontrollers, in Rust and WebAssembly."
+jess = "The project that takes our flight software from simulation to real drone hardware. with-device is a small tool from it."
+jig = "Shared building blocks for the automatic checks of our repositories."
+kiln = "An interpreter and runtime for WebAssembly components."
+loom = "An optimizer for WebAssembly modules."
+meld = "Fuses several WebAssembly components into one module."
+ordeal = "A solver for logic formulas that writes a certificate with its answers, so that they can be checked separately."
+plant = "Feeds planted bad input to automatic checks, and fails when a check stays green."
+relay = "Flight software parts for WebAssembly. The drone autopilot falcon is built from them, and this version number is falcon's."
+rivet = "Keeps requirements, design and tests linked, and checks the links."
+scry = "Analyses a WebAssembly module without running it."
+sieve = "Picks which automatic checks a change needs."
+sigil = "Signs files and build steps, and checks the signatures. Its command is called wsc."
+spar = "Reads architecture models, analyses them and writes code skeletons from them."
+synth = "Transcodes WebAssembly to machine code for ARM and RISC-V."
+varve = "Delivers the dated, signed sets of tools that we call layers."
+warte = "A watchtower for a fleet of AI agents."
+witness = "Shows which branches of a compiled WebAssembly module the tests took."
+wohl = "Home supervision: sensors send messages to a hub, which watches them."
+zwinger = "A kennel for AI agents: it limits what they can reach."

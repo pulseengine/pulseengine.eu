@@ -44,3 +44,12 @@ data/docs/
 
 # claude plugin eval output (local reports)
 claude-tooling/plugins/pulseengine-claude/evals/results/
+
+# Written by tools/fetch-reports in the deploy from the published report
+# archives: the archives themselves, the overview and one page per tool and
+# version. Only the empty static/reports/index.json is committed.
+static/reports/*
+!static/reports/index.json
+content/reports/*
+!content/reports/_index.md
+tools/fetch-reports/files/

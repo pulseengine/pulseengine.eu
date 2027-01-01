@@ -487,7 +487,7 @@ pub fn run(content: &Content, site_dir: &Path, lists: &[DenyList]) -> Report {
             }
         }
     }
-    for name in ["layers.json", "reports/index.json"] {
+    for name in ["layers.json", "reports/index.json", "reports/overview.json"] {
         if let Ok(text) = fs::read_to_string(site_dir.join(name)) {
             if let Err(e) = serde_json::from_str::<serde_json::Value>(&text) {
                 r.failures.push(format!("{} does not parse: {}", name, e));

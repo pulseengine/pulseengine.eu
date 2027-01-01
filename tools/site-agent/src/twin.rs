@@ -20,6 +20,11 @@ pub const DATA_FILES: &[(&str, &str, &str)] = &[
         "reports/index.json",
         "the index of versioned verification reports this page lists, fetched at deploy",
     ),
+    (
+        "/reports/",
+        "reports/overview.json",
+        "every layer's rows, of which this page shows the newest layer's",
+    ),
 ];
 
 /// YAML string: JSON's escaping is valid YAML double-quoted style.
@@ -163,7 +168,11 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
                 .map_err(|e| format!("{}: {} (run `zola build` first)", html_path.display(), e))?;
             let main = html::main_of(&page)
                 .ok_or_else(|| format!("{}: no <main> element", html_path.display()))?;
-            let md = html::to_markdown(main);
+            let md = if FOREIGN_TEXT.contains(&doc.template.as_str()) {
+                html::to_markdown(&keep_text(main))
+            } else {
+                html::to_markdown(main)
+            };
             let mut b = String::from(
                 "<!-- This page is drawn from data by its template, so this twin is the text of\n     the rendered page, converted to markdown at build time. -->\n\n",
             );
@@ -194,6 +203,18 @@ pub fn build(content: &Content, doc: &Doc, site_dir: &Path) -> Result<Twin, Stri
         text,
         unknown,
     })
+}
+
+/// Templates that show text read from published reports.
+const FOREIGN_TEXT: [&str; 2] = ["reports.html", "report.html"];
+
+/// Keeps text that looks like a tag or a markdown link as text in the twin.
+/// The page's own tags and links are elements, so they are not touched.
+fn keep_text(html: &str) -> String {
+    html.replace("&lt;", "&amp;lt;")
+        .replace("&#60;", "&amp;lt;")
+        .replace("&#x3c;", "&amp;lt;")
+        .replace("](", "]\\(")
 }
 
 /// Writes every twin; returns (count, warnings).
@@ -233,4 +254,18 @@ pub fn ordered(content: &Content) -> Vec<&Doc> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_from_reports_stays_text() {
+        let page = r#"<p><a href="/x/">ok</a> &lt;img src=x&gt; &#60;b&#x3c; [a](b:c)</p>"#;
+        assert_eq!(
+            html::to_markdown(&keep_text(page)).trim(),
+            r"[ok](/x/) &lt;img src=x> &lt;b&lt; [a]\(b:c)"
+        );
+    }
 }

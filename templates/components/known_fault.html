@@ -1,0 +1,4 @@
+{% component known_fault(f: map) %}
+{# One entry of data/known-faults.toml, in full. #}
+<strong>Known fault:</strong> {{ f.tool }} v{{ f.from }} to v{{ f.to }} {{ f.line }}{% if f.detail %} {{ f.detail }}{% endif %} (<a href="{{ f.url }}" rel="noopener">{% if f.issue %}release page</a>, <a href="{{ f.issue }}" rel="noopener">{% endif %}{{ f.id }}</a>)
+{% endcomponent %}

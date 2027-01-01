@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page.title }} report — {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+
+{% block content %}
+{#
+  One tool in one version, always the same eight parts. The page file is
+  written by tools/fetch-reports and holds front matter only; the data is the
+  report.json next to this page. Text in it comes from other repositories: it
+  is only ever put in as text.
+#}
+{% set d = load_data(path=page.extra.data) %}
+{% set c = d.cells %}
+<div class="container rp">
+  <section class="page-section">
+    <p class="rp__back"><a href="{{ get_url(path='@/reports/_index.md') }}">All reports</a></p>
+    <h1 class="section-heading">{{ d.name }} <span class="rp__v">{{ d.version }}</span></h1>
+    <p class="lv__sub">Read from the files published with this version. What is not in them is marked as <span class="rp__no">not in a report</span>. That does not mean that all is well.</p>
+
+    <div class="rp__parts">
+    <section class="rp__part"><h2 id="what-it-is">1. What it is</h2>
+      {% if d.about %}<p>{{ d.about }}</p>{% endif %}
+      <p>Version {{ d.version }}{% if d.release != d.version %}, from {{ d.tool }} {{ d.release }}{% endif %}{% if d.published %}, published on {{ d.published | date(format="%-d %B %Y") }}{% endif %}. Work in progress.</p>
+      {% if d.layers %}<p>In {% if d.layers | length == 1 %}layer{% else %}{{ d.layers | length }} layers, the newest is{% endif %} <a href="{{ get_url(path='@/layers/_index.md') }}#pulseengine/{{ d.layers[0] }}">{{ d.layers[0] }}</a>.{% if d.parts | length > 1 %} The layer holds it as {{ d.parts | join(sep=", ") }}.{% endif %}</p>{% else %}<p>Not in a layer.</p>{% endif %}
+    </section>
+
+    <section class="rp__part"><h2 id="what-it-should-do">2. What it should do</h2>
+      {% if d.should %}{{ <report_numbers list={d.should} /> }}
+      {% elif c.requirements.state == "has" %}
+      {% else %}<p class="rp__no">Requirements: {{ c.requirements.main }}{% if c.requirements.sub %}, {{ c.requirements.sub | join(sep=", ") }}{% endif %}.{% if c.requirements.href %} <a href="{{ c.requirements.href }}">Open it</a>{% endif %}</p>{% endif %}
+    </section>
+
+    <section class="rp__part"><h2 id="how-it-is-built">3. How it is built</h2>
+      {% if d.built %}{{ <report_numbers list={d.built} /> }}{% else %}<p class="rp__no">Architecture: not in a report.</p>{% endif %}
+      <p class="rp__no">Drawing of the architecture: not in a report.</p>
+    </section>
+
+    <section class="rp__part"><h2 id="what-was-tested">4. What was tested</h2>
+      {% if d.tests and d.tests.passed + d.tests.failed > 0 %}<p>Test run{% if d.tests.date %} of {{ d.tests.date | date(format="%-d %B %Y") }}{% endif %}: <b>{{ d.tests.passed }}</b> test case{{ d.tests.passed | pluralize }} passed, <b>{{ d.tests.failed }}</b> failed, <b>{{ d.tests.skipped }}</b> skipped{% if d.tests.not_run %}, <b>{{ d.tests.not_run }}</b> not run{% endif %}. Counted in the file of this release; one case can be a single test or a group of them. Tests that were left out of the run may be missing from this list.</p>
+      {% elif d.tests %}<p class="rp__no">The published test results contain no test that ran{% if d.tests.skipped %} ({{ d.tests.skipped }} skipped){% endif %}. That is not a pass.</p>
+      {% else %}<p class="rp__no">Results of the test runs: {{ c.tests.main }}{% if c.tests.state == "release" %}, not shown yet. <a href="{{ c.tests.href }}">Open the release</a>{% else %}.{% endif %}</p>{% endif %}
+      {% if d.recorded %}<p class="rp__no">The report also lists {{ d.recorded.runs }} test run{{ d.recorded.runs | pluralize }}{% if d.recorded.newest %}, the newest of {{ d.recorded.newest | date(format="%-d %B %Y") }}{% endif %}, with {{ d.recorded.passed }} passed and {{ d.recorded.failed }} failed. It does not say which version was tested, so it isn't counted as a result of this one.</p>{% endif %}
+      {% if d.tested %}<p>Checks in the plan. Being in the plan does not say that a check was run:</p>{{ <report_numbers list={d.tested} /> }}{% endif %}
+      {% if d.branches and d.branches.kind == "decisions" %}
+      <p>Branch coverage: <b>{{ d.branches.full }} of {{ d.branches.total }}</b> decisions are reported as full. This was measured on {{ d.branches.programs }} test program{{ d.branches.programs | pluralize }}, not on {{ d.tool }} itself.</p>
+      {% elif d.branches %}
+      <p>Branch coverage: the tests took <b>{{ d.branches.covered }} of {{ d.branches.total }}</b> branches of the compiled module.</p>
+      {% else %}<p class="rp__no">Branch coverage: {{ c.branches.main }}{% if c.branches.sub %}, {{ c.branches.sub | join(sep=", ") }}{% endif %}.{% if c.branches.href %} <a href="{{ c.branches.href }}">Open it</a>{% endif %}</p>{% endif %}
+      {% if d.branches or c.branches.state == "older" %}{{ <witness_fault /> }}{% endif %}
+    </section>
+
+    <section class="rp__part"><h2 id="what-is-proven">5. What is proven</h2>
+      <p class="rp__no">List of proofs, and what each one covers: not in a report.</p>
+    </section>
+
+    <section class="rp__part"><h2 id="what-can-go-wrong">6. What can go wrong</h2>
+      <p>Known problems{% if d.layers %} in layer {{ d.layers[0] }}{% endif %}: {% if d.known.href %}<a href="{{ d.known.href }}">{{ d.known.main }}</a>{% else %}{{ d.known.main }}{% endif %}{% if d.known.sub %} ({{ d.known.sub | join(sep=", ") }}){% endif %}.</p>
+      {% for f in d.faults %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>{% endfor %}
+      {% if d.errata %}<p class="rp__warn">In our errata: {% for e in d.errata %}<a href="{{ get_url(path='@/errata.md') }}#{{ e | lower }}">{{ e }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+      {% if d.notice %}<p class="rp__warn">The <a href="{{ d.notice }}" rel="noopener">release page</a> of this version names known faults or limits. Read it before you use the tool.</p>
+      {% else %}<p>The <a href="{{ d.release_url }}" rel="noopener">release page</a> can name more.</p>{% endif %}
+      {% if d.wrong %}<p>What the project itself has thought of:</p>{{ <report_numbers list={d.wrong} /> }}
+      {% else %}<p class="rp__no">The project's own list of hazards: not in a report.</p>{% endif %}
+    </section>
+
+    <section class="rp__part rp__part--miss"><h2 id="what-is-missing">7. What is missing</h2>
+      {% if d.missing %}<p>Not in a report of this version: {% for m in d.missing %}{% if loop.first %}{{ m }}{% else %}{{ m | lower }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+      {% for u in d.unread %}<p class="rp__no">{{ u }}</p>{% endfor %}
+      {% if d.trace %}<p><b>{{ d.trace.percent }}%</b> of the links that the project's own rules ask for are there{% if d.trace.total %} ({{ d.trace.covered }} of {{ d.trace.total }}){% endif %}. Each project has its own rules, so this number can't be compared with another project's.</p>
+      {% else %}<p class="rp__no">Trace: not in a report.</p>{% endif %}
+      {% if d.validation %}{% set v = d.validation %}
+      <p>The report itself lists <b>{{ v.errors }} error{{ v.errors | pluralize }}</b> and <b>{{ v.warnings }} warning{{ v.warnings | pluralize }}</b> in its entries and links.</p>
+      {% if v.error_list %}<details class="lv__do"{% if v.errors <= 10 %} open{% endif %}><summary>{% if v.error_list | length < v.errors %}The first {{ v.error_list | length }} errors{% else %}The errors{% endif %}</summary>
+        <ul class="rp__msgs">{% for m in v.error_list %}<li><b>{{ m.entry }}</b> {{ m.text }}</li>{% endfor %}</ul></details>{% endif %}
+      {% if v.warning_list %}<details class="lv__do"><summary>{% if v.warning_list | length < v.warnings %}The first {{ v.warning_list | length }} warnings{% else %}The warnings{% endif %}</summary>
+        {% if v.warning_rules %}<p>By kind: {% for r in v.warning_rules %}{{ r[0] }} {{ r[1] }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+        <ul class="rp__msgs">{% for m in v.warning_list %}<li><b>{{ m.entry }}</b> {{ m.text }}</li>{% endfor %}</ul></details>{% endif %}
+      {% else %}<p class="rp__no">Errors and warnings found in the entries: not in a report.</p>{% endif %}
+    </section>
+
+    <section class="rp__part"><h2 id="original-files">8. Original files</h2>
+      <ul class="rp__files">
+      {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% elif c.requirements.main == "report can't be read" or c.branches.main == "report can't be read" %}<li class="rp__no">The report on this release can't be read.</li>{% elif not d.read %}<li class="rp__no">No report was published with this version.</li>{% endif %}
+      {% for f in d.files %}<li><a href="{{ f.url }}" rel="noopener">{{ f.name }}</a> <span class="rp__sub">{{ f.what }}{% if f.name in d.read %}, read for this page{% endif %}</span></li>{% endfor %}
+      <li><a href="{{ d.release_url }}" rel="noopener">The release on GitHub</a></li>
+      <li><a href="{{ get_url(path='reports/' ~ d.tool ~ '/' ~ d.release ~ '/report.json') }}">The data of this page</a></li>
+      </ul>
+      {% if d.note %}<p>{{ d.note }}</p>{% endif %}
+      {% if d.other %}<details class="lv__do"><summary>Other entries in the report</summary>{{ <report_numbers list={d.other} /> }}</details>{% endif %}
+    </section>
+    </div>
+  </section>
+</div>
+{% endblock %}

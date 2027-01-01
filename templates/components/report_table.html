@@ -1,0 +1,16 @@
+{% component report_table(rows: array, all: map, columns: array, first: string, caption: string) %}
+{# Tools against the fixed columns of /reports/. #}
+<table class="rp__table">
+  <caption>{{ caption }}</caption>
+  <thead><tr><th scope="col">{{ first }}</th>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}<th scope="col">Known problems</th></tr></thead>
+  <tbody>
+  {% for r in rows %}{% set t = all[r.id] %}
+  <tr>
+    <th scope="row"><a href="{{ t.page }}">{{ t.name }}</a> <span class="rp__sub">v{{ t.version }}</span></th>
+    {% for c in t.cells %}{{ <report_cell c={c} label={columns[loop.index0]} /> }}{% endfor %}
+    {{ <report_cell c={r.known} label="Known problems" /> }}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endcomponent %}
