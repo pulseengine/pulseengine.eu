@@ -5,6 +5,12 @@ template = "page.html"
 aliases = ["/ai/"]
 +++
 
+We build everything with AI, on purpose. We want to know what AI agents can
+really do today, and where they fail. You only find that out by building real
+things with them: tools, proofs, a water alarm, the flight software for a drone.
+So PulseEngine is both, research and product, and we publish what we learn, the
+failures too.
+
 AI agents write most of our code and many of our texts. That is why our rules
 are about evidence, not about who typed something.
 
