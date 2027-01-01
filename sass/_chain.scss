@@ -1,0 +1,205 @@
+// ─── Figures of the post "One Wasm file, three questions" ────────────────
+// Markup: templates/components/chain.html. Script: static/chain-figures.js.
+// State is always written in words too; line style and colour only repeat it.
+
+.chn {
+  --ok: var(--green);
+  --part: var(--amber);
+  --plan: var(--accent);
+  --none: var(--red);
+  margin: 2rem 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+
+  p, ol, h4, table { margin: 0; }
+  p { color: inherit; }
+  i { font-style: normal; color: var(--accent); margin-left: 0.5em; }
+  figcaption { margin-top: 0.9rem; color: var(--text-dim); font-size: 0.92rem; text-align: left; }
+}
+
+.chn__key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-bottom: 0.9rem; font-size: 0.87rem; }
+.chn .k::before {
+  content: ""; display: inline-block; width: 1.5rem; height: 0.8rem; margin-right: 0.45rem;
+  vertical-align: -0.1rem; border: 2px solid var(--st);
+}
+.chn .k--ok { --st: var(--ok); --ln: solid; }
+.chn .k--part { --st: var(--part); --ln: dashed; }
+.chn .k--plan { --st: var(--plan); --ln: dotted; }
+.chn .k--none { --st: var(--none); --ln: solid; }
+.chn .k::before { border-style: var(--ln); }
+
+// whole: two rules as threads through every layer (SVG, one drawing per width)
+.thr {
+  display: block; width: 100%; height: auto; font-family: inherit;
+  text { fill: var(--text); }
+  .b { font-weight: 700; }
+  .sm { font-size: 0.93em; }
+  .dim { fill: var(--text-dim); }
+  .red { fill: var(--red); }
+  .st { fill: var(--text-dim); text-decoration: line-through; }
+  .ly { fill: var(--surface); stroke: var(--border); stroke-width: 2; }
+  .hub { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+  .hubt .b { fill: var(--accent); }
+  .bd { fill: var(--surface-raised); }
+  .os { fill: var(--surface-raised); stroke: var(--border); }
+  .in { fill: var(--surface); stroke: var(--border); }
+  .wr { stroke-width: 2; }
+  .wr.g { stroke: var(--green); fill: color-mix(in srgb, var(--green) 18%, var(--surface)); }
+  .wr.a { stroke: var(--amber); fill: color-mix(in srgb, var(--amber) 18%, var(--surface)); }
+  .ds { stroke-dasharray: 6 4; }
+  .gone { fill: none; stroke: var(--red); stroke-width: 2; stroke-dasharray: 6 4; }
+  .io { stroke: var(--purple); stroke-width: 3; }
+  .ioh { fill: var(--purple); }
+  .th { fill: none; stroke-width: 4; }
+  .th.g { stroke: var(--green); }
+  .th.a { stroke: var(--amber); }
+  .thh.g { fill: var(--green); }
+  .thh.a { fill: var(--amber); }
+  .x { stroke: var(--red); stroke-width: 4; }
+  .ev { stroke: var(--text-dim); stroke-width: 2; stroke-dasharray: 3 4; }
+  .sl { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .hf { fill: var(--accent); }
+}
+.thr--n { display: none; }
+
+// break
+.chn__pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
+.chn__pick button {
+  min-height: 2.9rem; padding: 0.5rem 0.75rem; text-align: left; font: inherit; line-height: 1.3; cursor: pointer;
+  color: var(--text); background: var(--surface); border: 2px solid var(--border);
+}
+.chn__pick button:hover { border-color: var(--accent); }
+.chn__pick button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.chn__pick button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.chn__list { display: grid; gap: 0.8rem; }
+.chn__list section { padding: 0.9rem 1rem; background: var(--surface); border: 2px var(--ln) var(--st); }
+.chn__list section[hidden] { display: none; }
+.chn__list h4 { font-size: 1.1rem; margin-bottom: 0.6rem; }
+.chn__list .pl { padding: 0 0 0.6rem !important; text-indent: 0 !important; font-size: 1rem; }
+.chn__list p { padding: 0.3rem 0 0.3rem 8.5rem; text-indent: -8.5rem; }
+.chn__list p b { display: inline-block; width: 8.5rem; text-indent: 0; }
+.chn__list .g b { color: var(--green); }
+.chn__list .r b { color: var(--red); }
+.chn__list .r { font-weight: 600; }
+
+// shop: the agent's loop inside its fence
+.chn--shop {
+  .gl { padding: 0.7rem 0.9rem; border: 2px solid var(--border); background: var(--surface); }
+  .gl--ok { border-color: var(--green); }
+  .dn { position: relative; width: 2px; height: 2rem; margin: 0 auto; background: var(--border); }
+  .dn::after { content: ""; position: absolute; bottom: 0; left: 50%; border: 0.45rem solid transparent; border-bottom: 0; border-top: 0.6rem solid var(--border); transform: translateX(-50%); }
+  .dn--ok { background: var(--green); }
+  .dn--ok::after { border-top-color: var(--green); }
+  .dn--ok span { position: absolute; left: 0.9rem; top: 0.2rem; color: var(--green); font-weight: 700; font-size: 0.9rem; }
+  .fence { padding: 0.8rem 0.9rem 1rem; border: 4px double var(--accent); background: var(--bg-subtle); }
+  .fl b { color: var(--accent); }
+  .loop { display: grid; grid-template-columns: minmax(0, 1fr) 6.2rem minmax(0, 1fr) 6.2rem minmax(0, 1fr); margin-top: 0.8rem; align-items: stretch; }
+  .st { padding: 0.65rem 0.7rem; border: 2px solid var(--border); background: var(--surface); }
+  .st p { margin-top: 0.25rem; font-size: 0.87rem; color: var(--text-dim); }
+  .st--a { border-color: var(--accent); }
+  .ar { display: flex; flex-direction: column; justify-content: space-evenly; gap: 0.8rem; text-align: center; font-size: 0.78rem; line-height: 1.25; }
+  .ar span { position: relative; display: block; padding: 0 0.3rem 0.35rem; border-bottom: 2px solid var(--green); }
+  .ar .bk { border-color: var(--red); color: var(--red); }
+  .ar .go::after, .ar .bk::after { content: ""; position: absolute; bottom: -0.42rem; right: 0; border: 0.36rem solid transparent; border-right: 0; border-left: 0.5rem solid var(--green); }
+  .ar .bk::after { right: auto; left: 0; border: 0.36rem solid transparent; border-left: 0; border-right: 0.5rem solid var(--red); }
+}
+
+// rattle
+
+@media (max-width: 620px) {
+  .thr--w { display: none; }
+  .thr--n { display: block; }
+  .chn__pick { grid-template-columns: 1fr; }
+  .chn__list p { padding-left: 0; text-indent: 0; }
+  .chn__list p b { display: block; width: auto; }
+  .chn--shop .loop { grid-template-columns: 1fr; }
+  .chn--shop .ar { flex-direction: row; gap: 1rem; padding: 0.5rem 0; }
+  .chn--shop .ar span { flex: 1; padding: 0.1rem 0 0.1rem 0.5rem; text-align: left; border-bottom: 0; border-left: 2px solid var(--green); }
+  .chn--shop .ar .bk { border-color: var(--red); }
+  .chn--shop .ar .go::after { right: auto; left: -1px; bottom: -0.3rem; border: 0.36rem solid transparent; border-bottom: 0; border-top: 0.5rem solid var(--green); transform: translateX(-50%); }
+  .chn--shop .ar .bk::after { left: -1px; bottom: auto; top: -0.3rem; border: 0.36rem solid transparent; border-top: 0; border-bottom: 0.5rem solid var(--red); transform: translateX(-50%); }
+}
+
+// proofs + rattle: the same ladder, line style = kind of evidence
+.chn--prf, .chn--rt {
+  .ld-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin-bottom: 0.8rem; font-size: 0.85rem; color: var(--text-dim); }
+  .ld-key span { border-left: 4px solid var(--c); padding-left: 0.5rem; }
+  .ld--ok { --c: var(--green); --s: solid; }
+  .ld--part { --c: var(--amber); --s: dashed; }
+  .ld--none { --c: var(--text-dim); --s: dotted; }
+  .ld--plan { --c: var(--border); --s: dotted; }
+  .ld-key .ld--part { border-left-style: dashed; }
+  .ld-key .ld--none { border-left-style: dotted; }
+}
+.ld-lv { border: 2px solid var(--border); background: var(--surface); padding: 0.45rem 0.9rem; }
+.ld-lv span { margin-left: 0.4rem; }
+.ld-lv span, .rt-b span { color: var(--text-dim); }
+.ld-hub { border-color: var(--accent) !important; }
+.ld-hub b { color: var(--accent); }
+.ld-st {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem 1.2rem;
+  margin-left: 1.6rem; padding: 0.8rem 0 0.8rem 1.2rem; border-left: 5px var(--s) var(--c);
+  font-size: 0.9rem; line-height: 1.4;
+}
+.chn .ld-st p { grid-column: 1 / -1; margin: 0; font-size: inherit; }
+.ld-who b, .ld-open b { color: var(--text); }
+.ld-open { color: var(--text-dim); }
+.chn .ld-add i { color: var(--accent); }
+.chn .ld-st i { display: block; margin: 0; padding: 0; font-style: normal; font-weight: 700; font-size: 0.8rem; color: var(--text-dim); }
+.rt { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; font-size: 0.95rem; line-height: 1.35; }
+.rt-h { font-weight: 700; padding-bottom: 0.4rem; }
+.rt-b { border: 2px solid var(--border); background: var(--surface); padding: 0.45rem 0.8rem; }
+.rt-b b, .rt-b span { display: block; }
+.rt-open { border-style: dashed; background: none; align-self: end; }
+.rt-l { margin-left: 1.4rem; padding: 0.8rem 0 0.8rem 0.9rem; border-left: 6px var(--s) var(--c); display: flex; align-items: center; font-size: 0.88rem; }
+@media (max-width: 620px) {
+  .ld-st { grid-template-columns: 1fr; margin-left: 0.8rem; padding-left: 0.9rem; }
+  .rt { column-gap: 0.7rem; font-size: 0.85rem; }
+  .rt-l { margin-left: 0.6rem; padding-left: 0.6rem; font-size: 0.8rem; }
+  .rt-b { padding: 0.4rem 0.5rem; }
+}
+
+// From one part of the model to what spar generates
+.chn--drv pre { margin: 0; padding: 0; background: none; border: 0; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.chn--drv p { margin: 0; }
+.chn--drv mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; padding: 0 0.15em; }
+.chn--drv em { font-style: normal; font-weight: 700; color: var(--green); }
+.chn--drv s { text-decoration: none; font-weight: 700; color: var(--red); }
+.dv-box { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.8rem 0.9rem; border: 2px solid var(--border); background: var(--surface); }
+.dv-plan { border-color: var(--accent); }
+.dv-ok { border-color: var(--green); }
+.dv-next { border-style: dashed; }
+.chn .dv-by { padding: 0.5rem 0 0.5rem 0.9rem; font-size: 0.9rem; }
+.chn .dv-by::before { content: "\2193\00a0"; color: var(--accent); }
+.dv-say { font-size: 0.85rem; color: var(--text-dim); }
+.dv-row { display: grid; gap: 0.8rem; margin-bottom: 0.8rem; }
+@media (min-width: 700px) { .dv-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+// The same alarm in Bazel and in gewerk
+.chn--gw { display: grid; gap: 1.6rem; }
+.chn--gw ul { margin: 0; padding-left: 1.1rem; }
+.chn--gw li { margin: 0.1rem 0; }
+.chn--gw p { margin: 0; }
+.chn--gw mark { background: color-mix(in srgb, var(--amber) 28%, transparent); color: inherit; padding: 0 0.25em; }
+.chn--gw .gw-h { padding-bottom: 0.5rem; color: var(--text-dim); b { color: var(--text); } }
+.gw-g { color: var(--green); }
+.gw-r { color: var(--red); }
+.gw-bad { border-color: var(--red); }
+@media (min-width: 700px) {
+  .chn--gw { grid-template-columns: 1fr 1fr; figcaption { grid-column: 1 / -1; margin-top: 0; } }
+  .chn--gw .gw-col { display: flex; flex-direction: column; }
+}
+
+// Which steps run again after a change
+.sp-row { padding: 0.55rem 0; }
+.chn--sp .sp-row p { margin: 0 0 0.35rem; }
+.chn--sp ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3rem; }
+.chn--sp li { margin: 0; padding: 0.4rem 0.45rem; border: 2px solid var(--border); font-size: clamp(0.68rem, 2.2vw, 0.85rem); line-height: 1.25; display: flex; flex-direction: column; justify-content: space-between; gap: 0.25rem; color: var(--text-dim); overflow-wrap: break-word;
+  b { font-weight: 400; }
+  span { font-weight: 700; }
+}
+.chn--sp .sp-yes { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, var(--surface)); color: var(--text); }
+.chn--sp .sp-some { border-color: var(--accent); border-style: dashed; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text); }
+
+.thr .sl.ok { stroke: var(--green); fill: none; }
+.thr .ck { fill: none; stroke: var(--green); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
