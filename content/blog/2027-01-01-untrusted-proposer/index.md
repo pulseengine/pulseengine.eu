@@ -87,14 +87,36 @@ the check has to become a machine too. Products have worked like this for decade
 with one part that proposes and another that can say no. Now the same pattern
 moves into development.
 
-One trap gets bigger. An agent that writes the code and then the test shares its
-misunderstanding with itself. Asking the same model to review its own work is
-better than nothing, but it isn't an independent check.
-
 We aren't the first to see this. *rulewarden* puts
 [run-time assurance around coding agents](https://thanatchon36.github.io/rulewarden/paper/paper.pdf),
 and Puxue Tan describes AI, for work that a machine can check, as an
 [untrusted generator behind a gate](https://arxiv.org/abs/2610.04084).
+
+## The mistake I expect most right now
+
+An agent writes the code. It writes the tests too. Somebody reviews the tests, or
+another agent does. Everything is green, and that is taken as enough.
+
+It isn't, for three reasons:
+
+- **The tests may only repeat the code.** They show that the code does what it
+  does, not that it does what was asked for. The misunderstanding is in both.
+- **A review sees what is there.** The test that is missing isn't on the page.
+- **Green doesn't say that red was possible.** A test that can't fail looks
+  exactly like one that passed.
+
+What helps:
+
+1. **Write down the expected result first**, from the requirement and before there
+   is code. That list is short, and a person can really read it.
+2. **Break the code on purpose.** If the tests stay green, they don't check what
+   you think.
+3. **Ask for the gaps, not for the tests.** Which requirement has no test? Which
+   case did nobody think of: too late, empty, twice, switched off in the middle?
+4. **Add a check of another kind.** A rule that has to hold for every input, a
+   proof, a comparison with a second program, a trial on the real device.
+
+Agents can help with all four. But none of the four rests on believing them.
 
 ## Three rules we take from it
 
@@ -121,6 +143,10 @@ That leads to the next question: who checks the checker? If the yes of a tool is
 to count, somebody has to show that the tool can be relied on for exactly that. A
 planted mistake is a start, but it isn't a qualification. It helps to keep the
 checker small, and to have a second one that was built differently.
+
+So if you say that this can't be certified with agents, I'd like to ask you
+something: which evidence would you need so that it no longer matters who wrote
+the code?
 
 ## Where it ends
 
