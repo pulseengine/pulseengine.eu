@@ -1,0 +1,120 @@
++++
+title = "The untrusted proposer: an old rule that AI makes visible"
+description = "An AI agent is an untrusted proposer: it may suggest anything, and something else decides. That sounds new, but it already holds for people, suppliers and tools. Why it is so, why it has to be, and what changes when the proposer is a machine."
+date = 2027-01-01
+draft = true
+
+[taxonomies]
+tags = ["ai-agents", "verification", "process"]
++++
+
+{% <insight> %}
+**An untrusted proposer may suggest anything, and something else decides whether
+it counts.** People use the words for AI agents. But good engineering has treated
+everybody like this for a long time: colleagues, suppliers, tools. AI didn't
+bring the rule. It takes away the excuses for not keeping it.
+{% </insight> %}
+
+An AI agent is fast, often brilliant, and sometimes wrong in a way that looks
+right. So we let it propose, and we don't let it decide. That makes it an
+*untrusted proposer*.
+
+"Untrusted" isn't an insult. It doesn't say that the work is bad. It says that
+nothing depends on believing that it is good.
+
+![Above, in the product: a complex controller proposes, a monitor checks, and the command takes effect or something safe takes over. Below, in the development: an AI agent, a person or a team proposes a change, tests, proofs and rules check it, and the change goes in or stays out.](propose-and-check.svg)
+
+## It already holds today
+
+Look at how careful engineering treats those who propose something:
+
+- **People.** In safety projects the author of a piece of work isn't the one who
+  signs it off. Somebody else looks at it, independently. That is no judgement
+  on the author.
+- **Software from elsewhere.** The standard for medical software has a name for it:
+  *software of unknown provenance*. It may be used. But you have to say what you
+  need from it, which version you have, and follow its known problems
+  ([Johner Institute](https://blog.johner-institute.com/iec-62304-medical-software/off-the-shelf-software-ots-versus-soup/)).
+- **Tools.** In aviation software, a tool that takes over a required step has to
+  be qualified if nobody checks what comes out of it
+  ([AdaCore](https://learn-latest.adacore.com/booklets/adacore-technologies-for-airborne-software/chapters/standards.html)).
+  In short: show that the tool is good enough, or check its result.
+- **Parts of the product itself.** In the railway interlocking ELEKTRA, first
+  installed in 1989, one computer channel works out a command, and a second one,
+  built differently, has to agree that it is safe
+  ([ORNL, 2012](https://info.ornl.gov/sites/publications/files/Pub40293.pdf)).
+  Engineers call that a *safety bag*.
+- **Mathematics.** In one old family of proof programs, called LCF, any helper may
+  search for a proof, however strange its way is. Only a small set of rules can
+  turn the result into a theorem
+  ([Gordon](https://www.cl.cam.ac.uk/archive/mjcg/papers/HolHistory.pdf)).
+
+These cases differ in many ways. The railway's first channel, for example, is
+built with care; there are two so that they don't share a mistake. But in all of
+them it isn't enough that the proposer is good.
+
+## Why it is so, and has to be
+
+**You can't see it from the outside.** Wrong work looks like right work. If it
+looked wrong, somebody would have fixed it. A good name makes a mistake less
+likely, but it doesn't show you the one that is there.
+
+**The author is the wrong one to ask.** Whoever misunderstood the task writes
+the work and the test from the same misunderstanding. Both agree, and both are
+wrong. That happens to the best people, and it has nothing to do with effort.
+
+**Trust can't be handed on.** I may know a colleague for twenty years. The person
+who stands under the machine doesn't. What you can hand on is what was checked,
+how, and with which result.
+
+**Who can learn can't be certain.** Edward A. Lee argues that we can't have
+[certainty and intelligence](https://topos.institute/events/topos-colloquium/slides/2024-04-18.pdf)
+in the same thing: whoever is certain has nothing left to learn. That goes for
+people as well as for AI. So don't ask the proposer for certainty. Let it be
+clever and surprising, and keep the check dull and always the same.
+
+## What changes with AI
+
+For a long time we could live with exceptions. We knew the author, the change was
+small, the evening was late, and somebody said yes. People proposed and people
+checked, at about the same speed.
+
+Now a machine proposes requirements, code, tests and proofs, more in a day than
+anybody can read. There is no name to trust and no time to read it all. So much of
+the check has to become a machine too. Products have worked like this for decades,
+with one part that proposes and another that can say no. Now the same pattern
+moves into development.
+
+We aren't the first to see this. *rulewarden* puts
+[run-time assurance around coding agents](https://thanatchon36.github.io/rulewarden/paper/paper.pdf),
+and Puxue Tan describes AI, for work that a machine can check, as an
+[untrusted generator behind a gate](https://arxiv.org/abs/2610.04084).
+
+## Three rules we take from it
+
+1. **The proposer never decides.** That goes for an agent and for me. And nobody
+   may loosen the check to get through.
+2. **The check has to be able to say no.** We plant a mistake and look whether
+   the check finds it. Many of our older checks still have to go through this;
+   [this list](/tested-checks/) shows how far we are.
+3. **The check needs its own view.** The test comes from the requirement, not
+   from the code, and best from somebody who hasn't seen the code.
+
+## Where it ends
+
+A safety bag asks whether a command is safe, not whether it is the right one.
+Our checks have a similar limit. They only know the rules that somebody wrote
+down. Whether these are the right rules, and whether one is missing, remains a
+question for people. And it goes wrong: our water alarm wohl can miss a leak.
+That is the first entry on our new [errata page](/errata/); the other projects
+still have to follow.
+
+This is how we want to work in PulseEngine, and we don't keep all three rules
+everywhere yet. The next piece is
+[gewerk](https://github.com/pulseengine/gewerk), a build tool we have just
+started. There are requirements and a first model, but no program yet. It is
+meant to compare what was planned with what was really built, and to say no when
+the two differ.
+
+Everybody may propose: a person, a team, a machine. What counts is whether
+something could have said no, and didn't.
