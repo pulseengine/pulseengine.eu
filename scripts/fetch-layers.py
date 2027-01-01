@@ -14,6 +14,23 @@ against the other realms here, so the page can show an EFFECTIVE support horizon
 (the minimum over the closure) rather than repeating the composition's own claim.
 See varve#226.
 
+Known problems: what is learned about a layer after it is published is in the
+line's status document, tagged `line-status-YYYY.MM`; a layer may also carry a
+baseline copy in its own blobs. As varve does, the document with the highest
+counter is used. One without the field `known-problems` holds no list at all
+(a deposit makes such a document when nobody wrote one), which is not an empty
+list: the list then comes from the newest document that has one, so a problem
+already published does not vanish. Each layer gets a `status` with one state:
+`problems` (the document names the layer), `none_listed` (it does not, and it
+was issued after the layer), `not_covered` (it does not, but it is not newer
+than the layer, so it says nothing about it), `no_list` (no document of the
+line has a list) and `no_document`. A document
+issued in the same step as the layer counts as not covering it: covalent
+2026.12.13's own copy listed two problems fewer than the one issued a day later.
+
+Checked here: every manifest and every blob hashes to the digest that names it.
+NOT checked here: the DSSE signatures. `varve status` checks them.
+
 Exit: 0 wrote the file · 1 a realm answered but held no usable layer · 2 cannot reach ghcr.
 
 The tag list is paginated: ghcr answers 100 tags per page and points at the
@@ -57,6 +74,10 @@ REALMS = {
 }
 MANIFEST_ACCEPT = "application/vnd.oci.image.manifest.v1+json"
 LAYER_TAG = re.compile(r"^\d{4}\.\d{2}\.\d+$")   # YYYY.MM.P — skips realm-bootstrap
+STATUS_TAG = re.compile(r"^line-status-(\d{4}\.\d{2})$")
+INSTANT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+SEVERITIES = ["critical", "high", "medium", "low"]
+HTTPS_LINK = re.compile(r"https://[A-Za-z0-9._~:/?#@!$&*+=%-]+")
 TIMEOUT = 20
 MAX_PAGES = 100   # 10,000 tags; past that the registry is answering in a loop
 NEXT_LINK = re.compile(r'<([^>]+)>\s*;\s*rel="?next"?')
@@ -69,13 +90,17 @@ def _token(repo: str) -> str:
         return json.load(r)["token"]
 
 
-def _get(repo: str, path: str, accept: str | None = None):
+def _blob(repo: str, digest: str):
+    """A blob's JSON, after its bytes hashed to the digest that names it."""
     req = urllib.request.Request(
-        f"{REGISTRY}/v2/pulseengine/{repo}/{path}",
-        headers={"Authorization": f"Bearer {_token(repo)}",
-                 **({"Accept": accept} if accept else {})})
+        f"{REGISTRY}/v2/pulseengine/{repo}/blobs/{digest}",
+        headers={"Authorization": f"Bearer {_token(repo)}"})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-        return json.load(r)
+        raw = r.read()
+    computed = "sha256:" + hashlib.sha256(raw).hexdigest()
+    if computed != digest:
+        raise KeyError(f"{repo}: blob {digest} hashes to {computed}")
+    return json.loads(raw)
 
 
 def _tags(repo: str) -> list:
@@ -115,17 +140,46 @@ def _manifest(repo: str, tag: str) -> tuple[dict, str]:
 
 def _dsse(repo: str, digest: str) -> dict:
     """A DSSE envelope's payload is base64 of the JSON it signs."""
-    return json.loads(base64.b64decode(_get(repo, f"blobs/{digest}")["payload"]))
+    return json.loads(base64.b64decode(_blob(repo, digest)["payload"]))
 
 
 def _sort_key(tag: str) -> tuple[int, ...]:
     return tuple(int(p) for p in tag.split("."))
 
 
+def _line_of(tag: str, layer: dict) -> str:
+    return layer.get("line") or tag.rsplit(".", 1)[0]
+
+
+def _has_list(doc: dict) -> bool:
+    """An empty list says "none listed"; a missing one says nothing."""
+    return isinstance(doc.get("known-problems"), list)
+
+
+def _keep_newest(docs: dict, line: str, source: str, digest: str, doc: dict) -> None:
+    """Keep `doc` unless the line has one with a higher counter: once among all
+    its documents, and once among those with a list of problems.
+
+    varve refuses a document for another line; so does this. A document without
+    a counter or an issue date cannot be ranked or dated and is not used either.
+    """
+    counter = doc.get("counter")
+    if (doc.get("line") != line or type(counter) is not int
+            or not isinstance(doc.get("issued-at"), str)):
+        print(f"warning: {source}: not a usable status document for line {line}", file=sys.stderr)
+        return
+    kept = docs.setdefault(line, {})
+    for slot in ["newest", "listed"] if _has_list(doc) else ["newest"]:
+        if slot not in kept or counter >= kept[slot]["counter"]:
+            kept[slot] = {"counter": counter, "source": source, "digest": digest, "doc": doc}
+
+
 def fetch_realm(realm: str, repo: str) -> dict:
-    tags = [t for t in _tags(repo) if LAYER_TAG.match(t)]
+    every = _tags(repo)
+    tags = [t for t in every if LAYER_TAG.match(t)]
     tags.sort(key=_sort_key)
     layers = {}
+    docs: dict = {}
     for tag in tags:
         manifest, digest = _manifest(repo, tag)
         roles = {l.get("annotations", {}).get("eu.pulseengine.varve.role"): l["digest"]
@@ -170,8 +224,23 @@ def fetch_realm(realm: str, repo: str) -> dict:
             "tools": tools,
             "includes": includes,
         }
+        if "line-status" in roles:
+            _keep_newest(docs, _line_of(tag, layers[tag]), f"layer {tag}",
+                         roles["line-status"], status)
+
+    # The line's own tag comes last, so it wins over a baseline copy with the
+    # same counter.
+    lines = {_line_of(t, l) for t, l in layers.items()}
+    for tag in every:
+        m = STATUS_TAG.match(tag)
+        if not m or m.group(1) not in lines:
+            continue
+        manifest, _ = _manifest(repo, tag)
+        digest = {l.get("annotations", {}).get("eu.pulseengine.varve.role"): l["digest"]
+                  for l in manifest["layers"]}["line-status"]
+        _keep_newest(docs, m.group(1), tag, digest, _dsse(repo, digest))
     return {"registry": f"oci://ghcr.io/pulseengine/{repo}",
-            "order": tags[::-1], "layers": layers}
+            "order": tags[::-1], "layers": layers, "status": docs}
 
 
 def add_diffs(realm: dict) -> None:
@@ -269,6 +338,121 @@ def add_diffs(realm: dict) -> None:
         key=lambda L: _sort_key(L["line"]), reverse=True)
 
 
+def _instant(value) -> str | None:
+    """A UTC time in the one form that compares as text, or None."""
+    return value if isinstance(value, str) and INSTANT.match(value) else None
+
+
+def _newer(doc: dict, layer: dict) -> bool:
+    """Was the status document issued after the layer? Unknown counts as no."""
+    issued = _instant(doc["issued-at"])
+    made = _instant(layer["created"] or layer["issued"])
+    return bool(issued and made and issued > made)
+
+
+def _problem(p: dict, tags: list, covered: set) -> dict:
+    """One known problem, with its affected layers as ranges over the line."""
+    affected = p["affected"]
+    hit = [i for i, t in enumerate(tags) if t in affected]
+    ranges: list = []
+    for i in hit:
+        if ranges and ranges[-1][1] == tags[i - 1]:
+            ranges[-1][1] = tags[i]
+        else:
+            ranges.append([tags[i], tags[i]])
+    ranges += [[a, a] for a in affected if a not in tags]
+    after = tags[hit[-1] + 1] if hit and hit[-1] + 1 < len(tags) else None
+    severity = p["severity"].lower()
+    links: list = []
+    for link in HTTPS_LINK.findall(p.get("detection") or ""):
+        link = link.rstrip(".:!?")
+        if link not in links:
+            links.append(link)
+    return {"id": p["id"], "title": p["title"], "severity": p["severity"],
+            "rank": SEVERITIES.index(severity) if severity in SEVERITIES else len(SEVERITIES),
+            "affected": affected, "ranges": ranges,
+            # The next layer of the line that is not listed. `covered` says
+            # whether the document is newer than it, so whether that means anything.
+            "next": {"layer": after, "covered": after in covered} if after else None,
+            "workaround": p.get("workaround"), "detection": p.get("detection"),
+            "mitigation": p.get("mitigation"), "links": links}
+
+
+def add_status(realm: dict) -> None:
+    """Give every layer its state, from its line's newest list of problems.
+
+    The support window and the withdrawn layers come from the newest document
+    of all, whether or not it has a list.
+    """
+    docs, out = realm["status"], {}
+    for entry in realm["lines"]:
+        line, tags = entry["line"], entry["layers"][::-1]
+        newest = docs.get(line, {}).get("newest")
+        found = docs.get(line, {}).get("listed") or newest
+        doc = found["doc"] if found else {}
+        covered = {t for t in tags if found and _newer(doc, realm["layers"][t])}
+        problems = [_problem(p, tags, covered) for p in doc.get("known-problems") or []]
+        yanked = (newest["doc"].get("yanked") or {}) if found else {}
+        if found:
+            out[line] = {"counter": found["counter"], "issued": doc["issued-at"],
+                         "support_until": newest["doc"].get("support-until"),
+                         "source": found["source"], "digest": found["digest"],
+                         "has_list": _has_list(doc), "yanked": yanked, "problems": problems}
+        for tag in tags:
+            hits = [i for i, p in enumerate(problems) if tag in p["affected"]]
+            hits.sort(key=lambda i: problems[i]["rank"])
+            state = ("no_document" if not found else "no_list" if not _has_list(doc)
+                     else "problems" if hits
+                     else "none_listed" if tag in covered else "not_covered")
+            realm["layers"][tag]["status"] = {
+                "state": state,
+                "issued": doc.get("issued-at"),
+                "covered": tag in covered,
+                "count": len(hits),
+                "worst": problems[hits[0]]["severity"] if hits else None,
+                "problems": hits,
+                "yanked": yanked.get(tag)}
+    realm["status"] = out
+
+
+def add_tools_concerned(realms: dict) -> None:
+    """Which tool of the layer each listed problem is about.
+
+    A status document has no field for it. Every title so far opens with the
+    tool's name, so a problem belongs to the tool whose name is exactly the
+    title's first word. Anything else is counted as unmatched, not guessed.
+    """
+    for realm in realms.values():
+        for tag, layer in realm["layers"].items():
+            names = set(layer["tools"])
+            for inc in layer["includes"]:
+                if inc["resolved"]:
+                    names |= set(realms[inc["realm"]]["layers"][inc["layer"]]["tools"])
+            tools: dict = {}
+            unmatched = 0
+            for n in layer["status"]["problems"]:      # worst first
+                p = realm["status"][_line_of(tag, layer)]["problems"][n]
+                word = (p["title"].split() or [""])[0]
+                if word not in names:
+                    unmatched += 1
+                    continue
+                t = tools.setdefault(word, {"count": 0, "worst": p["severity"], "rank": p["rank"], "first": n})
+                t["count"] += 1
+            layer["status"]["tools"] = tools
+            layer["status"]["unmatched"] = unmatched
+
+
+def add_supported_until(realms: dict) -> None:
+    """The earliest end anyone signed: the layer's own, its parts', the line's."""
+    for realm in realms.values():
+        for tag, layer in realm["layers"].items():
+            line = realm["status"].get(_line_of(tag, layer)) or {}
+            ends = [layer["support_until"], line.get("support_until"),
+                    layer.get("effective", {}).get("support_until")]
+            ends = [e for e in ends if isinstance(e, str) and e]
+            layer["supported_until"] = min(ends) if ends else None
+
+
 def resolve_compositions(realms: dict) -> None:
     """Resolve a composition's includes, and derive the horizon it does not state.
 
@@ -294,6 +478,7 @@ def resolve_compositions(realms: dict) -> None:
                 inc["unverified"] = sum(1 for t in src["tools"].values()
                                         if t["proof"] == "unverified")
                 inc["issued"] = src["issued"]
+                inc["status"] = {k: src["status"][k] for k in ("state", "count", "worst", "yanked")}
                 # Is the pinned layer still the newest in its realm?
                 newest = realms[inc["realm"]]["order"][0]
                 inc["newest_in_realm"] = newest
@@ -305,6 +490,11 @@ def resolve_compositions(realms: dict) -> None:
                 unverified += inc["unverified"]
                 if src["support_until"]:
                     windows.append(src["support_until"])
+            # A composition's own document can list nothing while a layer inside
+            # it has problems, so the page needs both.
+            layer["status"]["parts_clear"] = all(
+                i["resolved"] and i["status"]["state"] == "none_listed"
+                and i["status"]["yanked"] is None for i in layer["includes"])
             layer["effective"] = {
                 "support_until": min(windows) if windows else None,
                 "constrained_by": [i["realm"] + " " + i["layer"] for i in layer["includes"]
@@ -322,8 +512,11 @@ def main() -> int:
         for realm, repo in REALMS.items():
             realms[realm] = fetch_realm(realm, repo)
             add_diffs(realms[realm])
+            add_status(realms[realm])
+            docs = realms[realm]["status"].values()
             print(f"  {realm:18} {len(realms[realm]['order']):>3} layers  "
-                  f"newest {realms[realm]['order'][0] if realms[realm]['order'] else '-'}")
+                  f"newest {realms[realm]['order'][0] if realms[realm]['order'] else '-'}  "
+                  f"{len(docs)} status documents, {sum(len(d['problems']) for d in docs)} known problems")
     except (urllib.error.URLError, TimeoutError, KeyError) as e:
         # A registry hiccup must not fail the deploy. The committed snapshot
         # stays in place and the page reports how old it is, which is the
@@ -338,6 +531,8 @@ def main() -> int:
         return 1
 
     resolve_compositions(realms)
+    add_tools_concerned(realms)
+    add_supported_until(realms)
     out = {"generated_utc": os.environ.get("PULSEENGINE_LAYERS_NOW")
            or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "realms": realms}
