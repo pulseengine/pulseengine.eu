@@ -377,14 +377,15 @@ struct StatusDoc {
     doc: Map<String, Value>,
 }
 
-/// A line's newest status document, its newest one with a list of problems,
-/// and its newest one that speaks of withdrawn layers: a deposit can make one
+/// A line's newest status document, and its newest one with a list of problems,
+/// with withdrawn layers and with a support end: a deposit can make one
 /// without, and what is already published must not vanish with it.
 #[derive(Default)]
 struct LineDocs {
     newest: Option<StatusDoc>,
     listed: Option<StatusDoc>,
     yanks: Option<StatusDoc>,
+    support: Option<StatusDoc>,
 }
 
 /// An empty list says "none listed"; a missing one says nothing.
@@ -393,7 +394,7 @@ fn has_list(doc: &Map<String, Value>) -> bool {
 }
 
 /// Keep `doc` unless the line has one with a higher counter, in each of the
-/// three places it belongs to. One for another line, or without a counter or
+/// places it belongs to. One for another line, or without a counter or
 /// an issue date, is not used.
 fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &Map<String, Value>) -> R<()> {
     let counter = match (doc.get("line"), doc.get("counter").and_then(Value::as_i64), doc.get("issued-at")) {
@@ -417,6 +418,9 @@ fn keep_newest(docs: &mut Docs, line: &str, source: String, digest: &str, doc: &
         None | Some(Value::Null) => {}
         Some(Value::Object(_)) => keep(&mut kept.yanks),
         Some(_) => return Err(key_error(&format!("{source}: yanked is not a map"))),
+    }
+    if doc.get("support-until").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) {
+        keep(&mut kept.support);
     }
     Ok(())
 }
@@ -719,7 +723,12 @@ fn https_links(text: &str) -> Vec<String> {
 /// One known problem, with its affected layers as ranges over the line.
 fn problem(p: &Value, tags: &[String], covered: &[bool]) -> R<Value> {
     let p = as_obj(p, "known problem")?;
-    let affected = as_list(idx(p, "affected")?, "affected")?;
+    // Names no layer: nobody can say which layers are free of it.
+    let none = vec![];
+    let affected = match idx(p, "affected")? {
+        Value::Array(a) if a.iter().all(|t| t.as_str().is_some_and(is_layer_tag)) => a,
+        _ => &none,
+    };
     let listed = |t: &String| affected.iter().any(|a| a.as_str() == Some(t));
     let hit: Vec<usize> = (0..tags.len()).filter(|i| listed(&tags[*i])).collect();
     let mut runs: Vec<(usize, usize)> = Vec::new();
@@ -732,16 +741,18 @@ fn problem(p: &Value, tags: &[String], covered: &[bool]) -> R<Value> {
     let mut ranges: Vec<Value> = runs.iter().map(|(a, b)| json!([tags[*a], tags[*b]])).collect();
     ranges.extend(affected.iter().filter(|a| !tags.iter().any(|t| a.as_str() == Some(t))).map(|a| json!([a, a])));
     let next = hit.last().map(|i| i + 1).filter(|i| *i < tags.len());
-    let severity = as_str(idx(p, "severity")?, "severity")?.to_lowercase();
+    let severity = as_str(idx(p, "severity")?, "severity")?.trim();
+    let title = as_str(idx(p, "title")?, "title")?.trim();
     let detection = match p.get("detection") {
         d if !truthy(d) => "",
         d => as_str(d.unwrap(), "detection")?,
     };
     Ok(json!({
         "id": idx(p, "id")?,
-        "title": idx(p, "title")?,
-        "severity": p["severity"],
-        "rank": SEVERITIES.iter().position(|s| *s == severity).unwrap_or(SEVERITIES.len()),
+        "title": if title.is_empty() { "No title given" } else { title },
+        "severity": severity,
+        // 0: a word varve does not know comes before critical, as in varve
+        "rank": SEVERITIES.iter().position(|s| *s == severity.to_lowercase()).map_or(0, |i| i + 1),
         "affected": affected,
         "ranges": ranges,
         "next": next.map(|i| json!({"layer": tags[i], "covered": covered[i]})),
@@ -753,8 +764,8 @@ fn problem(p: &Value, tags: &[String], covered: &[bool]) -> R<Value> {
 }
 
 /// Give every layer its state, from its line's newest list of problems. The
-/// withdrawn layers come from the newest document that names any or none, the
-/// support window from the newest document of all.
+/// withdrawn layers and the support end come from the newest document that has
+/// them.
 fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
     let mut out = Map::new();
     for entry in realm["lines"].as_array().unwrap().clone() {
@@ -774,10 +785,14 @@ fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
                 }
             }
         }
+        let support = docs.get(line).and_then(|d| d.support.as_ref()).map(|d| d.doc["support-until"].clone());
         let yanks = as_obj(&yanked, "yanked")?;
         let issued = found.map(|d| d.doc["issued-at"].clone()).unwrap_or(Value::Null);
         for (tag, covered) in tags.iter().zip(&covered) {
-            let listed = |p: &Value| p["affected"].as_array().unwrap().iter().any(|a| a.as_str() == Some(tag));
+            let listed = |p: &Value| {
+                let affected = p["affected"].as_array().unwrap();
+                affected.is_empty() || affected.iter().any(|a| a.as_str() == Some(tag))
+            };
             let mut hits: Vec<usize> = (0..problems.len()).filter(|i| listed(&problems[*i])).collect();
             hits.sort_by_key(|i| problems[*i]["rank"].as_u64());
             let state = match (found, hits.is_empty(), covered) {
@@ -807,7 +822,7 @@ fn add_status(realm: &mut Map<String, Value>, docs: &Docs) -> R<()> {
                 json!({
                     "counter": d.counter,
                     "issued": issued,
-                    "support_until": newest.map(|n| get_or_null(&n.doc, "support-until")),
+                    "support_until": support,
                     "source": d.source,
                     "digest": d.digest,
                     "has_list": has_list(&d.doc),
@@ -859,19 +874,33 @@ fn add_tools_concerned(realms: &mut Map<String, Value>) -> R<()> {
     Ok(())
 }
 
-/// The earliest end anyone signed: the layer's own, its parts', the line's.
+/// The earliest end anyone signed: the layer's own, the line's, its parts'.
+/// None where nobody states one, and for a composition also where a part
+/// states none or could not be read.
+fn end(realms: &Map<String, Value>, realm: &str, tag: &str) -> R<Option<String>> {
+    let realm = &realms[realm];
+    let layer = &realm["layers"][tag];
+    let line = &realm["status"][&line_of(tag, layer)?];
+    let stated = [layer["support_until"].as_str(), line["support_until"].as_str()];
+    let mut ends: Vec<String> =
+        stated.into_iter().flatten().filter(|e| !e.is_empty()).min().map(String::from).into_iter().collect();
+    for i in layer["includes"].as_array().unwrap() {
+        if i["resolved"] != json!(true) {
+            return Ok(None);
+        }
+        match end(realms, as_str(&i["realm"], "realm")?, as_str(&i["layer"], "layer")?)? {
+            Some(e) => ends.push(e),
+            None => return Ok(None),
+        }
+    }
+    Ok(ends.into_iter().min())
+}
+
 fn add_supported_until(realms: &mut Map<String, Value>) -> R<()> {
-    for (_, realm) in realms.iter_mut() {
-        let status = realm["status"].clone();
+    let snapshot = realms.clone();
+    for (name, realm) in realms.iter_mut() {
         for (tag, layer) in realm["layers"].as_object_mut().unwrap().iter_mut() {
-            let line = line_of(tag, layer)?;
-            let ends = [
-                layer["support_until"].as_str(),
-                status.get(&line).and_then(|d| d["support_until"].as_str()),
-                layer.get("effective").and_then(|e| e["support_until"].as_str()),
-            ];
-            let first = ends.into_iter().flatten().filter(|e| !e.is_empty()).min().map(String::from);
-            layer.as_object_mut().unwrap().insert("supported_until".into(), json!(first));
+            layer.as_object_mut().unwrap().insert("supported_until".into(), json!(end(&snapshot, name, tag)?));
         }
     }
     Ok(())

@@ -195,6 +195,10 @@ def faults_in(page: Page, realms: dict) -> list:
             for n, p in enumerate(doc["problems"]):
                 i = f"{name}/{line}/{n}"
                 title = "".join(page.strong.get(i, []))
+                if not p.get("ranges") and "does not say which layers" not in page.text(i):
+                    bad.append(f"{i}: must say that the document names no layer")
+                if not p.get("severity") and "severity not given" not in page.text(i):
+                    bad.append(f"{i}: must say that no severity is given")
                 if title != p["title"]:
                     bad.append(f"{i}: must carry the title {p['title']!r}, has {title!r}")
     bad += [f"markup from the data: {o}" for o in page.odd]
@@ -233,7 +237,9 @@ def every_state(data: dict) -> dict:
     for layer, why in ((changed, "changed"), (missing, "missing")):
         layer["status"].update(empty, state=f"part_{why}", covered=True, parts_clear=False)
         layer["includes"][0].update(resolved=False, why=why)
-    p = next(iter(realm["status"].values()))["problems"][0]
+    named = next(iter(realm["status"].values()))["problems"]
+    named[1].update(affected=[], ranges=[], next=None, severity="", rank=0)
+    p = named[0]
     p.update(title=TITLE, workaround=None, mitigation=None,
              links=["javascript:alert(1)", "http://plain.example/x", "https://example.org/GHSA-1"])
     return d

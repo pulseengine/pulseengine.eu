@@ -403,6 +403,74 @@ fn signed_digest(repo: &Repo, tag: &str) -> Option<String> {
     Some(format!("sha256:{:x}", Sha256::digest(B64.decode(env["payload"].as_str()?).unwrap())))
 }
 
+/// Fields that are empty, unknown or left out. pulseengine: a problem without
+/// affected layers, one that names something that is no layer, and one with an
+/// unknown severity next to a critical one. wasm: the second document leaves out
+/// the support end of the first, which only 2026.12.0 carries. covalent: made of
+/// both, and of a layer that is not there.
+fn gaps() -> HashMap<String, Repo> {
+    let mut repos = one_layer_each(|name, first, last| {
+        last["known-problems"] = json!([]);
+        match name {
+            "layers" => {
+                last["known-problems"] = json!([
+                    {"id": "T-1", "title": "", "severity": "critical", "affected": []},
+                    {"id": "T-2", "title": "a fault", "severity": "grave", "affected": ["2026.12.x"]},
+                    {"id": "T-3", "title": "a fault", "severity": " HIGH ", "affected": ["2026.12.0"]}]);
+                last["support-until"] = json!("2026-12-20");
+            }
+            "wasm-layers" => {
+                first["support-until"] = json!("2026-12-24");
+                last.as_object_mut().unwrap().remove("support-until");
+            }
+            _ => {}
+        }
+    });
+    let digest = |repo: &str| signed_digest(&repos[repo], "2026.12.0").unwrap();
+    let parts: Vec<Value> = [("pulseengine", digest("layers")), ("pulseengine-wasm", digest("wasm-layers"))]
+        .iter()
+        .map(|(realm, digest)| json!({"digest": digest, "annotations": {
+            "eu.pulseengine.varve.kind": "layer",
+            "eu.pulseengine.varve.include.realm": realm,
+            "eu.pulseengine.varve.include.layer": "2026.12.0"}}))
+        .collect();
+    for (repo, tag, entries) in [
+        ("covalent-layers", "2026.12.1", parts),
+        ("covalent-layers", "2026.12.2", vec![missing_part()]),
+        ("wasm-layers", "2026.12.1", vec![]),
+    ] {
+        let repo = repos.get_mut(repo).unwrap();
+        let env = blob(repo, &json!({"manifests": entries, "annotations": {"eu.pulseengine.varve.line": "2026.12"}}));
+        let manifest = json!({"layers": [{"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}}]});
+        repo.manifests.insert(tag.into(), serde_json::to_vec(&manifest).unwrap());
+        repo.tags.push(tag.into());
+    }
+    repos
+}
+
+fn missing_part() -> Value {
+    json!({"digest": "sha256:00", "annotations": {
+        "eu.pulseengine.varve.kind": "layer",
+        "eu.pulseengine.varve.include.realm": "pulseengine",
+        "eu.pulseengine.varve.include.layer": "2026.12.9"}})
+}
+
+fn gaps_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("pulseengine 2026.12.0", "status.count", json!(3)),
+        ("pulseengine 2026.12.0", "status.worst", json!("grave")),
+        ("pulseengine 2026.12.0", "status.problems", json!([1, 0, 2])),
+        ("pulseengine 2026.12.0", "supported_until", json!("2026-12-20")),
+        ("pulseengine-wasm 2026.12.0", "supported_until", json!("2026-12-24")),
+        ("pulseengine-wasm 2026.12.1", "supported_until", json!("2026-12-24")),
+        ("covalent 2026.12.1", "supported_until", json!("2026-12-20")),
+        // a part nobody can read has an end nobody knows
+        ("covalent 2026.12.2", "supported_until", Value::Null),
+        // no issue date of its own, so no document can be shown to be newer
+        ("covalent 2026.12.1", "status.state", json!("not_covered")),
+    ]
+}
+
 /// Three covalent layers made of pulseengine 2026.12.0, all listed as free of
 /// problems: one names the digest the registry serves, one names another, and
 /// one names a layer the registry does not have.
@@ -506,6 +574,9 @@ fn problems(rng: &mut Rng, line: &str, n_layers: u64) -> Vec<Value> {
                 (0..n_layers).filter(|_| rng.chance(50)).map(|p| format!("{line}.{p}")).collect();
             if rng.chance(20) {
                 affected.push(format!("{line}.99")); // no longer in the registry
+            }
+            if rng.chance(5) {
+                affected = [vec![], vec![line.to_string()]][rng.below(2) as usize].clone(); // names no layer
             }
             let severity = ["critical", "High", "medium", "low", "unrated"][rng.below(5) as usize];
             let title = [HTML_TITLE, "a fault in meld", "meld 0.1.0: a fault", "loom a fault"][rng.below(4) as usize];
@@ -760,6 +831,10 @@ fn equivalence_with_fetch_layers_py() {
     let c = check("compositions", Fixture::new(compositions()));
     fields(&c, &composed_as()).unwrap();
 
+    // what is empty, unknown or left out never reads as fine
+    let g = check("gaps", Fixture::new(gaps()));
+    fields(&g, &gaps_as()).unwrap();
+
     // seeded random registries, one page and pages of 3
     let (mut seen, mut yanked, mut html) = (HashMap::<String, usize>::new(), 0, 0);
     for seed in 0..60 {
@@ -915,6 +990,10 @@ fn negative_controls() {
     eprintln!("mutant 7 red on {caught} of 10 registries");
     // 8. Take the withdrawals from the newest document only.
     // 9. Take a layer as withdrawn only when a reason is given.
+    // 12. A problem that names no layer concerns none.
+    // 13. An unknown severity is the mildest one.
+    // 14. Take the support end from the newest document only.
+    // 15. Ignore the support end of a composition's parts.
     // 10. Take a part by its name, whatever its digest is.
     // 11. Compare with the registry's digest, which is never the one named.
     for (n, from, to, fx, want) in [
@@ -922,6 +1001,10 @@ fn negative_controls() {
         (9, "\"withdrawn\": tag in yanked", "\"withdrawn\": bool(reason)", withdrawals(), withdrawn_as()),
         (11, "elif src[\"manifest_digest\"] !=", "elif src[\"digest\"] !=", load_recorded(), recorded_parts()),
         (10, "elif src[\"manifest_digest\"] != inc[\"digest\"]:", "elif False:", compositions(), composed_as()),
+        (12, "if not _names_layers(affected):", "if False:", gaps(), gaps_as()),
+        (13, "else 0,", "else 9,", gaps(), gaps_as()),
+        (14, "slots.append(\"support\")", "pass", gaps(), gaps_as()),
+        (15, "ends += [end(realms[", "ends += [] and [end(realms[", gaps(), gaps_as()),
     ] {
         let mutant = src.replace(from, to);
         assert_ne!(mutant, src, "mutant {n} did not apply");
@@ -933,7 +1016,7 @@ fn negative_controls() {
         fields(&r, &want).unwrap();
         eprintln!("mutant {n} red: {red}");
     }
-    eprintln!("negative controls: 11 of 11 caught (one-page mutant on 11 paged registries)");
+    eprintln!("negative controls: 15 of 15 caught (one-page mutant on 11 paged registries)");
 }
 
 /// Refresh tests/fixtures/recorded.json from ghcr.io. Network; run by hand:

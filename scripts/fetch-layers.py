@@ -35,6 +35,12 @@ of its own. A document
 issued in the same step as the layer counts as not covering it: covalent
 2026.12.13's own copy listed two problems fewer than the one issued a day later.
 
+What is empty, unknown or left out never reads as fine. A problem that names no
+layer of its line, or something that is no layer, counts for every layer of the
+line. A severity varve does not know comes before critical, as in varve. The
+support end comes from the newest document that states one, and a composition
+ends with the first of its parts.
+
 Checked here: every manifest and every blob hashes to the digest that names it.
 NOT checked here: the DSSE signatures. `varve status` checks them.
 
@@ -83,7 +89,7 @@ MANIFEST_ACCEPT = "application/vnd.oci.image.manifest.v1+json"
 LAYER_TAG = re.compile(r"^\d{4}\.\d{2}\.\d+$")   # YYYY.MM.P — skips realm-bootstrap
 STATUS_TAG = re.compile(r"^line-status-(\d{4}\.\d{2})$")
 INSTANT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
-SEVERITIES = ["critical", "high", "medium", "low"]
+SEVERITIES = ["critical", "high", "medium", "low"]   # rank 1 to 4; 0 is any other word
 HTTPS_LINK = re.compile(r"https://[A-Za-z0-9._~:/?#@!$&*+=%-]+")
 TIMEOUT = 20
 MAX_PAGES = 100   # 10,000 tags; past that the registry is answering in a loop
@@ -169,8 +175,9 @@ def _has_list(doc: dict) -> bool:
 
 def _keep_newest(docs: dict, line: str, source: str, digest: str, doc: dict) -> None:
     """Keep `doc` unless the line has one with a higher counter: once among all
-    its documents, once among those with a list of problems, and once among
-    those that speak of withdrawn layers. A missing field says nothing.
+    its documents, and once among those with a list of problems, those that
+    speak of withdrawn layers and those that state a support end. A missing
+    field says nothing.
 
     varve refuses a document for another line; so does this. A document without
     a counter or an issue date cannot be ranked or dated and is not used either.
@@ -187,6 +194,8 @@ def _keep_newest(docs: dict, line: str, source: str, digest: str, doc: dict) -> 
         if not isinstance(doc["yanked"], dict):
             raise KeyError(f"{source}: yanked is not a map")
         slots.append("yanks")
+    if isinstance(doc.get("support-until"), str) and doc["support-until"]:
+        slots.append("support")
     kept = docs.setdefault(line, {})
     for slot in slots:
         if slot not in kept or counter >= kept[slot]["counter"]:
@@ -373,9 +382,16 @@ def _newer(doc: dict, layer: dict) -> bool:
     return bool(issued and made and issued > made)
 
 
+def _names_layers(affected) -> bool:
+    return (isinstance(affected, list) and len(affected) > 0
+            and all(isinstance(a, str) and LAYER_TAG.match(a) for a in affected))
+
+
 def _problem(p: dict, tags: list, covered: set) -> dict:
     """One known problem, with its affected layers as ranges over the line."""
     affected = p["affected"]
+    if not _names_layers(affected):
+        affected = []     # nobody can say which layers are free of it
     hit = [i for i, t in enumerate(tags) if t in affected]
     ranges: list = []
     for i in hit:
@@ -385,14 +401,15 @@ def _problem(p: dict, tags: list, covered: set) -> dict:
             ranges.append([tags[i], tags[i]])
     ranges += [[a, a] for a in affected if a not in tags]
     after = tags[hit[-1] + 1] if hit and hit[-1] + 1 < len(tags) else None
-    severity = p["severity"].lower()
+    severity = p["severity"].strip().lower()
     links: list = []
     for link in HTTPS_LINK.findall(p.get("detection") or ""):
         link = link.rstrip(".:!?")
         if link not in links:
             links.append(link)
-    return {"id": p["id"], "title": p["title"], "severity": p["severity"],
-            "rank": SEVERITIES.index(severity) if severity in SEVERITIES else len(SEVERITIES),
+    return {"id": p["id"], "title": p["title"].strip() or "No title given",
+            "severity": p["severity"].strip(),
+            "rank": SEVERITIES.index(severity) + 1 if severity in SEVERITIES else 0,
             "affected": affected, "ranges": ranges,
             # The next layer of the line that is not listed. `covered` says
             # whether the document is newer than it, so whether that means anything.
@@ -404,8 +421,8 @@ def _problem(p: dict, tags: list, covered: set) -> dict:
 def add_status(realm: dict) -> None:
     """Give every layer its state, from its line's newest list of problems.
 
-    The withdrawn layers come from the newest document that names any or none,
-    the support window from the newest document of all.
+    The withdrawn layers and the support end come from the newest document that
+    has them.
     """
     docs, out = realm["status"], {}
     for entry in realm["lines"]:
@@ -415,15 +432,16 @@ def add_status(realm: dict) -> None:
         doc = found["doc"] if found else {}
         covered = {t for t in tags if found and _newer(doc, realm["layers"][t])}
         problems = [_problem(p, tags, covered) for p in doc.get("known-problems") or []]
+        support = docs.get(line, {}).get("support")
         yanks = docs.get(line, {}).get("yanks")
         yanked = yanks["doc"]["yanked"] if yanks else {}
         if found:
             out[line] = {"counter": found["counter"], "issued": doc["issued-at"],
-                         "support_until": newest["doc"].get("support-until"),
+                         "support_until": support["doc"]["support-until"] if support else None,
                          "source": found["source"], "digest": found["digest"],
                          "has_list": _has_list(doc), "yanked": yanked, "problems": problems}
         for tag in tags:
-            hits = [i for i, p in enumerate(problems) if tag in p["affected"]]
+            hits = [i for i, p in enumerate(problems) if tag in p["affected"] or not p["affected"]]
             hits.sort(key=lambda i: problems[i]["rank"])
             state = ("no_document" if not found else "no_list" if not _has_list(doc)
                      else "problems" if hits
@@ -470,14 +488,25 @@ def add_tools_concerned(realms: dict) -> None:
 
 
 def add_supported_until(realms: dict) -> None:
-    """The earliest end anyone signed: the layer's own, its parts', the line's."""
+    """The earliest end anyone signed: the layer's own, the line's, its parts'.
+
+    None where nobody states one, and for a composition also where a part
+    states none or could not be read.
+    """
+    def end(realm: dict, tag: str) -> str | None:
+        layer = realm["layers"][tag]
+        line = realm["status"].get(_line_of(tag, layer)) or {}
+        ends = [e for e in (layer["support_until"], line.get("support_until")) if isinstance(e, str) and e]
+        ends = [min(ends)] if ends else []
+        if layer["includes"]:
+            if not all(i["resolved"] for i in layer["includes"]):
+                return None
+            ends += [end(realms[i["realm"]], i["layer"]) for i in layer["includes"]]
+        return min(ends) if ends and None not in ends else None
+
     for realm in realms.values():
         for tag, layer in realm["layers"].items():
-            line = realm["status"].get(_line_of(tag, layer)) or {}
-            ends = [layer["support_until"], line.get("support_until"),
-                    layer.get("effective", {}).get("support_until")]
-            ends = [e for e in ends if isinstance(e, str) and e]
-            layer["supported_until"] = min(ends) if ends else None
+            layer["supported_until"] = end(realm, tag)
 
 
 def resolve_compositions(realms: dict) -> None:

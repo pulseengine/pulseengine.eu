@@ -5,9 +5,9 @@
   https:// address becomes a link.
 #}
 <li class="lv__pb"{% if id %} id="{{ id }}"{% endif %}>
-  <p class="lv__pb-h"><span class="lv__sev {% if p.rank < 2 %}is-bad{% elif p.rank == 2 %}is-warn{% else %}is-none{% endif %}">{{ p.severity }}</span> <strong>{{ p.title }}</strong></p>
-  <p class="lv__aff">In {% for r in p.ranges %}{% if r[0] == r[1] %}{{ r[0] }}{% else %}{{ r[0] }} to {{ r[1] }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
-    {% if p.next and p.next.covered %}First later layer without it: {{ p.next.layer }}.{% elif p.next %}Not known yet for {{ p.next.layer }}.{% else %}No later layer in line {{ line }}.{% endif %}</p>
+  <p class="lv__pb-h"><span class="lv__sev {% if p.rank < 3 %}is-bad{% elif p.rank == 3 %}is-warn{% else %}is-none{% endif %}">{% if p.severity %}{{ p.severity }}{% else %}severity not given{% endif %}</span> <strong>{{ p.title }}</strong></p>
+  <p class="lv__aff">{% if not p.ranges %}The document does not say which layers, so it is shown for all of line {{ line }}.{% else %}In {% for r in p.ranges %}{% if r[0] == r[1] %}{{ r[0] }}{% else %}{{ r[0] }} to {{ r[1] }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.
+    {% if p.next and p.next.covered %}First later layer without it: {{ p.next.layer }}.{% elif p.next %}Not known yet for {{ p.next.layer }}.{% else %}No later layer in line {{ line }}.{% endif %}{% endif %}</p>
   {% if p.workaround or p.mitigation %}<details class="lv__do"><summary>What to do</summary>
     {% if p.workaround %}<p>{{ p.workaround }}</p>{% endif %}
     {% if p.mitigation %}<p>{{ p.mitigation }}</p>{% endif %}

@@ -87,8 +87,8 @@ function toolRow(t, realm, status, from) {
   } else version.textContent = t.version;
   const hit = status.tools[t.name];
   if (hit) {
-    const a = el('a', 'lv__hit is-' + (hit.rank < 2 ? 'bad' : hit.rank === 2 ? 'warn' : 'none'),
-      hit.count + ' known problem' + (hit.count > 1 ? 's, worst: ' : ', ') + hit.worst);
+    const a = el('a', 'lv__hit is-' + (hit.rank < 3 ? 'bad' : hit.rank === 3 ? 'warn' : 'none'),
+      hit.count + ' known problem' + (hit.count > 1 ? 's, worst: ' : ', ') + (hit.worst || 'severity not given'));
     a.href = '#problem/' + realm + '/' + hit.first;
     name.append(' ', a);
   }
