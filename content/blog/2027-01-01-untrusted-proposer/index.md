@@ -185,8 +185,20 @@ Whether a check is any good is again a question for a clever person. But a check
 judged once and then says the same thing every time, and we can test it with a
 planted mistake. Nobody can do that with a reader who is tired on a Friday evening.
 
-That is where I'd rather put my time: into what we want, what can go wrong, and the
-checks, and not first of all into reading line by line what a machine has written.
+And I can't look at everything any more. Agents are too fast for that, and they
+won't get slower. I can look closely in certain places, and there I want to or have
+to: where a mistake could hurt somebody, where a check is missing or weak, where
+something surprises me. It should also be a few places picked by chance, because
+otherwise I only look where I already have a suspicion. But reading and
+understanding all of it, every time, won't work any more. The rest has to hold
+without me.
+
+I expect this to matter far beyond us. Functional safety asks what happens when
+something breaks. Its younger sister SOTIF asks what happens when nothing is broken
+and the situation is simply one that nobody thought of. Both will reach companies
+that have never done this, and many of them won't read what their agents have
+written. If safety then hangs on one person who reads and understands everything,
+it won't be there. It has to come with evidence that somebody else can check.
 
 We aren't there yet. Today's safety standards ask for reviews by people, and
 whoever builds such a product has to do them. Nothing of ours is ready for that
