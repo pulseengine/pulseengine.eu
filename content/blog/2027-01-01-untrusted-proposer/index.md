@@ -1,8 +1,8 @@
 +++
 title = "The untrusted proposer: an old rule that AI makes visible"
-description = "An AI agent is an untrusted proposer: it may suggest anything, and something else decides. That sounds new, but it already holds for people, suppliers and tools. Why it is so, why it has to be, and what changes when the proposer is a machine."
+description = "An AI agent may suggest anything, and something else decides. That rule is older than AI: it holds for people, suppliers and tools. Why green tests and a second clever reader aren't enough, what helps, and what that means for certification."
 date = 2027-01-01
-draft = true
+draft = false
 
 [taxonomies]
 tags = ["ai-agents", "verification", "process"]
@@ -144,8 +144,10 @@ How far that carries, we can look up:
   all seven.
 - OpenSSL protects a large part of the internet, and experts have read it for
   decades. In January 2026 it published twelve security holes, most of them minor.
-  [A company that searches with AI](https://aisle.com/blog/aisle-discovered-12-out-of-12-openssl-vulnerabilities)
-  had reported all twelve. By its account, some go back to 1998.
+  [OpenSSL's own notice](https://openssl-library.org/news/secadv/20260127.txt) names
+  the same company for all twelve: one that searches with AI. By
+  [its account](https://aisle.com/blog/aisle-discovered-12-out-of-12-openssl-vulnerabilities),
+  some go back to 1998.
 - Mozilla fixed [271 bugs](https://hacks.mozilla.org/2026/05/behind-the-scenes-hardening-firefox/)
   in one Firefox release that an AI model had found. Among the examples it
   published from its AI search are bugs that are 15 and 20 years old.
@@ -160,8 +162,9 @@ Good people look after these projects. The mistakes were there all the same. And
 SQLite shows that even very many tests leave gaps, which a different kind of search
 then finds.
 
-SQLite's agents may only propose, by the way. People review every patch and put it
-in, and they are keeping up. I doubt that every project can.
+SQLite, by the way, treats its agents as untrusted proposers. They may only suggest
+a patch. People review it, usually change it, and put it in. They are keeping up so
+far. I doubt that every project can.
 
 A clever AI as the reader isn't the answer either. The project curl
 [ended its rewards for security reports](https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/),
@@ -174,10 +177,13 @@ It has its limit too. A test can show that a mistake is there. It can't show tha
 none is left. So review alone isn't enough, and checks alone aren't either.
 
 What is left for the person? Everything that a check can't know. What do we want?
-What must never happen? Which risk do we accept? And is this check any good? That
-last question is again one for a clever person. But a check is judged once and then
-says the same thing every time, and we can test it with a planted mistake. Nobody
-can do that with a reader who is tired on a Friday evening.
+What must never happen? Which risk do we accept? And is this check any good?
+That is also what a person can answer for: the goal, the rules, the risk and the
+checks, and not that they have spotted every wrong line.
+
+Whether a check is any good is again a question for a clever person. But a check is
+judged once and then says the same thing every time, and we can test it with a
+planted mistake. Nobody can do that with a reader who is tired on a Friday evening.
 
 That is where I'd rather put my time: into what we want, what can go wrong, and the
 checks, and not first of all into reading line by line what a machine has written.
@@ -191,8 +197,8 @@ use.
 1. **The proposer never decides.** That goes for an agent and for me. And nobody
    may loosen the check to get through.
 2. **The check has to be able to say no.** We plant a mistake and see whether the
-   check finds it. Most of our checks still have to go through this: on 24 December 2026 we could show it for
-   25 of 254 ([list](/tested-checks/)).
+   check finds it. Most of our checks still have to go through this: on 24 December
+   2026 we could show it for 25 of 254 ([list](/tested-checks/)).
 3. **The check needs its own view.** The test comes from the requirement, not
    from the code, and from somebody who hasn't seen the code. If that is another
    agent, it starts fresh, gets only the requirement, and is ideally a different
@@ -223,10 +229,9 @@ the code?
 A safety bag asks whether a command is safe, not whether it is the right one.
 Our checks have a similar limit. They only know the rules that somebody wrote
 down. Whether these are the right rules, and whether one is missing, remains a
-question for people. And things do
-go wrong, whatever the cause: our water alarm wohl can miss a leak, so don't rely
-on it. That is the first entry on our new [errata page](/errata/); the other projects
-still have to follow.
+question for people. And things do go wrong, whatever the cause: our water alarm
+wohl can miss a leak, so don't rely on it. That is the first entry on our new
+[errata page](/errata/); the other projects still have to follow.
 
 This is how we want to work in PulseEngine, and we don't keep all three rules
 everywhere yet. The next piece is
