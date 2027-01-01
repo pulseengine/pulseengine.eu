@@ -108,6 +108,20 @@ and Puxue Tan describes AI, for work that a machine can check, as an
    agent, it starts fresh, gets only the requirement, and is best a different
    model. Wherever possible, a program has the last word and not an agent.
 
+## Can you certify that?
+
+Not the agent, and we don't claim it. Nothing of ours is certified or qualified.
+
+A safety standard asks for more than a good result. It wants a plan, evidence for
+every requirement, independent checks, and people who answer for it. An agent
+can't answer for anything. It can help to produce the evidence, and evidence can
+be checked, whoever wrote it.
+
+That leads to the next question: who checks the checker? If the yes of a tool is
+to count, somebody has to show that the tool can be relied on for exactly that. A
+planted mistake is a start, but it isn't a qualification. It helps to keep the
+checker small, and to have a second one that was built differently.
+
 ## Where it ends
 
 A safety bag asks whether a command is safe, not whether it is the right one.
