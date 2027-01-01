@@ -1,0 +1,4 @@
+{% component parts_lists(list: array) %}
+{# How many outside packages each parts list (SBOM) of a release names. #}
+{% for p in list %}<p>{% if p.error %}<span class="rp__no">Outside packages: <a href="{{ p.url }}" rel="noopener">{{ p.file }}</a> can't be read: {{ p.error }}.</span>{% elif p.outside == 0 %}<a href="{{ p.url }}" rel="noopener">{{ p.file }}</a> names no outside package. That doesn't mean that there is none.{% else %}<a href="{{ p.url }}" rel="noopener">{{ p.outside }} outside package{{ p.outside | pluralize }}</a> in the parts list (SBOM) {{ p.file }}.{% endif %}</p>
+{% endfor %}{% endcomponent %}

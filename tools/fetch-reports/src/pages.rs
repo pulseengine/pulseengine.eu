@@ -15,6 +15,7 @@
 //! Every sentence a cell can show is written here, once. The template and
 //! static/reports.js only place it, so the two cannot word it differently.
 
+use crate::build_record::{self, BUILD_FILE, is_parts_list};
 use crate::facts::{self, Branches, Facts, clean};
 use crate::release_file::{self, Reader};
 use semver::Version;
@@ -88,6 +89,8 @@ pub struct Wanted {
     pub repo: String,
     pub tag: String,
     pub file: String,
+    /// Whether the reader compares it with the tag's commit.
+    pub needs_commit: bool,
     /// The release's lists of checksums.
     pub sums: Vec<String>,
 }
@@ -452,6 +455,13 @@ fn cells(
 
 fn release_url(t: &Tool) -> String {
     format!("https://github.com/{}/releases/tag/{}", t.repo, t.tag)
+}
+
+fn download_url(t: &Tool, file: &str) -> String {
+    format!(
+        "https://github.com/{}/releases/download/{}/{file}",
+        t.repo, t.tag
+    )
 }
 
 /// What /layers/ lists for these payloads in this layer. Only the count and
@@ -836,10 +846,46 @@ struct Report {
     files: Vec<(String, String)>,
     /// The release files whose numbers are on the page.
     read: Vec<String>,
+    /// What the release says about its build tools and its packages.
+    build: Value,
+    packages: Vec<Value>,
     release: Option<ReleaseInfo>,
 }
 
 impl Reports<'_> {
+    /// The build file and the parts lists on this version's release, each with
+    /// what it says or why it can't be read. Null and empty: there are none.
+    fn build_record(
+        &self,
+        t: &Tool,
+        release: Option<&ReleaseInfo>,
+        read: &mut Vec<String>,
+    ) -> (Value, Vec<Value>) {
+        let (mut build, mut packages) = (Value::Null, Vec::new());
+        for file in release.iter().flat_map(|r| &r.files) {
+            let key = (t.repo.clone(), t.tag.clone(), file.clone());
+            let Some(got) = self.files.get(&key) else {
+                continue;
+            };
+            let got = got.as_ref().map_err(String::clone);
+            if file == BUILD_FILE {
+                build = match got.and_then(|f| build_record::build_tools(&f.path, &t.tag)) {
+                    Ok(b) => json!(b),
+                    Err(why) => json!({"error": why}),
+                };
+                read.extend(build["error"].is_null().then(|| file.clone()));
+            } else if is_parts_list(file) {
+                let n = got.and_then(|f| build_record::outside_packages(&f.path));
+                read.extend(n.is_ok().then(|| file.clone()));
+                packages.push(json!({
+                    "file": file, "url": download_url(t, file),
+                    "outside": n.as_ref().ok(), "error": n.as_ref().err(),
+                }));
+            }
+        }
+        (build, packages)
+    }
+
     fn url(&self, p: &Fetched, v: &Version) -> String {
         format!("/reports/{}/{v}/{}", p.name, p.entry)
     }
@@ -931,7 +977,9 @@ impl Reports<'_> {
                     && (f.ends_with(".sig") || f.ends_with(".bundle") || f.ends_with(".dsse.json"))
                 {
                     "signature of the checksums"
-                } else if f.ends_with(".cdx.json") && !f.contains(".vex.") || f == "sbom.json" {
+                } else if f == BUILD_FILE {
+                    "build tools"
+                } else if is_parts_list(f) {
                     "parts list (SBOM)"
                 } else if f.ends_with(".vex.json") || f.ends_with(".vex.cdx.json") {
                     "statement on known vulnerabilities (VEX)"
@@ -941,12 +989,15 @@ impl Reports<'_> {
                 files.push((what.into(), f.clone()));
             }
         }
+        let (build, packages) = self.build_record(t, release.as_ref(), &mut read);
         Report {
             facts,
             original,
             cells,
             files,
             read,
+            build,
+            packages,
             release,
         }
     }
@@ -996,10 +1047,11 @@ fn page(
         "other": other,
         "trace": f.trace, "validation": f.validation, "tests": f.tests, "recorded": f.recorded, "branches": f.branches,
         "unread": f.unread, "missing": missing, "known": known, "faults": faults_of(&public.fault, t), "notice": notice_of(&public.notice, t), "errata": errata, "note": f.note, "read": r.read,
+        "build": r.build, "packages": r.packages,
         "original": r.original,
         "files": r.files.iter().map(|(what, name)| json!({
             "what": what, "name": name,
-            "url": format!("https://github.com/{}/releases/download/{}/{}", t.repo, t.tag, name),
+            "url": download_url(t, name),
         })).collect::<Vec<_>>(),
     })
 }
@@ -1154,7 +1206,8 @@ fn listing(root: &Path, config: &PageConfig, releases: &Releases, faults: &Known
     }
 }
 
-/// The release files to fetch: those with a reader, of every version shown.
+/// The release files to fetch, of every version shown: those with a reader, the
+/// build file and the parts lists. Files of one release follow each other.
 pub fn wanted(
     root: &Path,
     config: &PageConfig,
@@ -1164,14 +1217,21 @@ pub fn wanted(
     let mut out = Vec::new();
     for (t, _, _) in list.tools.values() {
         let release = release_of(releases, t);
-        for (o, file) in on_release(config, t, release) {
-            if o.reader.is_none() {
-                continue;
-            }
+        let named = on_release(config, t, release)
+            .into_iter()
+            .filter(|(o, _)| o.reader.is_some())
+            .map(|(o, file)| (file, o.reader == Some(Reader::RivetSnapshot)));
+        let build = release
+            .iter()
+            .flat_map(|r| &r.files)
+            .filter(|f| *f == BUILD_FILE || is_parts_list(f))
+            .map(|f| (f.clone(), false));
+        for (file, needs_commit) in named.chain(build) {
             out.push(Wanted {
                 repo: t.repo.clone(),
                 tag: t.tag.clone(),
                 file,
+                needs_commit,
                 sums: ["SHA256SUMS.txt", "SHA256SUMS"]
                     .into_iter()
                     .filter(|s| release.is_some_and(|r| r.files.iter().any(|f| f == s)))

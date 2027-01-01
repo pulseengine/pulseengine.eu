@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tar::Archive;
 
 // ── Manifest types ──────────────────────────────────────────────────────
@@ -558,56 +560,80 @@ pub fn release_files(root: &Path, wanted: &[Wanted]) -> ReleaseFiles {
         read_limited(response.body_mut().as_reader())
     };
     let token = std::env::var("GITHUB_TOKEN").ok();
-    let one = |w: &Wanted| -> Result<ReleaseFile, String> {
+    // All files of one release: its checksums are fetched once.
+    let release = |files: &[Wanted]| -> Vec<Result<ReleaseFile, String>> {
+        let w = &files[0];
+        let all = |why: &str| files.iter().map(|_| Err(why.to_string())).collect();
         if !w.repo.starts_with("pulseengine/") {
-            return Err("it is not on one of our releases".into());
+            return all("it is not on one of our releases");
         }
         let at = format!("https://github.com/{}/releases/download/{}", w.repo, w.tag);
         let mut lists = Vec::new();
         for name in &w.sums {
-            let list = get(&format!("{at}/{name}"), "*/*", None)
-                .ok()
-                .and_then(|b| String::from_utf8(b).ok())
-                .ok_or("the release's checksums could not be read")?;
+            let list = get(&format!("{at}/{name}"), "*/*", None);
+            let Some(list) = list.ok().and_then(|b| String::from_utf8(b).ok()) else {
+                return all("the release's checksums could not be read");
+            };
             lists.push(list);
         }
+        let commit = files.iter().any(|f| f.needs_commit).then(|| {
+            get(
+                &format!("https://api.github.com/repos/{}/commits/{}", w.repo, w.tag),
+                "application/vnd.github.sha",
+                token.as_ref(),
+            )
+            .ok()
+            .and_then(|b| String::from_utf8(b).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()))
+        });
+        let commit = commit.flatten();
         let dir = root
             .join("tools/fetch-reports/files")
             .join(&w.repo)
             .join(&w.tag);
-        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let path = dir.join(&w.file);
-        // A copy of an earlier run is used only if it still passes.
-        let kept = fs::read(&path)
-            .ok()
-            .filter(|b| check_sum(b, &w.file, &lists).is_ok());
-        if kept.is_none() {
-            let bytes = get(&format!("{at}/{}", w.file), "*/*", None)?;
-            check_sum(&bytes, &w.file, &lists)?;
-            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
-        let commit = get(
-            &format!("https://api.github.com/repos/{}/commits/{}", w.repo, w.tag),
-            "application/vnd.github.sha",
-            token.as_ref(),
-        )
-        .ok()
-        .and_then(|b| String::from_utf8(b).ok())
-        .map(|s| s.trim().to_string())
-        .filter(|s| s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()));
-        Ok(ReleaseFile { path, commit })
-    };
-    wanted
-        .iter()
-        .map(|w| {
-            let got = one(w);
-            match &got {
-                Ok(_) => println!("[{} {}] {}: read", w.repo, w.tag, w.file),
-                Err(e) => eprintln!("[{} {}] {}: {e}", w.repo, w.tag, w.file),
+        let one = |file: &str| -> Result<ReleaseFile, String> {
+            fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            let path = dir.join(file);
+            // A copy of an earlier run is used only if it still passes.
+            let kept = fs::read(&path)
+                .ok()
+                .filter(|b| check_sum(b, file, &lists).is_ok());
+            if kept.is_none() {
+                let bytes = get(&format!("{at}/{file}"), "*/*", None)?;
+                check_sum(&bytes, file, &lists)?;
+                fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
             }
-            ((w.repo.clone(), w.tag.clone(), w.file.clone()), got)
-        })
-        .collect()
+            Ok(ReleaseFile {
+                path,
+                commit: commit.clone(),
+            })
+        };
+        files.iter().map(|f| one(&f.file)).collect()
+    };
+    // Several hundred small files: a few releases at a time.
+    let releases: Vec<&[Wanted]> = wanted
+        .chunk_by(|a, b| a.repo == b.repo && a.tag == b.tag)
+        .collect();
+    let next = AtomicUsize::new(0);
+    let out = Mutex::new(ReleaseFiles::new());
+    std::thread::scope(|s| {
+        for _ in 0..6 {
+            s.spawn(|| {
+                while let Some(files) = releases.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    for (w, got) in files.iter().zip(release(files)) {
+                        match &got {
+                            Ok(_) => println!("[{} {}] {}: read", w.repo, w.tag, w.file),
+                            Err(e) => eprintln!("[{} {}] {}: {e}", w.repo, w.tag, w.file),
+                        }
+                        let key = (w.repo.clone(), w.tag.clone(), w.file.clone());
+                        out.lock().unwrap().insert(key, got);
+                    }
+                }
+            });
+        }
+    });
+    out.into_inner().unwrap()
 }
 
 // ── config.js generation ────────────────────────────────────────────────

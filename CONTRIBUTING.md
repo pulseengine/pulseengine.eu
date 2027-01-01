@@ -265,6 +265,10 @@ these files and how they are read, the products that are listed outside the laye
 sentence on what each tool is. A file is used only if it matches the release's checksums and
 belongs to that version.
 
+Part 8 of a report comes from `build-env.txt` (one `name: value` per line) and the CycloneDX
+parts lists on the release. A tool's line needs its version, as in `cosign: v2.4.1`. Of the
+machine only the operating system and processor type are shown.
+
 The "Known problems" column joins three lists: the layer's own (shown on `/layers/`), the
 errata, and `data/known-faults.toml`. That file holds single faults with the versions a
 public source names, and links to release pages that name known faults themselves. Where no
