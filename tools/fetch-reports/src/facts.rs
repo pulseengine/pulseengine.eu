@@ -418,12 +418,39 @@ fn stated_version(readme: &str) -> Option<String> {
     semver_of(first.split_whitespace().last()?).map(String::from)
 }
 
-fn read(path: &Path) -> Option<String> {
-    fs::read_to_string(path).ok()
+/// Whether `rel` under `base` is a regular file reached through real folders
+/// only. Nothing in an extracted archive is read through a link.
+pub fn is_regular(base: &Path, rel: &str) -> bool {
+    let mut path = base.to_path_buf();
+    let mut last = None;
+    for part in rel.split('/') {
+        path.push(part);
+        match fs::symlink_metadata(&path) {
+            Ok(m) if !m.file_type().is_symlink() => last = Some(m),
+            _ => return false,
+        }
+    }
+    last.is_some_and(|m| m.is_file())
+}
+
+fn read(base: &Path, rel: &str) -> Option<String> {
+    is_regular(base, rel)
+        .then(|| fs::read_to_string(base.join(rel)).ok())
+        .flatten()
+}
+
+/// What is known when the archive on the release could not be read at all.
+pub fn unreadable() -> Facts {
+    Facts {
+        unread: vec![
+            "The report on this release can't be read, so this page shows nothing from it.".into(),
+        ],
+        ..Default::default()
+    }
 }
 
 fn another_version(dir: &Path, readme: &str, version: &str) -> Option<Facts> {
-    let other = stated_version(&read(&dir.join(readme))?)?;
+    let other = stated_version(&read(dir, readme)?)?;
     (other != version).then(|| Facts {
         unread: vec![format!(
             "The archive on this release says that it is the report of version {other}, so none of its numbers are used."
@@ -439,15 +466,14 @@ pub fn rivet(dir: &Path, version: &str) -> Facts {
         return f;
     }
     let mut f = Facts::default();
-    let Some(html) = read(&dir.join("index.html")) else {
+    let Some(html) = read(dir, "index.html") else {
         f.unread
             .push("The report's first page could not be read.".into());
         return f;
     };
-    let yaml = dir.join("artifacts.yaml");
     let shown = types_from_html(&html);
-    f.types = if yaml.exists() {
-        let counted = read(&yaml).and_then(|y| types_from_yaml(&y));
+    f.types = if fs::symlink_metadata(dir.join("artifacts.yaml")).is_ok() {
+        let counted = read(dir, "artifacts.yaml").and_then(|y| types_from_yaml(&y));
         if counted.is_none() {
             f.unread
                 .push("The report's list of entries (artifacts.yaml) could not be read.".into());
@@ -465,15 +491,15 @@ pub fn rivet(dir: &Path, version: &str) -> Facts {
     };
     f.trace = trace_from_html(&html);
     f.validation = validation_from_section(&html)
-        .or_else(|| validation_from_view(&read(&dir.join("validate/index.html"))?));
+        .or_else(|| validation_from_view(&read(dir, "validate/index.html")?));
     f.tests = tests_from_html(&html);
     f
 }
 
 // ── witness bundles ─────────────────────────────────────────────────────
 
-fn json(path: &Path) -> Option<Value> {
-    serde_json::from_str(&read(path)?).ok()
+fn json(base: &Path, rel: &str) -> Option<Value> {
+    serde_json::from_str(&read(base, rel)?).ok()
 }
 
 /// Decisions over all programs in `verdict-evidence/`. One unreadable report
@@ -483,8 +509,8 @@ fn decisions(dir: &Path) -> Option<Result<Branches, ()>> {
     let mut programs: Vec<_> = fs::read_dir(dir.join("verdict-evidence"))
         .ok()?
         .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
+        .filter(|e| !e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     programs.sort();
     if programs.is_empty() {
@@ -492,7 +518,7 @@ fn decisions(dir: &Path) -> Option<Result<Branches, ()>> {
     }
     let (mut full, mut total) = (0, 0);
     for p in &programs {
-        let one = json(&p.join("report.json")).and_then(|r| {
+        let one = json(dir, &format!("verdict-evidence/{p}/report.json")).and_then(|r| {
             let o = &r["overall"];
             let (f, t) = (
                 o["decisions_full_mcdc"].as_u64()?,
@@ -548,7 +574,7 @@ pub fn witness(dir: &Path, version: &str) -> Facts {
             );
             None
         }
-        None => json(&dir.join("coverage-report.json")).and_then(|c| {
+        None => json(dir, "coverage-report.json").and_then(|c| {
             let (covered, total) = (
                 c["covered_branches"].as_u64()?,
                 c["total_branches"].as_u64()?,
@@ -556,9 +582,9 @@ pub fn witness(dir: &Path, version: &str) -> Facts {
             (total > 0 && covered <= total).then_some(Branches::Taken { covered, total })
         }),
     };
-    let matrix = dir.join("traceability-matrix.json");
-    if matrix.exists() {
-        f.types = json(&matrix).and_then(|m| matrix_types(&m));
+    let matrix = "traceability-matrix.json";
+    if fs::symlink_metadata(dir.join(matrix)).is_ok() {
+        f.types = json(dir, matrix).and_then(|m| matrix_types(&m));
         if f.types.is_none() {
             f.unread
                 .push("The report's list of requirements could not be read.".into());

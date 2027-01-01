@@ -74,6 +74,7 @@ fn project(name: &str, versions: &[&str]) -> Fetched {
         mcdc: false,
         entry: "compliance/index.html".into(),
         versions: versions.iter().map(|v| v.parse().unwrap()).collect(),
+        unreadable: Vec::new(),
     }
 }
 
@@ -298,4 +299,49 @@ fn products_show_their_newest_release() {
     // Pages of the run before are gone; the section's own file is not.
     assert!(!s.join("content/reports/wohl-0.7.0.md").exists());
     assert!(s.join("content/reports/_index.md").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn readers_do_not_follow_links() {
+    use std::os::unix::fs::symlink;
+    let s = site("links");
+    let elsewhere = s.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("index.html"), PAGE).unwrap();
+    // A linked file, and a plain file inside a linked folder.
+    fs::create_dir_all(s.join("static/reports/synth/2.0.0/compliance")).unwrap();
+    symlink(
+        elsewhere.join("index.html"),
+        s.join("static/reports/synth/2.0.0/compliance/index.html"),
+    )
+    .unwrap();
+    fs::create_dir_all(s.join("static/reports/synth/1.0.0")).unwrap();
+    symlink(&elsewhere, s.join("static/reports/synth/1.0.0/compliance")).unwrap();
+    let o = run(
+        &s,
+        &[project("synth", &["2.0.0", "1.0.0"])],
+        &Releases::new(),
+    );
+    assert_eq!(cell(&o, "synth/2.0.0", 0)["state"], "none");
+    assert_eq!(cell(&o, "synth/1.0.0", 0)["state"], "none");
+}
+
+#[test]
+fn a_refused_archive_is_named_everywhere() {
+    let s = site("refused");
+    report(&s, "synth", "1.0.0", PAGE);
+    let mut p = project("synth", &["1.0.0"]);
+    p.unreadable = vec!["2.0.0".parse().unwrap()];
+    let o = run(&s, &[p], &Releases::new());
+    // Not "older report", and not "not in a report" either.
+    assert_eq!(cell(&o, "synth/2.0.0", 0)["main"], "report can't be read");
+    assert_eq!(o["archive"][0]["unreadable"], json!(["2.0.0"]));
+    let d = fs::read_to_string(s.join("static/reports/synth/2.0.0/report.json")).unwrap();
+    assert!(d.contains("can't be read"));
+    // A project without a single readable report is still listed.
+    let mut p = project("loom", &[]);
+    p.unreadable = vec!["3.0.0".parse().unwrap()];
+    let o = run(&s, &[p], &Releases::new());
+    assert_eq!(o["archive"][0]["name"], "loom");
 }

@@ -88,6 +88,8 @@ pub struct Fetched {
     pub entry: String,
     /// Newest first.
     pub versions: Vec<Version>,
+    /// Versions whose archive could not be fetched or was not accepted.
+    pub unreadable: Vec<Version>,
 }
 
 // ── outputs ─────────────────────────────────────────────────────────────
@@ -563,7 +565,7 @@ impl Reports<'_> {
         let dir = self.root.join("static/reports").join(&p.name);
         p.versions
             .iter()
-            .filter(|v| dir.join(v.to_string()).join(&p.entry).is_file())
+            .filter(|v| facts::is_regular(&dir, &format!("{v}/{}", p.entry)))
             .collect()
     }
 
@@ -572,9 +574,14 @@ impl Reports<'_> {
         let project = self.fetched.iter().find(|p| p.repo == t.repo);
         let wanted = Version::parse(&t.release).ok();
         let (mut facts, mut original, mut older) = (Facts::default(), None, None);
+        let mut unreadable = None;
         if let (Some(p), Some(v)) = (project, &wanted) {
+            let column = if p.mcdc { "branches" } else { "requirements" };
             let have = self.versions(p);
-            if have.contains(&v) {
+            if p.unreadable.contains(v) {
+                facts = facts::unreadable();
+                unreadable = Some(column);
+            } else if have.contains(&v) {
                 let dir = self
                     .root
                     .join("static/reports")
@@ -587,13 +594,10 @@ impl Reports<'_> {
                 };
                 original = Some(self.url(p, v));
             } else {
-                older = have.into_iter().find(|h| *h < v).map(|h| {
-                    (
-                        if p.mcdc { "branches" } else { "requirements" },
-                        h,
-                        self.url(p, h),
-                    )
-                });
+                older = have
+                    .into_iter()
+                    .find(|h| *h < v)
+                    .map(|h| (column, h, self.url(p, h)));
             }
         }
         let release = self
@@ -621,7 +625,12 @@ impl Reports<'_> {
             })
             .filter(|(_, file)| has(file))
             .collect();
-        let cells = cells(t, &facts, older, &on_release);
+        let mut cells = cells(t, &facts, older, &on_release);
+        for (cell, (column, _)) in cells.iter_mut().zip(COLUMNS) {
+            if Some(column) == unreadable {
+                cell.main = "report can't be read".into();
+            }
+        }
         let mut files: Vec<(String, String)> = on_release
             .iter()
             .map(|(o, f)| (o.what.clone(), f.clone()))
@@ -868,9 +877,10 @@ pub fn build(
                 "name": p.name,
                 "what": if p.mcdc { "branch coverage" } else { "requirements and trace" },
                 "versions": versions.iter().map(|v| json!({"v": v.to_string(), "url": reports.url(p, v)})).collect::<Vec<_>>(),
+                "unreadable": p.unreadable.iter().map(Version::to_string).collect::<Vec<_>>(),
             })
         })
-        .filter(|p| p["versions"].as_array().is_some_and(|v| !v.is_empty()))
+        .filter(|p| p["versions"] != json!([]) || p["unreadable"] != json!([]))
         .collect();
 
     let columns: Vec<Value> = COLUMNS.iter().map(|c| json!(c.1)).collect();

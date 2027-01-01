@@ -71,8 +71,9 @@
     <p class="lv__sub">Every report as the project published it, all versions. They look different from tool to tool.</p>
     {% if o and o.archive %}
     {% for p in o.archive %}
-    <details class="lv__fold"><summary>{{ p.name }} <span class="lv__dim">{{ p.what }}, {{ p.versions | length }} version{{ p.versions | length | pluralize }}, newest {{ p.versions[0].v }}</span></summary>
+    <details class="lv__fold"><summary>{{ p.name }} <span class="lv__dim">{{ p.what }}, {{ p.versions | length }} version{{ p.versions | length | pluralize }}{% if p.versions %}, newest {{ p.versions[0].v }}{% endif %}</span></summary>
       <p class="rp__versions">{% for v in p.versions %}<a href="{{ v.url }}">{{ v.v }}</a> {% endfor %}</p>
+      {% if p.unreadable %}<p class="rp__no">Published, but the report can't be read: {{ p.unreadable | join(sep=", ") }}.</p>{% endif %}
     </details>
     {% endfor %}
     {% else %}

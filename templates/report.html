@@ -75,7 +75,7 @@
 
     <section class="rp__part"><h2 id="original-files">8. Original files</h2>
       <ul class="rp__files">
-      {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% else %}<li class="rp__no">No report was published with this version.</li>{% endif %}
+      {% if d.original %}<li><a href="{{ d.original }}">The report as published</a></li>{% elif c.requirements.main == "report can't be read" or c.branches.main == "report can't be read" %}<li class="rp__no">The report on this release can't be read.</li>{% else %}<li class="rp__no">No report was published with this version.</li>{% endif %}
       {% for f in d.files %}<li><a href="{{ f.url }}" rel="noopener">{{ f.name }}</a> <span class="rp__sub">{{ f.what }}</span></li>{% endfor %}
       <li><a href="{{ d.release_url }}" rel="noopener">The release on GitHub</a></li>
       <li><a href="{{ get_url(path='reports/' ~ d.tool ~ '/' ~ d.release ~ '/report.json') }}">The data of this page</a></li>

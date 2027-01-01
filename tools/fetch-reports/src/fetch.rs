@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Component, Path};
 use tar::Archive;
 
 // ── Manifest types ──────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ fn parse_link_next(link_header: &str) -> Option<String> {
     None
 }
 
-/// Recursively copy a directory tree.
+/// Recursively copy a directory tree of regular files and folders.
 fn copy_dir_recursive(src: &Path, dst: &Path) -> io::Result<()> {
     fs::create_dir_all(dst)?;
     for entry in fs::read_dir(src)? {
@@ -166,8 +166,13 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> io::Result<()> {
         let dst_path = dst.join(entry.file_name());
         if file_type.is_dir() {
             copy_dir_recursive(&src_path, &dst_path)?;
-        } else {
+        } else if file_type.is_file() {
             fs::copy(&src_path, &dst_path)?;
+        } else {
+            return Err(io::Error::other(format!(
+                "{} is not a file or folder",
+                src_path.display()
+            )));
         }
     }
     Ok(())
@@ -346,10 +351,11 @@ fn filter_releases(
 
 // ── Tarball safety ──────────────────────────────────────────────────────
 
+/// Accepts an archive of regular files and folders with relative paths, and
+/// nothing else. The error names the entry.
 fn validate_tarball(path: &Path) -> Result<(), String> {
     let file = fs::File::open(path).map_err(|e| format!("failed to open tarball: {e}"))?;
-    let decoder = GzDecoder::new(file);
-    let mut archive = Archive::new(decoder);
+    let mut archive = Archive::new(GzDecoder::new(file));
 
     for entry in archive
         .entries()
@@ -359,23 +365,28 @@ fn validate_tarball(path: &Path) -> Result<(), String> {
         let entry_path = entry
             .path()
             .map_err(|e| format!("invalid path in tarball: {e}"))?;
-        let entry_str = entry_path.to_string_lossy();
+        let name = entry_path.to_string_lossy();
 
-        // Reject absolute paths.
-        if entry_str.starts_with('/') {
-            return Err(format!("absolute path in tarball: {entry_str}"));
+        let kind = entry.header().entry_type();
+        // Metadata for the entry after it, not an entry of its own.
+        let metadata = kind.is_pax_global_extensions()
+            || kind.is_pax_local_extensions()
+            || kind.is_gnu_longname()
+            || kind.is_gnu_longlink();
+        if !(kind.is_file() || kind.is_dir() || metadata) {
+            let what = if kind.is_symlink() || kind.is_hard_link() {
+                "a link"
+            } else {
+                "not a file or folder"
+            };
+            return Err(format!("entry {name:?} in the tarball is {what}"));
         }
-
-        // Reject path traversal.
-        for component in entry_path.components() {
-            if let std::path::Component::ParentDir = component {
-                return Err(format!("path traversal in tarball: {entry_str}"));
-            }
+        if !entry_path
+            .components()
+            .all(|c| matches!(c, Component::Normal(_) | Component::CurDir))
+        {
+            return Err(format!("entry {name:?} in the tarball is not inside it"));
         }
-
-        // Entries must not escape the extraction directory.
-        // Flat files (no compliance/ prefix) are fine — we extract into
-        // a compliance/ subdirectory ourselves.
     }
 
     Ok(())
@@ -554,6 +565,7 @@ pub fn run(root: &Path) -> Option<(PageConfig, Vec<Fetched>, Releases)> {
         let entry = config.entry();
         let project_dir = reports_dir.join(project_name);
         let mut successful_versions: Vec<Version> = Vec::new();
+        let mut unreadable: Vec<Version> = Vec::new();
 
         for rv in &resolved {
             let version_str = rv.version.to_string();
@@ -574,11 +586,21 @@ pub fn run(root: &Path) -> Option<(PageConfig, Vec<Fetched>, Releases)> {
                 }
                 Err(e) => {
                     eprintln!("[{project_name}] v{version_str}: failed — {e}");
+                    unreadable.push(rv.version.clone());
                     // Clean up partial extraction.
                     let _ = remove_dir_if_exists(&version_dir);
                 }
             }
         }
+
+        fetched.push(Fetched {
+            name: project_name.clone(),
+            repo: config.repo.clone(),
+            mcdc: config.kind == "mcdc",
+            entry,
+            versions: successful_versions.clone(),
+            unreadable,
+        });
 
         if successful_versions.is_empty() {
             continue;
@@ -610,6 +632,7 @@ pub fn run(root: &Path) -> Option<(PageConfig, Vec<Fetched>, Releases)> {
         if latest_src.exists() {
             if let Err(e) = copy_dir_recursive(&latest_src, &latest_dst) {
                 eprintln!("[{project_name}] Warning: failed to copy latest: {e}");
+                let _ = remove_dir_if_exists(&project_dir.join("latest"));
             } else {
                 if is_compliance {
                     // Also write config.js for the latest directory.
@@ -638,14 +661,6 @@ pub fn run(root: &Path) -> Option<(PageConfig, Vec<Fetched>, Releases)> {
             }
             display
         };
-
-        fetched.push(Fetched {
-            name: project_name.clone(),
-            repo: config.repo.clone(),
-            mcdc: config.kind == "mcdc",
-            entry,
-            versions: successful_versions.clone(),
-        });
 
         // Record in index.
         index.projects.insert(
@@ -691,5 +706,102 @@ mod tests {
         let tags: Vec<&str> = list.iter().map(|r| r.tag_name.as_str()).collect();
         assert_eq!(tags, ["v1.0.0"]);
         assert!(public_releases("{").is_err());
+    }
+
+    use std::path::PathBuf;
+    use tar::EntryType;
+
+    fn folder(name: &str) -> PathBuf {
+        // Unit tests have no CARGO_TARGET_TMPDIR; the test binary's own folder
+        // is inside the target directory too.
+        let exe = std::env::current_exe().unwrap();
+        let dir = exe.parent().unwrap().join("fetch-tests").join(name);
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// An archive with a plain file, a folder, and one entry as given.
+    fn archive(test: &str, kind: EntryType, name: &str, link: &str) -> PathBuf {
+        let file = folder(test).join("a.tar.gz");
+        let gz = flate2::write::GzEncoder::new(
+            fs::File::create(&file).unwrap(),
+            flate2::Compression::fast(),
+        );
+        let mut tar = tar::Builder::new(gz);
+        for (kind, name, link) in [
+            (EntryType::Directory, "sub/", ""),
+            (EntryType::Regular, "sub/index.html", ""),
+            (kind, name, link),
+        ] {
+            let mut h = tar::Header::new_gnu();
+            h.set_entry_type(kind);
+            h.set_mode(0o755);
+            h.set_size(0);
+            // Written as bytes: `set_path` would not take every name.
+            let raw = h.as_old_mut();
+            raw.name[..name.len()].copy_from_slice(name.as_bytes());
+            raw.linkname[..link.len()].copy_from_slice(link.as_bytes());
+            h.set_cksum();
+            tar.append(&h, io::empty()).unwrap();
+        }
+        tar.into_inner().unwrap().finish().unwrap();
+        file
+    }
+
+    #[test]
+    fn files_and_folders_are_accepted() {
+        let a = archive("plain", EntryType::Regular, "b.txt", "");
+        assert_eq!(validate_tarball(&a), Ok(()));
+        let a = archive("pax", EntryType::XGlobalHeader, "pax_global_header", "");
+        assert_eq!(validate_tarball(&a), Ok(()));
+    }
+
+    #[test]
+    fn symlink_to_an_absolute_path_is_refused() {
+        let a = archive("sym-abs", EntryType::Symlink, "link", "/etc/hosts");
+        assert!(validate_tarball(&a).unwrap_err().contains("link"));
+    }
+
+    #[test]
+    fn symlink_upwards_is_refused() {
+        let a = archive("sym-up", EntryType::Symlink, "link", "../../x");
+        assert!(validate_tarball(&a).unwrap_err().contains("link"));
+    }
+
+    #[test]
+    fn hard_link_is_refused() {
+        let a = archive("hard", EntryType::Link, "link", "sub/index.html");
+        assert!(validate_tarball(&a).unwrap_err().contains("link"));
+    }
+
+    #[test]
+    fn other_kinds_of_entry_are_refused() {
+        for (n, kind) in [EntryType::Fifo, EntryType::Char, EntryType::Block]
+            .into_iter()
+            .enumerate()
+        {
+            let a = archive(&format!("kind-{n}"), kind, "thing", "");
+            assert!(validate_tarball(&a).unwrap_err().contains("thing"));
+        }
+    }
+
+    #[test]
+    fn absolute_and_upward_paths_are_refused() {
+        let a = archive("abs", EntryType::Regular, "/x.html", "");
+        assert!(validate_tarball(&a).unwrap_err().contains("/x.html"));
+        let a = archive("up", EntryType::Regular, "sub/../../x.html", "");
+        assert!(validate_tarball(&a).unwrap_err().contains("x.html"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copying_refuses_links() {
+        let dir = folder("copy");
+        fs::create_dir_all(dir.join("from")).unwrap();
+        fs::write(dir.join("outside.txt"), "x").unwrap();
+        std::os::unix::fs::symlink(dir.join("outside.txt"), dir.join("from/a.txt")).unwrap();
+        assert!(copy_dir_recursive(&dir.join("from"), &dir.join("to")).is_err());
+        assert!(!dir.join("to/a.txt").exists());
     }
 }
