@@ -16,14 +16,15 @@ that every state a layer can have is in it, and read back.
      the date of the status document; only `none_listed` may read as clear;
   4. every known problem is there, its title as plain text, and a link only
      where the address starts with https://;
-     and the newest layer's tools are marked as the data says;
+     and the newest layer's tools are marked as the data says, here and in the
+     badges on /adopt/;
   5. data more than seven days old shows no layer at all, only the notice;
   6. layers.js never parses a string as HTML, and labels origins as the
      template does.
 
-On every run six planted faults must be caught: a dropped problem, a layer
+On every run seven planted faults must be caught: a dropped problem, a layer
 newer than its status shown as clear, one withdrawn without a reason or with
-a changed part shown as clear, HTML let through in a title, and old
+a changed part shown as clear, a badge silent about a problem, HTML let through in a title, and old
 figures left on the page.
 
 Needs zola: $ZOLA (CI's pinned one), else the one on PATH. Without it the check
@@ -207,6 +208,29 @@ def faults_in(page: Page, realms: dict) -> list:
     return bad
 
 
+BADGE = re.compile(r'<a href="?[^">]*/pulseengine/([a-z]+)(?:#readme)?"? [^>]*>[a-z]+</a>'
+                   r'(?:(?!</?(?:tr|li|a)\b).)*?<span class="tstat[^>]*>([^<]*)</span>([^<]*(?:<a [^>]*>[^<]*</a>)?)', re.S)
+
+
+def badges(html: str) -> list:
+    """/adopt/'s tool badges: (tool, badge, what follows it)."""
+    return BADGE.findall(html)
+
+
+def badges_wrong(page: Page, realms: dict) -> list:
+    """A badge names the newest layer, so it must name that layer's problem too."""
+    realm = realms["pulseengine"]
+    status = realm["layers"][realm["order"][0]]["status"]
+    bad = [] if len(page.badges) >= 15 else [f"/adopt/: only {len(page.badges)} badges found"]
+    for tool, badge, after in page.badges:
+        t = status["tools"].get({"sigil": "wsc", "varve": "varve-core"}.get(tool, tool))
+        said = re.sub(r"<[^>]+>", "", after).strip()
+        want = (f"{t['count']} known problem" + ("s, worst: " if t["count"] > 1 else ", ") + t["worst"]) if t else ""
+        if said != want or (t and "/layers/#problem/pulseengine/" not in after):
+            bad.append(f"/adopt/: {tool} ({badge}) must be followed by {want!r}, is by {said!r}")
+    return bad
+
+
 def figures_in(page: Page, realms: dict) -> list:
     """Layer names and states on a page that must not show any."""
     text = " ".join(page.main)
@@ -226,6 +250,8 @@ def every_state(data: dict) -> dict:
     new, clear, gone, bare, unwritten, why_not = (realm["layers"][realm["order"][i]] for i in (0, 2, 3, 4, 5, 6))
     empty = {"count": 0, "worst": None, "problems": [], "withdrawn": False, "yanked": None, "tools": {}, "unmatched": 0}
     new["status"].update(empty, state="not_covered", covered=False, issued="2026-01-02T00:00:00Z")
+    new["status"]["tools"] = {"rivet": {"count": 2, "worst": "high", "rank": 2, "first": 0},
+                              "sieve": {"count": 1, "worst": "low", "rank": 4, "first": 1}}
     clear["status"].update(empty, state="none_listed", covered=True)
     gone["status"].update(empty, state="none_listed", covered=True, withdrawn=True,
                           yanked="wrong <i>code</i>; use a later layer")
@@ -268,7 +294,9 @@ def build(zola: str, data: dict, age_days: float) -> Page:
         if r.returncode or not page.is_file():
             raise RuntimeError("zola build failed:\n" + r.stdout.decode(errors="replace")[-2000:])
         text = page.read_text(encoding="utf-8")
+        adopt = (out / "adopt" / "index.html").read_text(encoding="utf-8")
     parsed = Page(text)
+    parsed.badges = badges(adopt)
     parsed.source = text
     return parsed
 
@@ -281,12 +309,12 @@ def check_rendered(data: dict) -> list:
     realms = data["realms"]
     page = build(zola, data, 0)
     old = build(zola, data, 7.5)
-    bad = faults_in(page, realms) + [f"data of 7.5 days ago: {b}" for b in figures_in(old, realms)[:5]]
+    bad = faults_in(page, realms) + badges_wrong(page, realms) + [f"data of 7.5 days ago: {b}" for b in figures_in(old, realms)[:5]]
 
     # The page is right; now each planted fault must be seen.
     dropped = copy.deepcopy(realms)
     docs = dropped["pulseengine"]["status"]
-    docs[next(iter(docs))]["problems"].append({"title": "a problem the page does not have"})
+    docs[next(iter(docs))]["problems"].append({"title": "a problem the page does not have", "severity": "high", "ranges": [["", ""]]})
     newer = copy.deepcopy(realms)
     layer = newer["pulseengine"]["layers"][newer["pulseengine"]["order"][2]]
     layer["status"].update(state="not_covered", covered=False)
@@ -296,6 +324,9 @@ def check_rendered(data: dict) -> list:
     layer = swapped["covalent"]["layers"][swapped["covalent"]["order"][2]]
     layer["status"].update(state="part_changed")
     layer["includes"][0].update(why="changed")
+    loud = copy.deepcopy(realms)
+    new = loud["pulseengine"]["layers"][loud["pulseengine"]["order"][0]]["status"]
+    new["tools"]["meld"] = {"count": 1, "worst": "high"}
     # the minifier writes an escaped title with as few entities as HTML allows
     raw, planted = re.subn(r"&lt;img src=x onerror=(?:&quot;|\")alert\(1\)(?:&quot;|\")(?:&gt;|>)",
                            '<img src=x onerror="alert(1)">', page.source)
@@ -304,6 +335,7 @@ def check_rendered(data: dict) -> list:
         "a layer newer than its status shown as clear": faults_in(page, newer),
         "a layer withdrawn without a reason shown as clear": faults_in(page, silent),
         "a layer with a changed part shown as clear": faults_in(page, swapped),
+        "a badge on /adopt/ silent about a problem": badges_wrong(page, loud),
         "HTML in a title": faults_in(Page(raw), realms) if planted else [],
         "old figures left on the page": figures_in(page, realms),
     }

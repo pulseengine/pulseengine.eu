@@ -4,6 +4,8 @@
   registry at every deploy). The logic lives here so the templates that use it
   stay free of digits (claims.yaml, SITE-HERO-PANEL-NO-TYPED-FIGURES): the
   version, the layer name and "pre-1.0" all come from the data, never typed.
+  If that layer's status lists a problem for the tool, the badge says so and
+  links to the entry on /layers/.
   key: the payload name in the layer ("rivet"; "wsc" for sigil; "kiln" for kiln).
   alt: an optional second payload name, used when key is not in the layer
   (kiln's payload was named "kilnd" in older layers).
@@ -18,6 +20,9 @@
 {%- if k in tools -%}
 {%- set t = tools[k] -%}
 <span class="tstat tstat--pinned">v{{ t.version }}{% if (t.version | split(pat=".") | first) == "0" %} · pre-1.0{% else %} · treated as pre-1.0{% endif %} · in varve layer {{ cur }}</span>
+{%- if k in realm.layers[cur].status.tools -%}
+{%- set hit = realm.layers[cur].status.tools[k] %} <a class="tstat tstat--hit" href="{{ get_url(path='@/layers/_index.md') }}#problem/pulseengine/{{ hit.first }}">{{ hit.count }} known problem{{ hit.count | pluralize }}, {% if hit.count > 1 %}worst: {% endif %}{% if hit.worst %}{{ hit.worst }}{% else %}severity not given{% endif %}</a>
+{%- endif -%}
 {%- else -%}
 <span class="tstat tstat--loose">{{ fallback }}</span>
 {%- endif -%}

@@ -82,6 +82,9 @@
 }
 
 .tstat--pinned { color: $text-dim; }
+// Two classes and an element inside either place, to win over their link colours.
+.use a.tstat.tstat--hit,
+.tstat-table a.tstat.tstat--hit { color: $red; }
 
 // The per-tool status table scrolls inside itself on a narrow screen instead of
 // widening the page.

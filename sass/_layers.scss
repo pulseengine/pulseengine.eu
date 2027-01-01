@@ -130,6 +130,7 @@
 
 .lv__pbs { list-style: none; margin: .75rem 0 0; padding: 0; }
 .lv__pb {
+  scroll-margin-top: 5rem;
   padding: .9rem 0;
   border-top: 1px solid $border-subtle;
   max-width: 80ch;
