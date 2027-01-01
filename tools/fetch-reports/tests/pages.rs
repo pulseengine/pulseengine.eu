@@ -66,6 +66,11 @@ to = "1.9.9"
 line = "x"
 url = "https://example.org/9"
 [[notice]]
+tool = "other"
+version = "2.0.0"
+url = "https://github.com/pulseengine/other/releases/tag/v2.0.0"
+phrase = "can report a bound that is too low"
+[[notice]]
 tool = "synth"
 version = "2.0.0"
 url = "https://github.com/pulseengine/synth/releases/tag/v2.0.0"
@@ -548,13 +553,13 @@ fn each_linked_page_must_still_hold_its_phrase() {
     let s = site("faults-linked");
     let page = |text: &str| format!("<p>{}</p><p>{text}</p>", "word ".repeat(9000));
     let good = |url: &str| -> Result<String, String> {
-        Ok(page(if url.contains("/synth/") {
+        Ok(page(if !url.contains("/loom/") {
             "`x` <em>can</em> report\n a bound that is too low."
         } else {
             "can produce a program that is wrong"
         }))
     };
-    assert_eq!(check_faults(&s, &good).unwrap(), 2);
+    assert_eq!(check_faults(&s, &good).unwrap(), 3);
     assert!(check_faults(&s, &|_| Ok(page("can produce a program that is wrong"))).is_err());
     assert!(check_faults(&s, &|_| Err("404".into())).is_err());
     // Nothing to check is no pass.
