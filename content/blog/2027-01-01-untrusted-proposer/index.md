@@ -130,54 +130,61 @@ it. Eclipse S-CORE, an open software platform for cars, has it
 Whoever hands in a change must have understood it and be able to defend it. What an
 AI tool puts out doesn't count as evidence until a person has reviewed it.
 
-That sounds safe. I think it is yesterday's way of thinking. We had a clever
-author, and now we add a clever reader. A second look finds things, so it isn't
-worthless. But we only go from clever to clever, and at the end there is still
-nothing but somebody who believes that it's right.
+That sounds safe, and as one step among others it's fine; S-CORE keeps its
+automated checks as well. But as the main protection, I think it is yesterday's way
+of thinking. We had a clever author, and now we add a clever reader. We go from
+clever to clever, and at the end there is somebody who believes that it's right.
 
 How far that carries, we can look up:
 
 - In [an experiment](https://people.eecs.berkeley.edu/%7Edaw/papers/coderev-essos13.pdf),
-  30 developers reviewed a small web application with seven known security holes.
-  Nobody found more than five. About one in five found none.
+  30 hired developers reviewed a small web application with seven known security
+  holes. Nobody found more than five, and about one in five found none. The authors
+  estimate that you need about 15 such reviewers to be 95 percent sure of finding
+  all seven.
 - OpenSSL protects a large part of the internet, and experts have read it for
-  decades. In January 2026 it published twelve security holes, and
-  [a company that searches with AI](https://aisle.com/blog/aisle-discovered-12-out-of-12-openssl-vulnerabilities)
-  had found all twelve. Some go back to 1998.
+  decades. In January 2026 it published twelve security holes, most of them minor.
+  [A company that searches with AI](https://aisle.com/blog/aisle-discovered-12-out-of-12-openssl-vulnerabilities)
+  had reported all twelve. By its account, some go back to 1998.
 - Mozilla fixed [271 bugs](https://hacks.mozilla.org/2026/05/behind-the-scenes-hardening-firefox/)
-  in one Firefox release that an AI model had found. Among the published examples
-  are bugs that are 15 and 20 years old.
-- SQLite is one of the most thoroughly tested programs there is. It has about
-  [590 times as much test code](https://www.sqlite.org/testing.html) as code. In
-  two months it got more than 600 bug reports, most of them found by AI. Most are
-  harmless, a few are serious. Until then, people had written all of its code by
-  hand. Since December the team
-  [uses agents too](https://www.sqlite.org/news.html), because it sees no other way
-  to keep up.
+  in one Firefox release that an AI model had found. Among the examples it
+  published from its AI search are bugs that are 15 and 20 years old.
+- SQLite is one of the most thoroughly tested programs there is. In 2023 it had
+  [590 times as much test code](https://www.sqlite.org/testing.html) as code. Last
+  autumn it got more than 600 bug reports in two months, most of them from AI. Most
+  were harmless, a few were serious. Until then, people had written all of its code
+  by hand. With the December release the team said that it now
+  [uses agents too](https://www.sqlite.org/news.html), as the only way to keep up.
 
-Good people had read that code, and many of them understood it. The mistakes were
-there all the same. SQLite shows one more thing: even very many tests leave gaps,
-and a different kind of search finds them.
+Good people look after these projects. The mistakes were there all the same. And
+SQLite shows that even very many tests leave gaps, which a different kind of search
+then finds.
 
 SQLite's agents may only propose, by the way. People review every patch and put it
-in. For now I think that's right. I just don't think that it can stay the main
-protection, when 600 reports come in two months.
+in, and they are keeping up. I doubt that every project can.
 
 A clever AI as the reader isn't the answer either. The project curl
-[ended its rewards for security reports](https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/)
-because of a flood of bad AI reports; since 2025, fewer than one report in twenty
-had been real. At Mozilla it worked because the AI had to build a test that shows
-the bug. That is the step that counts: from clever to something that nobody can
-talk round.
+[ended its rewards for security reports](https://daniel.haxx.se/blog/2026/01/26/the-end-of-the-curl-bug-bounty/),
+mainly because of a flood of bad AI reports; since 2025, fewer than one report in
+twenty had been real. Mozilla had better models, and a setup in which the AI has to
+build and run a test that shows the bug. That is the step that counts for me: from
+clever to something that nobody can talk round.
 
-So what is left for the person? Everything that a check can't know. What do we
-want? What must never happen? Which risk do we accept? And is this check any good?
-That I have to understand. Reading line by line what a machine has written is not
-where safety comes from.
+It has its limit too. A test can show that a mistake is there. It can't show that
+none is left. So review alone isn't enough, and checks alone aren't either.
+
+What is left for the person? Everything that a check can't know. What do we want?
+What must never happen? Which risk do we accept? And is this check any good? That
+last question is again one for a clever person. But a check is judged once and then
+says the same thing every time, and we can test it with a planted mistake. Nobody
+can do that with a reader who is tired on a Friday evening.
+
+That is where I'd rather put my time: into what we want, what can go wrong, and the
+checks, and not first of all into reading line by line what a machine has written.
 
 We aren't there yet. Today's safety standards ask for reviews by people, and
 whoever builds such a product has to do them. Nothing of ours is ready for that
-use. But I'd rather put my time into better checks than into more reading.
+use.
 
 ## Three rules we take from it
 
