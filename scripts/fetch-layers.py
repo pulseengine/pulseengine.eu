@@ -28,7 +28,10 @@ Each layer gets a `status` with one state:
 `problems` (the document names the layer), `none_listed` (it does not, and it
 was issued after the layer), `not_covered` (it does not, but it is not newer
 than the layer, so it says nothing about it), `no_list` (no document of the
-line has a list) and `no_document`. A document
+line has a list) and `no_document`. A composition names its parts by digest. If
+the layer under that name has another digest, or is not in the registry, the
+composition is `part_changed` or `part_missing`, unless it has listed problems
+of its own. A document
 issued in the same step as the layer counts as not covering it: covalent
 2026.12.13's own copy listed two problems fewer than the one issued a day later.
 
@@ -142,9 +145,13 @@ def _manifest(repo: str, tag: str) -> tuple[dict, str]:
     return json.loads(raw), digest
 
 
-def _dsse(repo: str, digest: str) -> dict:
+def _signed(repo: str, digest: str) -> bytes:
     """A DSSE envelope's payload is base64 of the JSON it signs."""
-    return json.loads(base64.b64decode(_blob(repo, digest)["payload"]))
+    return base64.b64decode(_blob(repo, digest)["payload"])
+
+
+def _dsse(repo: str, digest: str) -> dict:
+    return json.loads(_signed(repo, digest))
 
 
 def _sort_key(tag: str) -> tuple[int, ...]:
@@ -196,7 +203,8 @@ def fetch_realm(realm: str, repo: str) -> dict:
         manifest, digest = _manifest(repo, tag)
         roles = {l.get("annotations", {}).get("eu.pulseengine.varve.role"): l["digest"]
                  for l in manifest["layers"]}
-        env = _dsse(repo, roles["envelope"])
+        signed = _signed(repo, roles["envelope"])
+        env = json.loads(signed)
         status = _dsse(repo, roles["line-status"]) if "line-status" in roles else {}
         ann = env["annotations"]
 
@@ -226,6 +234,9 @@ def fetch_realm(realm: str, repo: str) -> dict:
         layers[tag] = {
             "layer": ann.get("eu.pulseengine.varve.layer", tag),
             "digest": digest,
+            # What a composition names: the signed layer manifest itself, not
+            # the registry's wrapper around it, whose digest is the line above.
+            "manifest_digest": "sha256:" + hashlib.sha256(signed).hexdigest(),
             "counter": int(ann.get("eu.pulseengine.varve.counter", 0)),
             "channel": ann.get("eu.pulseengine.varve.channel"),
             "line": ann.get("eu.pulseengine.varve.line"),
@@ -486,9 +497,16 @@ def resolve_compositions(realms: dict) -> None:
             for inc in layer["includes"]:
                 src = realms.get(inc["realm"], {}).get("layers", {}).get(inc["layer"])
                 if not src:
-                    inc["resolved"] = False
+                    inc["why"] = "missing"
+                elif src["manifest_digest"] != inc["digest"]:
+                    inc["why"] = "changed"
+                else:
+                    inc["why"] = None
+                inc["resolved"] = inc["why"] is None
+                if inc["why"]:
+                    print(f"warning: {layer['layer']}: its part {inc['realm']} {inc['layer']} "
+                          f"is {inc['why']}", file=sys.stderr)
                     continue
-                inc["resolved"] = True
                 inc["support_until"] = src["support_until"]
                 inc["tools"] = len(src["tools"])
                 inc["unverified"] = sum(1 for t in src["tools"].values()
@@ -508,6 +526,9 @@ def resolve_compositions(realms: dict) -> None:
                     windows.append(src["support_until"])
             # A composition's own document can list nothing while a layer inside
             # it has problems, so the page needs both.
+            why = {i["why"] for i in layer["includes"]}
+            if layer["status"]["state"] != "problems" and why != {None}:
+                layer["status"]["state"] = "part_changed" if "changed" in why else "part_missing"
             layer["status"]["parts_clear"] = all(
                 i["resolved"] and i["status"]["state"] == "none_listed"
                 and not i["status"]["withdrawn"] for i in layer["includes"])

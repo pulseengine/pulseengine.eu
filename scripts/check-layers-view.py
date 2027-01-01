@@ -21,9 +21,9 @@ that every state a layer can have is in it, and read back.
   6. layers.js never parses a string as HTML, and labels origins as the
      template does.
 
-On every run five planted faults must be caught: a dropped problem, a layer
-newer than its status shown as clear, one withdrawn without a reason shown as
-clear, HTML let through in a title, and old
+On every run six planted faults must be caught: a dropped problem, a layer
+newer than its status shown as clear, one withdrawn without a reason or with
+a changed part shown as clear, HTML let through in a title, and old
 figures left on the page.
 
 Needs zola: $ZOLA (CI's pinned one), else the one on PATH. Without it the check
@@ -154,6 +154,10 @@ def phrase(layer: dict) -> tuple[str, str]:
     if s["state"] == "problems":
         return (f"{s['count']} known problem{'' if s['count'] == 1 else 's'}, worst: {s['worst']}",
                 day(s["issued"]))
+    if s["state"] in ("part_changed", "part_missing"):
+        part = next(i for i in layer["includes"] if i["why"] == s["state"][5:])
+        return ("A part has changed" if part["why"] == "changed" else "A part is missing",
+                f"{part['realm']} {part['layer']}")
     if s["state"] == "none_listed":
         if layer["includes"] and not s["parts_clear"]:
             return "None listed here, but see its parts", day(s["issued"])
@@ -224,6 +228,11 @@ def every_state(data: dict) -> dict:
     why_not["status"].update(empty, state="none_listed", covered=True, withdrawn=True)
     bare["status"].update(empty, state="no_document", covered=False, issued=None)
     unwritten["status"].update(empty, state="no_list", covered=True)
+    made = d["realms"]["covalent"]
+    changed, missing = (made["layers"][made["order"][i]] for i in (0, 1))
+    for layer, why in ((changed, "changed"), (missing, "missing")):
+        layer["status"].update(empty, state=f"part_{why}", covered=True, parts_clear=False)
+        layer["includes"][0].update(resolved=False, why=why)
     p = next(iter(realm["status"].values()))["problems"][0]
     p.update(title=TITLE, workaround=None, mitigation=None,
              links=["javascript:alert(1)", "http://plain.example/x", "https://example.org/GHSA-1"])
@@ -277,6 +286,10 @@ def check_rendered(data: dict) -> list:
     layer["status"].update(state="not_covered", covered=False)
     silent = copy.deepcopy(realms)
     silent["pulseengine"]["layers"][silent["pulseengine"]["order"][2]]["status"].update(withdrawn=True)
+    swapped = copy.deepcopy(realms)
+    layer = swapped["covalent"]["layers"][swapped["covalent"]["order"][2]]
+    layer["status"].update(state="part_changed")
+    layer["includes"][0].update(why="changed")
     # the minifier writes an escaped title with as few entities as HTML allows
     raw, planted = re.subn(r"&lt;img src=x onerror=(?:&quot;|\")alert\(1\)(?:&quot;|\")(?:&gt;|>)",
                            '<img src=x onerror="alert(1)">', page.source)
@@ -284,6 +297,7 @@ def check_rendered(data: dict) -> list:
         "a known problem missing from the page": faults_in(page, dropped),
         "a layer newer than its status shown as clear": faults_in(page, newer),
         "a layer withdrawn without a reason shown as clear": faults_in(page, silent),
+        "a layer with a changed part shown as clear": faults_in(page, swapped),
         "HTML in a title": faults_in(Page(raw), realms) if planted else [],
         "old figures left on the page": figures_in(page, realms),
     }

@@ -120,7 +120,9 @@ function contents(realms, name, tag) {
   const n = L.status.unmatched;
   const note = n ? el('p', 'lv__note', n + ' listed problem' + (n > 1 ? 's' : '')
     + ' could not be matched to a tool for certain. See the list above.') : null;
-  return [changes(realm, L), note, scroll].filter(Boolean);
+  const gone = L.includes.filter(i => i.why).map(i =>
+    el('p', 'lv__note', i.realm + ' ' + i.layer + ' is ' + i.why + ', so its tools are not shown.'));
+  return [changes(realm, L), note, ...gone, scroll].filter(Boolean);
 }
 
 /* ── one layer in the blocks ─────────────────────────────────────────── */
@@ -168,7 +170,7 @@ function fill(name, tag) {
     const links = d.realms[name].layers[tag].includes.flatMap((i, n) => {
       const a = el('a', null, i.realm + ' ' + i.layer);
       a.href = '#' + i.realm + '/' + i.layer;
-      return n ? [', ', a] : [a];
+      return [n ? ', ' : '', a, i.why ? ' (' + i.why + ')' : ''];
     });
     if (links.length) set('parts', ...links);
   }).catch(() => set('contents', el('p', 'lv__note', 'The contents of ' + tag + ' could not be loaded.')));

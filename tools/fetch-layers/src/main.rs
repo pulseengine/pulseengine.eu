@@ -169,7 +169,7 @@ impl Registry {
     }
 
     /// A DSSE envelope's payload is base64 of the JSON it signs.
-    fn dsse(&self, repo: &str, digest: &str) -> R<Value> {
+    fn signed(&self, repo: &str, digest: &str) -> R<Vec<u8>> {
         let blob = self.blob(repo, digest)?;
         let payload = match blob.get("payload") {
             Some(Value::String(p)) => p.clone(),
@@ -181,10 +181,13 @@ impl Registry {
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/' | '='))
             .collect();
-        let bytes = base64::engine::general_purpose::STANDARD
+        base64::engine::general_purpose::STANDARD
             .decode(clean.as_bytes())
-            .map_err(|e| crash(format!("base64: {e}")))?;
-        parse(&bytes)
+            .map_err(|e| crash(format!("base64: {e}")))
+    }
+
+    fn dsse(&self, repo: &str, digest: &str) -> R<Value> {
+        parse(&self.signed(repo, digest)?)
     }
 }
 
@@ -436,7 +439,8 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<(Map<String, Value>, Docs)> {
         let (manifest, digest) = reg.manifest(repo, tag)?;
         let roles = roles(&manifest)?;
         let env_digest = roles.get(&Some("envelope".into())).ok_or_else(|| key_error("'envelope'"))?;
-        let env = reg.dsse(repo, env_digest)?;
+        let signed = reg.signed(repo, env_digest)?;
+        let env = parse(&signed)?;
         let status = match roles.get(&Some("line-status".into())) {
             Some(d) => reg.dsse(repo, d)?,
             None => json!({}),
@@ -490,6 +494,9 @@ fn fetch_realm(reg: &Registry, repo: &str) -> R<(Map<String, Value>, Docs)> {
         let mut l = Map::new();
         l.insert("layer".into(), ann.get("eu.pulseengine.varve.layer").cloned().unwrap_or(Value::String(tag.clone())));
         l.insert("digest".into(), Value::String(digest));
+        // What a composition names: the signed layer manifest itself, not the
+        // registry's wrapper around it.
+        l.insert("manifest_digest".into(), Value::String(format!("sha256:{}", hex(&Sha256::digest(&signed)))));
         l.insert("counter".into(), json!(py_int(ann.get("eu.pulseengine.varve.counter").unwrap_or(&json!(0)))?));
         l.insert("channel".into(), get_or_null(ann, "eu.pulseengine.varve.channel"));
         l.insert("line".into(), get_or_null(ann, "eu.pulseengine.varve.line"));
@@ -899,6 +906,10 @@ fn iso_days(s: &str) -> R<i64> {
     Ok(era * 146097 + doe - 719468)
 }
 
+fn show(v: &Value) -> &str {
+    v.as_str().unwrap_or("?")
+}
+
 fn sorted_layer_tags(realm: &Value) -> R<Vec<String>> {
     let keys: Vec<String> = realm["layers"].as_object().unwrap().keys().cloned().collect();
     sorted_by_key(&keys, sort_key)
@@ -928,8 +939,17 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                     (Value::String(r), Value::String(l)) => snapshot.get(r).and_then(|x| x["layers"].get(l)),
                     _ => None,
                 };
-                let Some(src) = src else {
-                    inc.insert("resolved".into(), Value::Bool(false));
+                // A part is the layer whose digest the composition names; the
+                // name alone says nothing about what is under it now.
+                let why = match src {
+                    None => Some("missing"),
+                    Some(s) if s["manifest_digest"] != inc["digest"] => Some("changed"),
+                    Some(_) => None,
+                };
+                inc.insert("why".into(), json!(why));
+                inc.insert("resolved".into(), json!(why.is_none()));
+                let (Some(src), None) = (src, why) else {
+                    eprintln!("warning: {tag}: its part {} {} is {}", show(&inc["realm"]), show(&inc["layer"]), why.unwrap_or(""));
                     continue;
                 };
                 let r = inc["realm"].as_str().unwrap().to_string();
@@ -939,7 +959,6 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
                     .as_object()
                     .map(|m| m.values().filter(|t| t["proof"] == Value::String("unverified".into())).count())
                     .unwrap_or(0) as i64;
-                inc.insert("resolved".into(), Value::Bool(true));
                 inc.insert("support_until".into(), src["support_until"].clone());
                 inc.insert("tools".into(), json!(n_tools));
                 inc.insert("unverified".into(), json!(n_unv));
@@ -966,6 +985,8 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
             let parts_clear = includes.iter().all(|i| {
                 i["resolved"] == json!(true) && i["status"]["state"] == "none_listed" && i["status"]["withdrawn"] == json!(false)
             });
+            let any = |why: &str| includes.iter().any(|i| i["why"] == why);
+            let part = if any("changed") { Some("part_changed") } else { any("missing").then_some("part_missing") };
             let min = windows.iter().min().cloned();
             let constrained: Vec<Value> = match &min {
                 Some(m) => includes
@@ -991,6 +1012,9 @@ fn resolve_compositions(realms: &mut Map<String, Value>) -> R<()> {
             eff.insert("overstated_days".into(), json!(overstated));
             eff.insert("tools".into(), json!(tools));
             eff.insert("unverified".into(), json!(unverified));
+            if let Some(part) = part.filter(|_| layer["status"]["state"] != "problems") {
+                layer["status"]["state"] = json!(part);
+            }
             layer["status"]["parts_clear"] = json!(parts_clear);
             layer.insert("effective".into(), Value::Object(eff));
         }

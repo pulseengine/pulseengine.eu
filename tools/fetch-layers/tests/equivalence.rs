@@ -394,6 +394,63 @@ fn withdrawals() -> HashMap<String, Repo> {
     })
 }
 
+/// What varve calls a layer's manifest digest: that of the signed JSON inside
+/// the envelope, not that of the registry's manifest around it.
+fn signed_digest(repo: &Repo, tag: &str) -> Option<String> {
+    let m: Value = serde_json::from_slice(repo.manifests.get(tag)?).unwrap();
+    let env = m["layers"].as_array()?.iter().find(|l| l["annotations"]["eu.pulseengine.varve.role"] == "envelope")?;
+    let env: Value = serde_json::from_slice(&repo.blobs[env["digest"].as_str()?]).unwrap();
+    Some(format!("sha256:{:x}", Sha256::digest(B64.decode(env["payload"].as_str()?).unwrap())))
+}
+
+/// Three covalent layers made of pulseengine 2026.12.0, all listed as free of
+/// problems: one names the digest the registry serves, one names another, and
+/// one names a layer the registry does not have.
+fn compositions() -> HashMap<String, Repo> {
+    let mut repos = one_layer_each(|_, _, last| last["known-problems"] = json!([]));
+    let served = signed_digest(&repos["layers"], "2026.12.0").unwrap();
+    let other = format!("sha256:{:064x}", 1);
+    let repo = repos.get_mut("covalent-layers").unwrap();
+    for (tag, part, digest) in
+        [("2026.12.1", "2026.12.0", &served), ("2026.12.2", "2026.12.0", &other), ("2026.12.3", "2026.12.9", &served)]
+    {
+        let env = blob(repo, &json!({
+            "manifests": [{"digest": digest, "annotations": {
+                "eu.pulseengine.varve.kind": "layer",
+                "eu.pulseengine.varve.include.realm": "pulseengine",
+                "eu.pulseengine.varve.include.layer": part}}],
+            "annotations": {"eu.pulseengine.varve.line": "2026.12",
+                            "org.opencontainers.image.created": "2026-12-02T00:00:00Z"}}));
+        let manifest = json!({"layers": [{"digest": env, "annotations": {"eu.pulseengine.varve.role": "envelope"}}]});
+        repo.manifests.insert(tag.into(), serde_json::to_vec(&manifest).unwrap());
+        repo.tags.push(tag.into());
+    }
+    repos
+}
+
+fn recorded_parts() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("covalent 2026.12.13", "includes.0.resolved", json!(true)),
+        ("covalent 2026.12.13", "includes.1.resolved", json!(true)),
+        // the recording leaves pulseengine 2026.10.4 out
+        ("covalent 2026.10.0", "includes.0.why", json!("missing")),
+    ]
+}
+
+fn composed_as() -> Vec<(&'static str, &'static str, Value)> {
+    vec![
+        ("covalent 2026.12.1", "status.state", json!("none_listed")),
+        ("covalent 2026.12.1", "status.parts_clear", json!(true)),
+        ("covalent 2026.12.1", "includes.0.resolved", json!(true)),
+        ("covalent 2026.12.2", "status.state", json!("part_changed")),
+        ("covalent 2026.12.2", "status.parts_clear", json!(false)),
+        ("covalent 2026.12.2", "includes.0.resolved", json!(false)),
+        ("covalent 2026.12.2", "includes.0.why", json!("changed")),
+        ("covalent 2026.12.3", "status.state", json!("part_missing")),
+        ("covalent 2026.12.3", "includes.0.why", json!("missing")),
+    ]
+}
+
 /// (layer, field of its entry, value), typed by hand.
 type Fields<'a> = &'a [(&'a str, &'a str, Value)];
 
@@ -496,7 +553,10 @@ fn synthetic(seed: u64) -> HashMap<String, Repo> {
                         .get(inc_repo)
                         .and_then(|(_, t)| t.get(rng.below(t.len() as u64 + 1) as usize).cloned())
                         .unwrap_or_else(|| "2025.01.0".into());
-                    entries.push(json!({"digest": format!("sha256:{:064x}", rng.next()), "annotations": {
+                    let digest = signed_digest(&repos[REPOS[inc_repo]], &target)
+                        .filter(|_| rng.chance(80))
+                        .unwrap_or_else(|| format!("sha256:{:064x}", rng.next()));
+                    entries.push(json!({"digest": digest, "annotations": {
                         "eu.pulseengine.varve.kind": "layer",
                         "eu.pulseengine.varve.include.realm": inc_realm,
                         "eu.pulseengine.varve.include.layer": target}}));
@@ -674,6 +734,8 @@ fn equivalence_with_fetch_layers_py() {
     let n_layers: usize = one.stdout.lines().last().unwrap().split_whitespace().next().unwrap().parse().unwrap();
     assert_eq!(n_layers, 17, "all 17 recorded layers are read");
     expected(&states(&one), &RECORDED).unwrap();
+    // covalent's parts are the recorded layers, by the digests it names
+    fields(&one, &recorded_parts()).unwrap();
     // sieve 0.4.6 is in that layer and the one problem is about it
     let doc: Value = serde_json::from_slice(one.file.as_deref().unwrap()).unwrap();
     let st = &doc["realms"]["pulseengine"]["layers"]["2026.12.26"]["status"];
@@ -693,6 +755,10 @@ fn equivalence_with_fetch_layers_py() {
     // a withdrawal stays until a document speaks of withdrawals again
     let w = check("withdrawals", Fixture::new(withdrawals()));
     fields(&w, &withdrawn_as()).unwrap();
+
+    // a part is the layer whose digest the composition names, not its name
+    let c = check("compositions", Fixture::new(compositions()));
+    fields(&c, &composed_as()).unwrap();
 
     // seeded random registries, one page and pages of 3
     let (mut seen, mut yanked, mut html) = (HashMap::<String, usize>::new(), 0, 0);
@@ -717,7 +783,7 @@ fn equivalence_with_fetch_layers_py() {
         }
     }
     eprintln!("states over the random registries: {seen:?}, {yanked} withdrawn, {html} HTML titles kept as text");
-    for s in ["problems", "none_listed", "not_covered", "no_list", "no_document"] {
+    for s in ["problems", "none_listed", "not_covered", "no_list", "no_document", "part_changed", "part_missing"] {
         assert!(seen.get(s).is_some_and(|n| *n > 10), "the random registries hardly exercise {s}: {seen:?}");
     }
     assert!(yanked > 0 && html > 0);
@@ -849,21 +915,25 @@ fn negative_controls() {
     eprintln!("mutant 7 red on {caught} of 10 registries");
     // 8. Take the withdrawals from the newest document only.
     // 9. Take a layer as withdrawn only when a reason is given.
-    for (n, from, to) in [
-        (8, "slots.append(\"yanks\")", "pass"),
-        (9, "\"withdrawn\": tag in yanked", "\"withdrawn\": bool(reason)"),
+    // 10. Take a part by its name, whatever its digest is.
+    // 11. Compare with the registry's digest, which is never the one named.
+    for (n, from, to, fx, want) in [
+        (8, "slots.append(\"yanks\")", "pass", withdrawals(), withdrawn_as()),
+        (9, "\"withdrawn\": tag in yanked", "\"withdrawn\": bool(reason)", withdrawals(), withdrawn_as()),
+        (11, "elif src[\"manifest_digest\"] !=", "elif src[\"digest\"] !=", load_recorded(), recorded_parts()),
+        (10, "elif src[\"manifest_digest\"] != inc[\"digest\"]:", "elif False:", compositions(), composed_as()),
     ] {
         let mutant = src.replace(from, to);
         assert_ne!(mutant, src, "mutant {n} did not apply");
         let m = dir.join(format!("field-{n}.py"));
         std::fs::write(&m, mutant).unwrap();
-        let (p, r) = both_with(&m, &format!("m{n}"), &serve(Fixture::new(withdrawals())), None);
+        let (p, r) = both_with(&m, &format!("m{n}"), &serve(Fixture::new(fx)), None);
         assert_ne!(p, r, "the comparison missed mutant {n}");
-        let red = fields(&p, &withdrawn_as()).expect_err("the expected fields missed a mutant");
-        fields(&r, &withdrawn_as()).unwrap();
+        let red = fields(&p, &want).expect_err("the expected fields missed a mutant");
+        fields(&r, &want).unwrap();
         eprintln!("mutant {n} red: {red}");
     }
-    eprintln!("negative controls: 9 of 9 caught (one-page mutant on 11 paged registries)");
+    eprintln!("negative controls: 11 of 11 caught (one-page mutant on 11 paged registries)");
 }
 
 /// Refresh tests/fixtures/recorded.json from ghcr.io. Network; run by hand:

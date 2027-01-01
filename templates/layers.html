@@ -58,7 +58,7 @@
         <dl class="lv__facts">
           <div><dt>Issued</dt><dd data-f="issued">{{ L.created | default(value=L.issued) | date(format="%-d %B %Y") }}</dd></div>
           <div><dt>Supported until</dt><dd data-f="until">{% if L.supported_until %}{{ L.supported_until | date(format="%-d %B %Y") }}{% if L.supported_until < today %} (ended){% endif %}{% else %}not stated{% endif %}</dd></div>
-          {% if L.includes %}<div><dt>Made of</dt><dd data-f="parts">{% for i in L.includes %}<a href="#{{ i.realm }}/{{ i.layer }}">{{ i.realm }} {{ i.layer }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+          {% if L.includes %}<div><dt>Made of</dt><dd data-f="parts">{% for i in L.includes %}<a href="#{{ i.realm }}/{{ i.layer }}">{{ i.realm }} {{ i.layer }}</a>{% if i.why %} ({{ i.why }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
         </dl>
     </article>
     {% endif %}{% endfor %}
@@ -151,6 +151,7 @@ varve status</code></pre>
         {%- if not any %}no version{% endif %}.</p>
       {% endif %}
       {% if L.status.unmatched %}<p class="lv__note">{{ L.status.unmatched }} listed problem{{ L.status.unmatched | pluralize }} could not be matched to a tool for certain. See the list above.</p>{% endif %}
+      {% for i in L.includes %}{% if i.why %}<p class="lv__note">{{ i.realm }} {{ i.layer }} is {{ i.why }}, so its tools are not shown.</p>{% endif %}{% endfor %}
       <div class="lv__scroll"><table class="lv__tools">
         <thead><tr><th>Tool</th><th>Version</th>{% if L.includes %}<th>From</th>{% endif %}<th>Origin</th></tr></thead>
         <tbody>
@@ -206,7 +207,7 @@ varve status</code></pre>
 {% block scripts %}
 {# Sentences layers.js fills in for another layer, worded once, by the same
    components as above. Outside <main>, so they are not part of the page's text. #}
-{% for s in ["none_listed", "no_list", "no_document"] %}
+{% for s in ["none_listed", "no_list", "no_document", "part_changed", "part_missing"] %}
 <template data-note="{{ s }}">{{ <layer_note state={s} layer="{layer}" /> }}</template>
 {% endfor %}
 {% for b in ["problems", "none_listed", ""] %}

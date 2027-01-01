@@ -11,6 +11,10 @@ There is no status newer than {{ layer }} yet.
 The status document lists no problem for {{ layer }}.
 {%- elif state == "no_list" -%}
 The status document for {{ layer }} has no list of problems, so this page cannot say.
+{%- elif state == "part_changed" -%}
+A layer that {{ layer }} is made of has changed under its name, so this page cannot say.
+{%- elif state == "part_missing" -%}
+A layer that {{ layer }} is made of is not in the registry, so this page cannot say.
 {%- elif state == "no_document" -%}
 There is no status document for {{ layer }}, so this page cannot say.
 {%- endif -%}
