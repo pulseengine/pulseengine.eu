@@ -81,6 +81,24 @@ jobs:
         with:
           toolchain: 1.100.0
 
+      - name: Cache fetch-layers build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/fetch-layers/target
+          key: fetch-layers-${{ hashFiles('tools/fetch-layers/Cargo.lock') }}
+
+      # Before fetch-reports: /reports/ shows its table only when it was made from
+      # the same static/layers.json that /layers/ is built from.
+      # Refreshes static/layers.json from ghcr.io. A registry hiccup is not fatal:
+      # the script keeps the committed snapshot and the page reports its age
+      # (pulseengine.eu#201 — a stale panel must say so rather than look current).
+      #
+      # tools/fetch-layers, the Rust port of scripts/fetch-layers.py (which stays
+      # as its equivalence oracle in CI). It follows the tag list's pagination:
+      # reading one page had stopped every realm at its 100th tag.
+      - name: Fetch varve layer metadata
+        run: cargo run --locked --release --manifest-path tools/fetch-layers/Cargo.toml
+
       - name: Cache fetch-reports build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -92,9 +110,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: cargo run --locked --release --manifest-path tools/fetch-reports/Cargo.toml
 
-      # Refreshes static/layers.json from ghcr.io. A registry hiccup is not fatal:
-      # the script keeps the committed snapshot and the page reports its age
-      # (pulseengine.eu#201 — a stale panel must say so rather than look current).
       # Surfaces projects that stopped attaching a report asset. Deliberately
       # non-blocking: whether an upstream release carries a report is not this
       # repository's to control, and a site that cannot deploy because another
@@ -111,18 +126,6 @@ jobs:
       # every scry link was a 404 and six old witness versions were dead.
       - name: Drop report versions whose entry file is missing
         run: python3 scripts/prune-report-versions.py
-
-      - name: Cache fetch-layers build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: tools/fetch-layers/target
-          key: fetch-layers-${{ hashFiles('tools/fetch-layers/Cargo.lock') }}
-
-      # tools/fetch-layers, the Rust port of scripts/fetch-layers.py (which stays
-      # as its equivalence oracle in CI). It follows the tag list's pagination:
-      # reading one page had stopped every realm at its 100th tag.
-      - name: Fetch varve layer metadata
-        run: cargo run --locked --release --manifest-path tools/fetch-layers/Cargo.toml
 
       # Pinned docs inventories (data/docs-pins.toml): the site's extref links
       # and exercises render from data/docs/, which is never committed. Same
