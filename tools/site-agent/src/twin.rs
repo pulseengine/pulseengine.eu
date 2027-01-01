@@ -20,6 +20,11 @@ pub const DATA_FILES: &[(&str, &str, &str)] = &[
         "reports/index.json",
         "the index of versioned verification reports this page lists, fetched at deploy",
     ),
+    (
+        "/reports/",
+        "reports/overview.json",
+        "every layer's rows, of which this page shows the newest layer's",
+    ),
 ];
 
 /// YAML string: JSON's escaping is valid YAML double-quoted style.
