@@ -918,6 +918,32 @@ jobs:
       - name: Equivalence with fetch-layers.py, negative controls included
         run: cargo test --locked --release --no-fail-fast --manifest-path tools/fetch-layers/Cargo.toml -- --show-output
 
+  # tools/fetch-reports writes /reports/ from published report files. The tests
+  # build a small planted site and need no network: a missing field, a file of
+  # another version, a damaged or refused archive, a checksum that differs, a run
+  # without tests, totals that don't add up. They also read the real
+  # data/known-faults.toml, so a mistake in it is found before the deploy.
+  # (site-agent's tests run in the build job.)
+  fetch-reports-rust:
+    timeout-minutes: 20
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","light"]') || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: 1.100.0
+
+      - name: Cache fetch-reports build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: tools/fetch-reports/target
+          key: fetch-reports-test-${{ runner.os }}-${{ hashFiles('tools/fetch-reports/Cargo.lock') }}
+
+      - name: fetch-reports tests, planted faults included
+        run: cargo test --locked --no-fail-fast --manifest-path tools/fetch-reports/Cargo.toml -- --show-output
+
   # tools/docs-pins: pin other repos' released docs-inventory.json by hash,
   # fetch them, and check every extref:// link and every exercise against
   # them (docs-contribution skill). The tests serve a fixture release from a
