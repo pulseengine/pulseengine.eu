@@ -17,7 +17,7 @@ rivet-yaml = { git = "https://github.com/pulseengine/rivet", rev = "0ab5ee10ecdd
 # and lookbehind, which the regex crate does not have. src/pyre.rs translates
 # Python syntax and semantics (\s, \w, \b, $, {,n}, octal, IGNORECASE's i
 # family) into fancy-regex syntax.
-fancy-regex = "0.20"
+fancy-regex = "0.22"
 # glob's fnmatch patterns compile to plain regexes, as fnmatch.translate does.
 regex = "1"
 
