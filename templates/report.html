@@ -58,7 +58,7 @@
       <p>Known problems{% if d.layers %} in layer {{ d.layers[0] }}{% endif %}: {% if d.known.href %}<a href="{{ d.known.href }}">{{ d.known.main }}</a>{% else %}{{ d.known.main }}{% endif %}{% if d.known.sub %} ({{ d.known.sub | join(sep=", ") }}){% endif %}.</p>
       {% for f in d.faults %}<p class="rp__warn">{{ <known_fault f={f} /> }}</p>{% endfor %}
       {% if d.errata %}<p class="rp__warn">In our errata: {% for e in d.errata %}<a href="{{ get_url(path='@/errata.md') }}#{{ e | lower }}">{{ e }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-      {% if d.notice %}<p class="rp__warn">The <a href="{{ d.notice }}" rel="noopener">release page</a> of this version names known faults. Read it before you use the tool.</p>
+      {% if d.notice %}<p class="rp__warn">The <a href="{{ d.notice }}" rel="noopener">release page</a> of this version names known faults or limits. Read it before you use the tool.</p>
       {% else %}<p>The <a href="{{ d.release_url }}" rel="noopener">release page</a> can name more.</p>{% endif %}
       {% if d.wrong %}<p>What the project itself has thought of:</p>{{ <report_numbers list={d.wrong} /> }}
       {% else %}<p class="rp__no">The project's own list of hazards: not in a report.</p>{% endif %}
